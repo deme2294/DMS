@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { createNotice, getMyDepartments } from '../../api/noticeApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
+import { validateExpirationDate, getNowDateTimeString, dateErrorStyles } from '../../utils/dateValidation';
 import styles from './Notices.module.css';
 
 type NoticeFormValues = {
@@ -28,6 +29,7 @@ export default function NoticesCreate() {
     handleSubmit,
     watch,
     setValue,
+    setError,
     formState: { errors },
   } = useForm<NoticeFormValues>({
     defaultValues: {
@@ -96,6 +98,12 @@ export default function NoticesCreate() {
         departmentId: values.departmentId || null,
       };
       if (values.expiresAt) {
+        const dateCheck = validateExpirationDate(values.expiresAt);
+        if (!dateCheck.valid) {
+          setError('expiresAt', { type: 'manual', message: dateCheck.message });
+          setSaving(false);
+          return;
+        }
         payload.expiresAt = values.expiresAt.replace('T', ' ') + ':00';
       } else {
         payload.expiresAt = null;
@@ -247,7 +255,23 @@ export default function NoticesCreate() {
 
         <div className={styles.formGroup}>
           <label htmlFor="expiresAt">Expires At (optional)</label>
-          <input id="expiresAt" type="datetime-local" {...register('expiresAt')} />
+          <input
+            id="expiresAt"
+            type="datetime-local"
+            min={getNowDateTimeString()}
+            style={errors.expiresAt ? dateErrorStyles.inputError : undefined}
+            {...register('expiresAt', {
+              validate: (val) => {
+                const res = validateExpirationDate(val);
+                return res.valid || res.message;
+              },
+            })}
+          />
+          {errors.expiresAt && (
+            <span className={styles.fieldError} style={dateErrorStyles.messageText}>
+              ⚠️ {errors.expiresAt.message}
+            </span>
+          )}
         </div>
 
         <div className={styles.hint}>

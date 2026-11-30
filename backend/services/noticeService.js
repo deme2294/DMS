@@ -5,6 +5,7 @@ import * as notificationService from './notificationService.js';
 import * as departmentService from './departmentService.js';
 import * as auditService from './auditService.js';
 import pool from '../config/db.js';
+import { validateExpirationDate } from '../utils/dateValidation.js';
 
 export const getNextNoticeId = async () => {
   const [rows] = await pool.query(
@@ -166,6 +167,13 @@ export const createNotice = async (data, userId, userRole = 'admin') => {
     }
   }
 
+  if (data.expiresAt) {
+    const expiryCheck = validateExpirationDate(data.expiresAt);
+    if (!expiryCheck.valid) {
+      throw Object.assign(new Error(expiryCheck.error), { statusCode: 400 });
+    }
+  }
+
   const isPub = isPublished(data.status || 'draft');
   const noticeId = await getNextNoticeId();
   const notice = {
@@ -248,6 +256,13 @@ export const updateNotice = async (id, data, updaterId = null, updaterRole = nul
           { statusCode: 400 }
         );
       }
+    }
+  }
+
+  if (data.expiresAt !== undefined && data.expiresAt !== null && data.expiresAt !== '') {
+    const expiryCheck = validateExpirationDate(data.expiresAt);
+    if (!expiryCheck.valid) {
+      throw Object.assign(new Error(expiryCheck.error), { statusCode: 400 });
     }
   }
 
@@ -531,6 +546,13 @@ export const createTargetedNotice = async (data, creatorId, creatorRole) => {
     }
   }
 
+  if (data.expiresAt) {
+    const expiryCheck = validateExpirationDate(data.expiresAt);
+    if (!expiryCheck.valid) {
+      throw Object.assign(new Error(expiryCheck.error), { statusCode: 400 });
+    }
+  }
+
   const nextId = await getNextNoticeId();
   const notice = {
     id: nextId,
@@ -720,6 +742,13 @@ export const updateTargetedNotice = async (id, data, updaterId, updaterRole) => 
     }
   }
 
+  if (data.expiresAt !== undefined && data.expiresAt !== null && data.expiresAt !== '') {
+    const expiryCheck = validateExpirationDate(data.expiresAt);
+    if (!expiryCheck.valid) {
+      throw Object.assign(new Error(expiryCheck.error), { statusCode: 400 });
+    }
+  }
+
   const allowed = [
     'title', 'description', 'image', 'attachment', 'attachmentName',
     'priority', 'status', 'targetAudience', 'departmentId',
@@ -782,7 +811,7 @@ export const getNoticesByCreator = async (creatorId, filters = {}) => {
 
 /**
  * Update expiration date for an existing notice (manager, admin, or creator)
- * If the entered expiration date is already in the past, automatically archive it immediately.
+ * Rejects dates earlier than today with HTTP 400.
  */
 export const updateNoticeExpiry = async (noticeId, expiresAt, userId, userRole) => {
   const notice = await noticeRepo.findByIdWithDetails(noticeId);
@@ -801,21 +830,23 @@ export const updateNoticeExpiry = async (noticeId, expiresAt, userId, userRole) 
     }
   }
 
+  if (expiresAt !== undefined && expiresAt !== null && expiresAt !== '') {
+    const expiryCheck = validateExpirationDate(expiresAt);
+    if (!expiryCheck.valid) {
+      throw Object.assign(new Error(expiryCheck.error), { statusCode: 400 });
+    }
+  }
+
   let formattedExpiry = null;
-  let isPast = false;
   if (expiresAt) {
     const d = new Date(expiresAt);
     if (!isNaN(d.getTime())) {
       formattedExpiry = d.toISOString().slice(0, 19).replace('T', ' ');
-      isPast = d.getTime() <= Date.now();
     }
   }
 
-  const newStatus = isPast ? 'archived' : notice.status;
-
   await noticeRepo.updateTargetedNotice(noticeId, {
     expiresAt: formattedExpiry,
-    status: newStatus,
   });
 
   return await noticeRepo.findByIdWithDetails(noticeId);

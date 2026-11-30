@@ -1,7 +1,7 @@
 import React from 'react';
 import type { RegisteredContact } from '../../../api/chatApi';
 import { getAvatarGradient, getRoleColor } from '../types';
-import styles from '../ChatPage.module.css';
+import styles from './MeetingInviteModal.module.css';
 
 interface MeetingInviteModalProps {
   show: boolean;
@@ -181,179 +181,121 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
   const endTimeLocal = getEndTimeLocal(meetingScheduledTime, meetingDurationMinutes);
 
   return (
-    <div className={styles.inviteDrawerBackdrop} onClick={onClose}>
+    <div className={styles.backdrop} onClick={onClose}>
       <div
-        className={styles.inviteDrawerContent}
+        className={styles.modalContent}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Modal Header */}
         <div className={styles.modalHeader}>
-          <div className={styles.modalTitleGroup}>
+          <div className={styles.titleGroup}>
             <span className={styles.modalIcon}>📹</span>
             <div>
-              <h3 style={{ margin: 0 }}>Invite to Video & Screen Share</h3>
-              <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+              <h3 className={styles.modalTitle}>Invite to Video & Screen Share</h3>
+              <p className={styles.modalSubtitle}>
                 Select registered users or user roles to dispatch video conference invitations
               </p>
             </div>
           </div>
           <button
             type="button"
-            className={styles.modalCloseBtn}
+            className={styles.closeBtn}
             onClick={onClose}
             disabled={sendingMeetInvite}
+            title="Close"
           >
             ✕
           </button>
         </div>
 
         {meetSuccessMsg && (
-          <div
-            style={{
-              padding: '12px 20px',
-              background: '#ecfdf5',
-              borderBottom: '1px solid #a7f3d0',
-              color: '#047857',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-            }}
-          >
+          <div className={styles.noticeBanner} style={{ margin: '14px 22px 0 22px' }}>
             {meetSuccessMsg}
           </div>
         )}
 
         <form onSubmit={onSendMeetInvite} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-          <div className={styles.modalBody} style={{ flex: 1, overflowY: 'auto' }}>
+          <div className={styles.modalBody}>
             {/* Conference Title */}
-            <div className={styles.formSection} style={{ marginBottom: '12px' }}>
+            <div className={styles.formSection}>
               <label className={styles.fieldLabel}>Meeting Topic / Title</label>
               <input
                 type="text"
                 value={meetTitle}
                 onChange={(e) => onSetMeetTitle(e.target.value)}
                 placeholder="e.g. Help Desk Ticket Review & Screen Walkthrough"
-                className={styles.modalTextInput}
+                className={styles.textInput}
                 required
               />
             </div>
 
             {/* Platform Selection */}
-            <div className={styles.formSection} style={{ marginBottom: '14px' }}>
+            <div className={styles.formSection}>
               <label className={styles.fieldLabel}>Conference Engine</label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+              <div className={styles.engineGrid}>
                 <button
                   type="button"
                   onClick={() => onSetMeetingPlatform('dms_conference')}
-                  style={{
-                    padding: '10px 8px',
-                    borderRadius: '8px',
-                    border:
-                      meetingPlatform === 'dms_conference'
-                        ? '2px solid #00897b'
-                        : '1px solid #cbd5e1',
-                    background: meetingPlatform === 'dms_conference' ? '#e6f4ea' : '#ffffff',
-                    color: meetingPlatform === 'dms_conference' ? '#00796b' : '#334155',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                  }}
+                  className={`${styles.engineCard} ${
+                    meetingPlatform === 'dms_conference' ? styles.engineCardWebRtcActive : ''
+                  }`}
                 >
-                  🛡️ In-App WebRTC
-                  <div style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748b' }}>
-                    Zero external tabs
-                  </div>
+                  <div className={styles.engineCardTitle}>🛡️ In-App WebRTC</div>
+                  <div className={styles.engineCardSub}>Zero external tabs</div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onSetMeetingPlatform('google_meet')}
-                  style={{
-                    padding: '10px 8px',
-                    borderRadius: '8px',
-                    border:
-                      meetingPlatform === 'google_meet' ? '2px solid #1a73e8' : '1px solid #cbd5e1',
-                    background: meetingPlatform === 'google_meet' ? '#e8f0fe' : '#ffffff',
-                    color: meetingPlatform === 'google_meet' ? '#1a73e8' : '#334155',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                  }}
+                  className={`${styles.engineCard} ${
+                    meetingPlatform === 'google_meet' ? styles.engineCardMeetActive : ''
+                  }`}
                 >
-                  🎥 Google Meet
-                  <div style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748b' }}>
-                    Workspace Link
-                  </div>
+                  <div className={styles.engineCardTitle}>🎥 Google Meet</div>
+                  <div className={styles.engineCardSub}>Workspace Link</div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onSetMeetingPlatform('custom')}
-                  style={{
-                    padding: '10px 8px',
-                    borderRadius: '8px',
-                    border: meetingPlatform === 'custom' ? '2px solid #7c3aed' : '1px solid #cbd5e1',
-                    background: meetingPlatform === 'custom' ? '#f5f3ff' : '#ffffff',
-                    color: meetingPlatform === 'custom' ? '#7c3aed' : '#334155',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                  }}
+                  className={`${styles.engineCard} ${
+                    meetingPlatform === 'custom' ? styles.engineCardCustomActive : ''
+                  }`}
                 >
-                  🌐 Custom Link
-                  <div style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748b' }}>
-                    External Room
-                  </div>
+                  <div className={styles.engineCardTitle}>🌐 Custom Link</div>
+                  <div className={styles.engineCardSub}>External Room</div>
                 </button>
               </div>
             </div>
 
+            {/* Custom URL Input if Custom Link chosen */}
+            {meetingPlatform === 'custom' && (
+              <div className={styles.formSection}>
+                <label className={styles.fieldLabel}>Custom Meeting Room URL</label>
+                <input
+                  type="url"
+                  value={meetUrl}
+                  onChange={(e) => onSetMeetUrl(e.target.value)}
+                  placeholder="https://zoom.us/j/... or https://teams.microsoft.com/..."
+                  className={styles.textInput}
+                  required
+                />
+              </div>
+            )}
+
             {/* Event Scheduling & Timing Options */}
-            <div
-              style={{
-                background: '#f0fdf4',
-                border: '1px solid #bbf7d0',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                marginBottom: '14px',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '10px',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    color: '#166534',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                  }}
-                >
+            <div className={styles.timingContainer}>
+              <div className={styles.timingHeader}>
+                <div className={styles.timingTitle}>
                   <span>🗓️</span> Event Scheduling & Timing
                 </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div className={styles.timingModeGroup}>
                   <button
                     type="button"
                     onClick={() => onSetMeetingScheduleMode('now')}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border:
-                        meetingScheduleMode === 'now' ? '2px solid #16a34a' : '1px solid #cbd5e1',
-                      background: meetingScheduleMode === 'now' ? '#dcfce7' : '#ffffff',
-                      color: meetingScheduleMode === 'now' ? '#15803d' : '#64748b',
-                    }}
+                    className={`${styles.modeToggleBtn} ${
+                      meetingScheduleMode === 'now' ? styles.modeToggleBtnNowActive : ''
+                    }`}
                   >
                     ⚡ Start Today (Now - Default)
                   </button>
@@ -369,19 +311,9 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                         onSetMeetingScheduledTime(isoLocal);
                       }
                     }}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border:
-                        meetingScheduleMode === 'scheduled'
-                          ? '2px solid #2563eb'
-                          : '1px solid #cbd5e1',
-                      background: meetingScheduleMode === 'scheduled' ? '#eff6ff' : '#ffffff',
-                      color: meetingScheduleMode === 'scheduled' ? '#1d4ed8' : '#64748b',
-                    }}
+                    className={`${styles.modeToggleBtn} ${
+                      meetingScheduleMode === 'scheduled' ? styles.modeToggleBtnScheduledActive : ''
+                    }`}
                   >
                     📅 Schedule Event Time
                   </button>
@@ -389,51 +321,19 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
               </div>
 
               {meetingScheduleMode === 'now' && (
-                <div
-                  style={{
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    background: '#dcfce7',
-                    border: '1px solid #86efac',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    fontSize: '0.78rem',
-                    color: '#15803d',
-                    fontWeight: 600,
-                  }}
-                >
+                <div className={styles.nowBanner}>
                   <span>
                     🗓️ Session Date: <strong>Today ({new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })})</strong> (Immediate Launch)
                   </span>
-                  <span
-                    style={{
-                      background: '#16a34a',
-                      color: '#ffffff',
-                      borderRadius: '12px',
-                      padding: '2px 8px',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                    }}
-                  >
-                    Default Today
-                  </span>
+                  <span className={styles.nowBadge}>Default Today</span>
                 </div>
               )}
 
               {meetingScheduleMode === 'scheduled' ? (
-                <div>
-                  <div className={styles.videoScheduleGrid}>
+                <>
+                  <div className={styles.datetimeGrid}>
                     <div>
-                      <label
-                        style={{
-                          fontSize: '0.75rem',
-                          color: '#334155',
-                          fontWeight: 600,
-                          display: 'block',
-                          marginBottom: '4px',
-                        }}
-                      >
+                      <label className={styles.datetimeLabel}>
                         📅 Event Start Date & Time
                       </label>
                       <input
@@ -441,21 +341,12 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                         value={meetingScheduledTime}
                         min={nowIsoLocal}
                         onChange={(e) => onSetMeetingScheduledTime(e.target.value)}
-                        className={styles.modalTextInput}
-                        style={{ fontSize: '0.82rem', padding: '6px 10px' }}
+                        className={styles.datetimeInput}
                         required={meetingScheduleMode === 'scheduled'}
                       />
                     </div>
                     <div>
-                      <label
-                        style={{
-                          fontSize: '0.75rem',
-                          color: '#334155',
-                          fontWeight: 600,
-                          display: 'block',
-                          marginBottom: '4px',
-                        }}
-                      >
+                      <label className={styles.datetimeLabel}>
                         🏁 Estimated End Date & Time (Dynamic)
                       </label>
                       <input
@@ -463,26 +354,17 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                         value={endTimeLocal}
                         min={meetingScheduledTime || nowIsoLocal}
                         onChange={(e) => handleEndTimeChange(e.target.value)}
-                        className={styles.modalTextInput}
-                        style={{ fontSize: '0.82rem', padding: '6px 10px' }}
+                        className={styles.datetimeInput}
                       />
                     </div>
                   </div>
 
                   {/* Quick Dynamic Time Adjust Buttons */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      flexWrap: 'wrap',
-                      marginBottom: '8px',
-                    }}
-                  >
-                    <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>Quick Time Adjust:</span>
+                  <div className={styles.quickAdjustRow}>
+                    <span className={styles.quickAdjustLabel}>Quick Time Adjust:</span>
                     <button
                       type="button"
-                      className={styles.videoPresetBtn}
+                      className={styles.presetBtn}
                       onClick={applyNow}
                     >
                       ⚡ Now
@@ -496,7 +378,7 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                       <button
                         key={preset.label}
                         type="button"
-                        className={styles.videoPresetBtn}
+                        className={styles.presetBtn}
                         onClick={() => applyQuickTimeOffset(preset.mins)}
                       >
                         {preset.label}
@@ -504,7 +386,7 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                     ))}
                     <button
                       type="button"
-                      className={styles.videoPresetBtn}
+                      className={styles.presetBtn}
                       onClick={applyTomorrow}
                     >
                       Tomorrow (+24h)
@@ -512,18 +394,18 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                   </div>
 
                   {/* Time Needed (Duration) Box */}
-                  <div className={styles.videoTimeNeededBox} style={{ margin: '8px 0' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                      <label style={{ fontSize: '0.76rem', fontWeight: 700, color: '#166534' }}>
+                  <div className={styles.durationContainer}>
+                    <div className={styles.durationHeader}>
+                      <label className={styles.durationLabel}>
                         ⏳ Time Needed for Event (Duration):
                       </label>
-                      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '2px 8px', borderRadius: '10px' }}>
+                      <span className={styles.durationBadge}>
                         {formatDurationHuman(meetingDurationMinutes)}
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div className={styles.durationControlsRow}>
+                      <div className={styles.durationInputWrap}>
                         <input
                           type="number"
                           min={5}
@@ -534,26 +416,22 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                             const val = Math.max(5, Math.min(720, Number(e.target.value) || 5));
                             onSetMeetingDurationMinutes(val);
                           }}
-                          className={styles.modalTextInput}
-                          style={{ width: '80px', padding: '5px 8px', textAlign: 'center', fontWeight: 700, fontSize: '0.82rem' }}
+                          className={styles.durationNumberInput}
                         />
-                        <span style={{ fontSize: '0.78rem', color: '#475569', fontWeight: 600 }}>Minutes Needed</span>
+                        <span className={styles.durationUnitText}>Minutes Needed</span>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginLeft: 'auto' }}>
+                      <div className={styles.durationChipsWrap}>
                         {[15, 30, 45, 60, 90, 120, 180].map((mins) => {
                           const isSelected = meetingDurationMinutes === mins;
                           return (
                             <button
                               key={mins}
                               type="button"
-                              className={`${styles.videoPresetBtn} ${isSelected ? styles.videoPresetBtnActive : ''}`}
+                              className={`${styles.durationChip} ${
+                                isSelected ? styles.durationChipActive : ''
+                              }`}
                               onClick={() => onSetMeetingDurationMinutes(mins)}
-                              style={
-                                isSelected
-                                  ? { background: '#dcfce7', borderColor: '#16a34a', color: '#15803d', fontWeight: 700 }
-                                  : {}
-                              }
                             >
                               {mins >= 60 ? `${mins / 60}h` : `${mins}m`}
                             </button>
@@ -565,106 +443,43 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
 
                   {/* Dynamic Event Schedule Preview Card */}
                   {meetingScheduledTime && (
-                    <div
-                      style={{
-                        padding: '8px 12px',
-                        background: '#f0fdf4',
-                        border: '1px solid #86efac',
-                        borderRadius: '8px',
-                        marginBottom: '8px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '0.78rem',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#166534' }}>
-                        <span style={{ fontSize: '1.1rem' }}>🗓️</span>
+                    <div className={styles.schedulePreviewCard}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <span style={{ fontSize: '1.25rem', lineHeight: 1 }}>🗓️</span>
                         <div>
-                          <strong style={{ display: 'block', fontSize: '0.8rem' }}>
+                          <strong className={styles.previewDateText}>
                             {formatDateLabel(meetingScheduledTime)}
                           </strong>
-                          <span style={{ fontSize: '0.74rem', color: '#15803d' }}>
+                          <span className={styles.previewTimeText}>
                             ⏰ {formatTimeLabel(meetingScheduledTime)} → {formatTimeLabel(endTimeLocal)}
                           </span>
                         </div>
                       </div>
-                      <span
-                        style={{
-                          background: '#16a34a',
-                          color: '#ffffff',
-                          padding: '3px 10px',
-                          borderRadius: '12px',
-                          fontWeight: 700,
-                          fontSize: '0.72rem',
-                        }}
-                      >
+                      <span className={styles.previewDurationBadge}>
                         ⏱️ {formatDurationHuman(meetingDurationMinutes)}
                       </span>
                     </div>
                   )}
 
-                  <div
-                    style={{
-                      fontSize: '0.74rem',
-                      color: '#047857',
-                      background: '#dcfce7',
-                      padding: '6px 10px',
-                      borderRadius: '6px',
-                      marginTop: '6px',
-                    }}
-                  >
+                  <div className={styles.noticeBanner}>
                     🔔 <strong>Notification & Email Delivery:</strong> Registered users will receive the event schedule at their registered email and in their web application notifications. Users can join directly from the chat page based on the created time.
                   </div>
-                </div>
+                </>
               ) : (
-                <div style={{ fontSize: '0.75rem', color: '#475569' }}>
+                <div style={{ fontSize: '0.8rem', color: '#64748b', lineHeight: 1.4 }}>
                   ⚡ Immediate call mode. An instant invite with join button will be dispatched right away to recipients' registered email and web app notification center.
                 </div>
               )}
             </div>
 
-            {/* Customization Options */}
-            <div
-              style={{
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                marginBottom: '14px',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  color: '#334155',
-                  marginBottom: '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
+            {/* Conference Controls & Permissions */}
+            <div className={styles.controlsBox}>
+              <div className={styles.controlsTitle}>
                 <span>⚙️</span> Conference Controls & Permissions
               </div>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                  gap: '10px',
-                }}
-              >
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    color: '#1e293b',
-                  }}
-                >
+              <div className={styles.checkboxGrid}>
+                <label className={styles.checkboxLabel}>
                   <input
                     type="checkbox"
                     checked={meetingScreenShare}
@@ -673,16 +488,7 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                   <span>🖥️ Allow Screen Sharing</span>
                 </label>
 
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    color: '#1e293b',
-                  }}
-                >
+                <label className={styles.checkboxLabel}>
                   <input
                     type="checkbox"
                     checked={meetingStartAudioMuted}
@@ -691,16 +497,7 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                   <span>🎙️ Start Audio Muted</span>
                 </label>
 
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    color: '#1e293b',
-                  }}
-                >
+                <label className={styles.checkboxLabel}>
                   <input
                     type="checkbox"
                     checked={meetingStartVideoMuted}
@@ -709,16 +506,7 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                   <span>📹 Start Camera Off</span>
                 </label>
 
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    color: '#1e293b',
-                  }}
-                >
+                <label className={styles.checkboxLabel}>
                   <input
                     type="checkbox"
                     checked={meetingRequireRegisteredOnly}
@@ -728,67 +516,37 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                 </label>
               </div>
 
-              <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Optional Passcode:</span>
+              <div className={styles.passcodeRow}>
+                <span className={styles.passcodeLabel}>Optional Passcode:</span>
                 <input
                   type="text"
                   value={meetingPasscode}
                   onChange={(e) => onSetMeetingPasscode(e.target.value)}
                   placeholder="e.g. 4829"
-                  style={{
-                    padding: '4px 8px',
-                    borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.8rem',
-                    width: '120px',
-                  }}
+                  className={styles.passcodeInput}
                 />
               </div>
             </div>
 
             {/* Role-Based Registered User Selection */}
-            <div className={styles.formSection} style={{ marginBottom: '14px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '6px',
-                }}
-              >
+            <div className={styles.recipientBox}>
+              <div className={styles.recipientHeader}>
                 <label className={styles.fieldLabel} style={{ margin: 0 }}>
                   Invite Registered Users ({selectedRecipientEmails.length} Selected)
                 </label>
-                <span style={{ fontSize: '0.74rem', color: '#059669', fontWeight: 600 }}>
+                <span className={styles.verifiedBadge}>
                   🔒 Verified System Accounts
                 </span>
               </div>
 
               {/* Role Tabs */}
-              <div
-                style={{
-                  display: 'flex',
-                  gap: '4px',
-                  overflowX: 'auto',
-                  paddingBottom: '6px',
-                  marginBottom: '8px',
-                }}
-              >
+              <div className={styles.roleTabsWrap}>
                 <button
                   type="button"
                   onClick={() => onSetSelectedRoleFilter('all')}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    border:
-                      selectedRoleFilter === 'all' ? '1px solid #1a73e8' : '1px solid #e2e8f0',
-                    background: selectedRoleFilter === 'all' ? '#e8f0fe' : '#ffffff',
-                    color: selectedRoleFilter === 'all' ? '#1a73e8' : '#64748b',
-                    whiteSpace: 'nowrap',
-                  }}
+                  className={`${styles.roleTab} ${
+                    selectedRoleFilter === 'all' ? styles.roleTabActive : ''
+                  }`}
                 >
                   All Roles ({registeredContacts.length})
                 </button>
@@ -802,18 +560,7 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                       key={role}
                       type="button"
                       onClick={() => onSetSelectedRoleFilter(role)}
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: isActive ? '1px solid #1a73e8' : '1px solid #e2e8f0',
-                        background: isActive ? '#e8f0fe' : '#ffffff',
-                        color: isActive ? '#1a73e8' : '#64748b',
-                        textTransform: 'capitalize',
-                        whiteSpace: 'nowrap',
-                      }}
+                      className={`${styles.roleTab} ${isActive ? styles.roleTabActive : ''}`}
                     >
                       {role} ({count})
                     </button>
@@ -822,30 +569,13 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
               </div>
 
               {/* Action Bar: Quick Select Role & Search */}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '8px',
-                  marginBottom: '8px',
-                  flexWrap: 'wrap',
-                }}
-              >
+              <div className={styles.recipientActionsRow}>
                 <div style={{ display: 'flex', gap: '6px' }}>
                   <button
                     type="button"
                     onClick={() => onSelectAllInRole(selectedRoleFilter)}
-                    style={{
-                      fontSize: '0.75rem',
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
-                      background: '#f1f5f9',
-                      color: '#334155',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                    }}
+                    className={styles.presetBtn}
+                    style={{ fontWeight: 700 }}
                   >
                     {selectedRoleFilter === 'all'
                       ? 'Toggle All Visible Users'
@@ -855,15 +585,8 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                     <button
                       type="button"
                       onClick={onClearSelection}
-                      style={{
-                        fontSize: '0.75rem',
-                        padding: '4px 8px',
-                        borderRadius: '6px',
-                        border: '1px solid #cbd5e1',
-                        background: '#ffffff',
-                        color: '#dc2626',
-                        cursor: 'pointer',
-                      }}
+                      className={styles.presetBtn}
+                      style={{ color: '#ef4444', borderColor: '#fca5a5' }}
                     >
                       Clear Selection
                     </button>
@@ -875,31 +598,17 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                   value={contactSearchQuery}
                   onChange={(e) => onSetContactSearchQuery(e.target.value)}
                   placeholder="Filter by name, email, or role..."
-                  style={{
-                    fontSize: '0.78rem',
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
-                    width: '210px',
-                  }}
+                  className={styles.textInput}
+                  style={{ width: '220px', padding: '6px 12px', fontSize: '0.8rem' }}
                 />
               </div>
 
               {/* Registered Users Roster */}
-              <div
-                style={{
-                  maxHeight: '170px',
-                  overflowY: 'auto',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  background: '#f8fafc',
-                  padding: '4px',
-                }}
-              >
+              <div className={styles.rosterList}>
                 {loadingContacts ? (
                   <div
                     style={{
-                      padding: '16px',
+                      padding: '18px',
                       textAlign: 'center',
                       fontSize: '0.82rem',
                       color: '#64748b',
@@ -910,7 +619,7 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                 ) : filteredRegisteredContacts.length === 0 ? (
                   <div
                     style={{
-                      padding: '16px',
+                      padding: '18px',
                       textAlign: 'center',
                       fontSize: '0.82rem',
                       color: '#64748b',
@@ -926,64 +635,44 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                       <div
                         key={contact.id}
                         onClick={() => onToggleRecipientSelection(contact.email)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '7px 10px',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          background: isChecked ? '#e0f2fe' : '#ffffff',
-                          border: isChecked ? '1px solid #38bdf8' : '1px solid #f1f5f9',
-                          marginBottom: '3px',
-                        }}
+                        className={`${styles.contactItem} ${
+                          isChecked ? styles.contactItemSelected : ''
+                        }`}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => {}}
-                            style={{ cursor: 'pointer' }}
-                          />
-                          <div
-                            style={{
-                              width: '26px',
-                              height: '26px',
-                              borderRadius: '50%',
-                              background: getAvatarGradient(
-                                `${contact.first_name} ${contact.last_name}`
-                              ),
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '0.75rem',
-                              color: '#ffffff',
-                              fontWeight: 700,
-                            }}
-                          >
-                            {contact.first_name?.[0] || 'U'}
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => {}}
+                          style={{ cursor: 'pointer' }}
+                        />
+                        <div
+                          className={styles.contactAvatar}
+                          style={{
+                            background: getAvatarGradient(
+                              `${contact.first_name} ${contact.last_name}`
+                            ),
+                          }}
+                        >
+                          {contact.first_name?.[0] || 'U'}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className={styles.contactName}>
+                            {contact.first_name} {contact.last_name}
+                            {contact.is_online ? (
+                              <span
+                                style={{
+                                  marginLeft: '6px',
+                                  fontSize: '0.68rem',
+                                  color: '#10b981',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                ● Online
+                              </span>
+                            ) : null}
                           </div>
-                          <div>
-                            <div
-                              style={{ fontSize: '0.84rem', fontWeight: 600, color: '#1e293b' }}
-                            >
-                              {contact.first_name} {contact.last_name}
-                              {contact.is_online ? (
-                                <span
-                                  style={{
-                                    marginLeft: '6px',
-                                    fontSize: '0.68rem',
-                                    color: '#10b981',
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  ● Online
-                                </span>
-                              ) : null}
-                            </div>
-                            <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
-                              {contact.email}
-                            </div>
+                          <div className={styles.contactEmail}>
+                            {contact.email}
                           </div>
                         </div>
 
@@ -997,6 +686,7 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                             color: rStyle.text,
                             border: `1px solid ${rStyle.border}`,
                             textTransform: 'capitalize',
+                            whiteSpace: 'nowrap',
                           }}
                         >
                           {contact.role}
@@ -1015,40 +705,29 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
                 value={meetNotes}
                 onChange={(e) => onSetMeetNotes(e.target.value)}
                 placeholder="e.g. Please join this in-app call to review the ticket and share screen."
-                className={styles.modalTextInput}
+                className={styles.textInput}
                 rows={2}
                 style={{ resize: 'vertical' }}
               />
             </div>
           </div>
 
+          {/* Modal Footer */}
           <div className={styles.modalFooter}>
             <button
               type="button"
-              className={styles.modalCancelBtn}
+              className={styles.cancelBtn}
               onClick={onClose}
               disabled={sendingMeetInvite}
             >
               Cancel
             </button>
 
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={onStartInAppVideo}
-                style={{
-                  background: 'linear-gradient(135deg, #00897b 0%, #1a73e8 100%)',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '8px 14px',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}
+                className={styles.launchVideoBtn}
                 title="Launch in-app video room immediately"
               >
                 📹 Start In-App Video
@@ -1056,9 +735,8 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
 
               <button
                 type="submit"
-                className={styles.modalSubmitBtn}
+                className={styles.dispatchBtn}
                 disabled={sendingMeetInvite || selectedRecipientEmails.length === 0}
-                style={{ background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)' }}
               >
                 {sendingMeetInvite
                   ? 'Dispatching Invites...'

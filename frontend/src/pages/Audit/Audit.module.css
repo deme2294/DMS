@@ -427,7 +427,7 @@
 }
 
 .searchInputWrapper {
-  flex: 2 1 280px;
+  flex: 3 1 300px;
   min-width: 260px;
   max-width: 100%;
   position: relative;

@@ -524,7 +524,71 @@ export default function TicketList() {
           {
             key: 'status',
             label: 'Status',
-            render: (row) => <span className={`${styles.badge} ${styles[getStatusClassName(row.status)] || styles[row.status]}`}>{getStatusLabel(row.status)}</span>,
+            render: (row: any) => {
+              const opStatus = row.operationalEscalationStatus || row.operational_escalation_status;
+              const isEsc =
+                row.status === 'escalated' ||
+                row.status?.startsWith('escalated.') ||
+                row.isEscalated === 1 ||
+                row.is_escalated === 1;
+
+              if (isEsc && opStatus) {
+                if (opStatus === 'pending_manager') {
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <span className={`${styles.badge} ${styles.escalated}`} title="Operational Escalation: Level 1 - Under Department Manager Review">
+                        🚨 Escalated
+                      </span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#7c3aed', background: 'rgba(124, 58, 237, 0.12)', padding: '2px 6px', borderRadius: 4, whiteSpace: 'nowrap' }}>
+                        📍 Level 1: Under Manager
+                      </span>
+                    </div>
+                  );
+                }
+                if (opStatus === 'pending_admin') {
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <span className={`${styles.badge} ${styles.escalated}`} title="Operational Escalation: Level 2 - Approved by Manager, Under Admin Review">
+                        🚨 Escalated
+                      </span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#2563eb', background: 'rgba(37, 99, 235, 0.12)', padding: '2px 6px', borderRadius: 4, whiteSpace: 'nowrap' }}>
+                        🛡️ Level 2: Under Admin
+                      </span>
+                    </div>
+                  );
+                }
+                if (opStatus === 'pending_ceo') {
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <span className={`${styles.badge} ${styles.escalated}`} style={{ background: '#dc2626', color: '#fff' }} title="Operational Escalation: Level 3 - Approved & Forwarded to Higher Authority (CEO)">
+                        🏛️ Escalated
+                      </span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#b91c1c', background: 'rgba(239, 68, 68, 0.14)', padding: '2px 6px', borderRadius: 4, whiteSpace: 'nowrap' }}>
+                        👑 Level 3: At CEO
+                      </span>
+                    </div>
+                  );
+                }
+                if (opStatus === 'resolved' || opStatus === 'guidance_provided') {
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <span className={`${styles.badge} ${styles[getStatusClassName(row.status)] || styles[row.status]}`}>
+                        {getStatusLabel(row.status)}
+                      </span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669', background: 'rgba(5, 150, 105, 0.12)', padding: '2px 6px', borderRadius: 4, whiteSpace: 'nowrap' }}>
+                        ✓ Level 4: Decision Given
+                      </span>
+                    </div>
+                  );
+                }
+              }
+
+              return (
+                <span className={`${styles.badge} ${styles[getStatusClassName(row.status)] || styles[row.status]}`}>
+                  {getStatusLabel(row.status)}
+                </span>
+              );
+            },
           },
           { key: 'departmentName', label: 'Department', render: (row) => row.departmentName || '—' },
           {

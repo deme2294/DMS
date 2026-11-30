@@ -246,19 +246,13 @@
   color: #94a3b8;
 }
 
-.appearanceSection :global([class*="ThemeToggle_container"]),
-.appearanceSection [class*="container"] {
+.appearanceSection :global([class*="ThemeToggle_singleToggleBtn"]),
+.appearanceSection [class*="singleToggleBtn"] {
   display: flex !important;
   width: 100% !important;
-  justify-content: space-between !important;
-}
-
-.appearanceSection :global([class*="ThemeToggle_optionBtn"]),
-.appearanceSection [class*="optionBtn"] {
-  flex: 1 !important;
   justify-content: center !important;
-  padding: 8px 12px !important;
-  font-size: 0.88rem !important;
+  padding: 8px 14px !important;
+  box-sizing: border-box !important;
 }
 
 @media (max-width: 1350px) {

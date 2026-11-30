@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import Modal from '../../components/Modal/Modal';
 import { buildAttachmentUrl } from '../../utils/attachmentUtils';
+import { validateExpirationDate, getNowDateTimeString, dateErrorStyles } from '../../utils/dateValidation';
 import styles from './Notices.module.css';
 
 interface Notice {
@@ -79,6 +80,7 @@ export default function StaffNotices() {
     expiresAt: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [createExpiryError, setCreateExpiryError] = useState('');
 
   // Replies
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
@@ -110,6 +112,7 @@ export default function StaffNotices() {
     expiresAt: '',
   });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [editExpiryError, setEditExpiryError] = useState('');
 
   const loadNotices = async () => {
     setLoading(true);
@@ -162,6 +165,13 @@ export default function StaffNotices() {
 
   const handleCreateNoticeToHead = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.expiresAt) {
+      const chk = validateExpirationDate(formData.expiresAt);
+      if (!chk.valid) {
+        setCreateExpiryError(chk.message);
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       await createTargetedNotice({
@@ -174,6 +184,7 @@ export default function StaffNotices() {
       });
       alert('Notice submitted successfully and routed to your Department Head!');
       setFormData({ title: '', description: '', priority: 'medium', expiresAt: '' });
+      setCreateExpiryError('');
       setActiveTab('sent');
       loadCreatedNotices();
     } catch (err: any) {
@@ -253,11 +264,20 @@ export default function StaffNotices() {
       expiresAt: formattedExpiresAt,
     });
     setEditTarget(notice);
+    setEditExpiryError('');
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editTarget || savingEdit) return;
+
+    if (editFormData.expiresAt) {
+      const chk = validateExpirationDate(editFormData.expiresAt);
+      if (!chk.valid) {
+        setEditExpiryError(chk.message);
+        return;
+      }
+    }
 
     setSavingEdit(true);
     try {
@@ -664,10 +684,19 @@ export default function StaffNotices() {
               <label className={styles.label}>Expires At (Optional)</label>
               <input
                 type="datetime-local"
+                min={getNowDateTimeString()}
                 value={formData.expiresAt}
-                onChange={(e) => setFormData({ ...formData, expiresAt: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, expiresAt: e.target.value });
+                  const chk = validateExpirationDate(e.target.value);
+                  setCreateExpiryError(chk.valid ? '' : chk.message);
+                }}
                 className={styles.input}
+                style={createExpiryError ? dateErrorStyles.inputError : undefined}
               />
+              {createExpiryError && (
+                <span style={dateErrorStyles.messageText}>⚠️ {createExpiryError}</span>
+              )}
             </div>
 
             <div className={styles.formActions}>
@@ -1001,10 +1030,19 @@ export default function StaffNotices() {
                 <label className={styles.label}>Expiration Date &amp; Time (Optional)</label>
                 <input
                   type="datetime-local"
+                  min={getNowDateTimeString()}
                   value={editFormData.expiresAt}
-                  onChange={(e) => setEditFormData({ ...editFormData, expiresAt: e.target.value })}
+                  onChange={(e) => {
+                    setEditFormData({ ...editFormData, expiresAt: e.target.value });
+                    const chk = validateExpirationDate(e.target.value);
+                    setEditExpiryError(chk.valid ? '' : chk.message);
+                  }}
                   className={styles.input}
+                  style={editExpiryError ? dateErrorStyles.inputError : undefined}
                 />
+                {editExpiryError && (
+                  <span style={dateErrorStyles.messageText}>⚠️ {editExpiryError}</span>
+                )}
               </div>
             </div>
           </form>

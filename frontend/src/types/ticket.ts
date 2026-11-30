@@ -36,6 +36,7 @@ export type OperationalEscalationStatus =
   | 'none'
   | 'pending_manager'
   | 'pending_admin'
+  | 'pending_ceo'
   | 'guidance_provided'
   | 'reassigned'
   | 'collaborative'
@@ -62,7 +63,7 @@ export interface OperationalEscalation {
   manager_decided_at?: string | null;
   admin_id?: string | null;
   admin_name?: string | null;
-  admin_decision?: 'approved' | 'guidance' | 'reassign' | 'resource_allocated' | 'rejected' | 'pending';
+  admin_decision?: 'approved' | 'guidance' | 'reassign' | 'resource_allocated' | 'rejected' | 'pending' | 'escalate_to_ceo';
   admin_notes?: string | null;
   admin_decided_at?: string | null;
   status: OperationalEscalationStatus;
@@ -515,6 +516,7 @@ export interface MergedTicketRecord {
   referenceNumber: string;
   trackNumber: string;
   title: string;
+  description?: string | null;
   status: string;
   priority: string;
   category: string;

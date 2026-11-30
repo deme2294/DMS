@@ -4,6 +4,7 @@ import * as noticeController from '../controllers/noticeController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 import { authorize } from '../middleware/roleMiddleware.js';
 import { validate, idParam, uuidBody, departmentIdBody } from '../middleware/validationMiddleware.js';
+import { isNotPastExpirationDate } from '../utils/dateValidation.js';
 
 const router = Router();
 
@@ -84,6 +85,7 @@ router.post(
     body('description').optional(),
     body('priority').optional().isIn(['low', 'medium', 'high']),
     body('targetAudience').optional().isIn(['all', 'admin', 'manager', 'staff', 'tenant', 'department', 'ceo']),
+    body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
     departmentIdBody('departmentId'),
     uuidBody('assignedTo'),
     validate,
@@ -100,6 +102,7 @@ router.put(
     body('title').optional().trim().notEmpty(),
     body('priority').optional().isIn(['low', 'medium', 'high']),
     body('status').optional().isIn(['draft', 'published', 'archived']),
+    body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
     validate,
   ],
   noticeController.updateTargetedNotice
@@ -111,7 +114,7 @@ router.patch(
   authorize('notices.read'),
   [
     idParam(),
-    body('expiresAt').optional({ nullable: true }),
+    body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
     validate,
   ],
   noticeController.updateNoticeExpiry
@@ -213,8 +216,26 @@ router.get(
 router.get('/me/acknowledgements', authorize('notices.read'), noticeController.getMyAcknowledged);
 
 router.get('/:id', authorize('notices.read'), noticeController.getNoticeById);
-router.post('/', authorize('notices.create'), noticeController.createNotice);
-router.put('/:id', authorize('notices.update', 'notices.create'), noticeController.updateNotice);
+router.post(
+  '/',
+  authorize('notices.create'),
+  [
+    body('title').trim().notEmpty().withMessage('Title is required'),
+    body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
+    validate,
+  ],
+  noticeController.createNotice
+);
+router.put(
+  '/:id',
+  authorize('notices.update', 'notices.create'),
+  [
+    idParam(),
+    body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
+    validate,
+  ],
+  noticeController.updateNotice
+);
 router.delete('/:id', authorize('notices.delete', 'notices.create', 'notices.read'), noticeController.deleteNotice);
 
 // Recipient acknowledgement + admin oversight (authenticated)

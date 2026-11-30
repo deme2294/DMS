@@ -291,7 +291,7 @@ export default function TicketDetail() {
   const [managerReviewSubmitting, setManagerReviewSubmitting] = useState(false);
 
   const [adminReviewModal, setAdminReviewModal] = useState(false);
-  const [adminDecision, setAdminDecision] = useState<'approved' | 'guidance' | 'reassign' | 'resource_allocated' | 'rejected'>('approved');
+  const [adminDecision, setAdminDecision] = useState<'approved' | 'guidance' | 'reassign' | 'resource_allocated' | 'rejected' | 'escalate_to_ceo'>('approved');
   const [adminReviewNotes, setAdminReviewNotes] = useState('');
   const [adminReviewSubmitting, setAdminReviewSubmitting] = useState(false);
 
@@ -652,7 +652,11 @@ export default function TicketDetail() {
         decision: adminDecision,
         notes: adminReviewNotes.trim(),
       });
-      flash('✓ Admin decision recorded. Ticket returned to team for execution!');
+      flash(
+        adminDecision === 'escalate_to_ceo'
+          ? '✓ Escalated to Higher Authority (CEO). Executive announcement dispatched to CEO oversight!'
+          : '✓ Admin decision recorded. Ticket returned to team for execution!'
+      );
       setAdminReviewModal(false);
       setAdminReviewNotes('');
       loadTicket();
@@ -2008,27 +2012,50 @@ export default function TicketDetail() {
           return banners;
         })()}
 
-        {/* Operational Escalation Banner (Issue-based escalation) */}
-        {ticket.operationalEscalationStatus && ticket.operationalEscalationStatus !== 'none' && (() => {
+        {/* Operational Escalation & Leadership Decision Banner */}
+        {Boolean((ticket.operationalEscalationStatus && ticket.operationalEscalationStatus !== 'none') || (ticket.operationalEscalations && ticket.operationalEscalations.length > 0)) && (() => {
           const activeEsc = (ticket.operationalEscalations || [])[0];
-          const isPendingMgr = ticket.operationalEscalationStatus === 'pending_manager';
-          const isPendingAdm = ticket.operationalEscalationStatus === 'pending_admin';
+          if (!activeEsc && (!ticket.operationalEscalationStatus || ticket.operationalEscalationStatus === 'none')) return null;
+
+          const isResolved = activeEsc?.status === 'resolved' || ticket.operationalEscalationStatus === 'resolved' || ticket.status === 'resolved' || ticket.status === 'completed';
+          const isPendingMgr = ticket.operationalEscalationStatus === 'pending_manager' || activeEsc?.status === 'pending_manager';
+          const isPendingAdm = ticket.operationalEscalationStatus === 'pending_admin' || activeEsc?.status === 'pending_admin';
+          const isPendingCeo = ticket.operationalEscalationStatus === 'pending_ceo' || activeEsc?.status === 'pending_ceo';
           const canManagerReview = (role === 'manager' || role === 'admin') && isPendingMgr;
           const canAdminReview = (role === 'admin' || role === 'ceo') && isPendingAdm;
+          const canCeoReview = (role === 'ceo' || role === 'admin') && isPendingCeo;
 
           return (
-            <div className={styles.opEscalationBanner}>
+            <div className={`${styles.opEscalationBanner} ${isResolved ? styles.opEscalationBannerResolved : ''}`}>
               <div className={styles.opBannerHeader}>
                 <div className={styles.opBannerTitle}>
-                  <span>🚨</span> Operational Problem Escalation Active
-                  <span className={styles['opBadge_' + ticket.operationalEscalationStatus]}>
-                    {ticket.operationalEscalationStatus === 'pending_manager' ? 'Awaiting Department Manager' :
-                      ticket.operationalEscalationStatus === 'pending_admin' ? 'Awaiting Administrative Intervention' :
-                        ticket.operationalEscalationStatus === 'guidance_provided' ? 'Guidance Provided by Manager' :
-                          ticket.operationalEscalationStatus === 'collaborative' ? 'Under Collaborative Resolution' : 'Resolved'}
+                  {isResolved ? (
+                    <>
+                      <span>🏛️</span> Official Leadership Decision & Higher Authority Directives
+                    </>
+                  ) : isPendingCeo ? (
+                    <>
+                      <span>🏛️</span> Escalated to Higher Authority (Executive Officer / CEO)
+                    </>
+                  ) : isPendingAdm ? (
+                    <>
+                      <span>🛡️</span> Escalated for Administrative Review & Intervention
+                    </>
+                  ) : (
+                    <>
+                      <span>🚨</span> Operational Problem Escalation Active
+                    </>
+                  )}
+                  <span className={styles['opBadge_' + (isResolved ? 'resolved' : (activeEsc?.status || ticket.operationalEscalationStatus))]}>
+                    {isResolved ? '✓ Decision Delivered & Resolved' :
+                      isPendingCeo ? 'Awaiting Higher Authority (CEO) Directives' :
+                        isPendingAdm ? 'Awaiting Administrative Intervention' :
+                          isPendingMgr ? 'Awaiting Department Manager' :
+                            ticket.operationalEscalationStatus === 'guidance_provided' ? 'Guidance Provided by Manager' :
+                              ticket.operationalEscalationStatus === 'collaborative' ? 'Under Collaborative Resolution' : 'Resolved'}
                   </span>
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   {canManagerReview && (
                     <button
                       type="button"
@@ -2057,43 +2084,263 @@ export default function TicketDetail() {
                       🛡️ Admin Review & Decision
                     </button>
                   )}
+                  {canCeoReview && (
+                    <Link
+                      to={`/ceo/notices/create?ticketId=${toShortId(ticket.id)}&targetAudience=admin&departmentId=${ticket.departmentId || (ticket as any).department_id || ''}&category=${ticket.category || ''}`}
+                      className={styles.btnOperationalReview}
+                      style={{
+                        background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+                        color: '#ffffff',
+                        border: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        textDecoration: 'none',
+                        fontWeight: 700,
+                      }}
+                      title="Create binding executive directive notice for Administration or Department"
+                    >
+                      📢 Dispatch Executive Directive (Notice)
+                    </Link>
+                  )}
                 </div>
               </div>
 
               {activeEsc && (
-                <div className={styles.opBannerMetaGrid}>
-                  <div>
-                    <div className={styles.opMetaItemLabel}>Escalation Reason</div>
-                    <div className={styles.opMetaItemVal}><strong>{activeEsc.escalation_reason}</strong></div>
-                  </div>
-                  <div>
-                    <div className={styles.opMetaItemLabel}>Requested By</div>
-                    <div className={styles.opMetaItemVal}>{activeEsc.requesting_user_name || 'Staff Member'} ({activeEsc.department_name || 'Department'})</div>
-                  </div>
-                  <div>
-                    <div className={styles.opMetaItemLabel}>Unresolved Issue</div>
-                    <div className={styles.opMetaItemVal}>{activeEsc.problem_description}</div>
-                  </div>
-                  <div>
-                    <div className={styles.opMetaItemLabel}>Actions Attempted</div>
-                    <div className={styles.opMetaItemVal}>{activeEsc.actions_attempted}</div>
-                  </div>
-                  <div>
-                    <div className={styles.opMetaItemLabel}>Assistance / Decision Needed</div>
-                    <div className={styles.opMetaItemVal}>{activeEsc.assistance_required}</div>
-                  </div>
-                  {activeEsc.manager_notes && (
-                    <div>
-                      <div className={styles.opMetaItemLabel}>Manager Decision ({activeEsc.manager_decision})</div>
-                      <div className={styles.opMetaItemVal}>{activeEsc.manager_notes}</div>
+                <div>
+                  {(activeEsc.admin_decision === 'escalate_to_ceo' || activeEsc.status === 'pending_ceo' || ticket.operationalEscalationStatus === 'pending_ceo') && (
+                    <div style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1px solid #f87171', borderRadius: 8, padding: '10px 14px', marginBottom: '10px' }}>
+                      <div style={{ fontWeight: 700, color: '#dc2626', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span>🏛️</span> Escalated to Higher Authority (Executive Officer / CEO)
+                      </div>
+                      <div style={{ fontSize: '0.86rem', color: 'inherit' }}>
+                        Administration determined this issue exceeds administrative ability and requires executive intervention. Announced to Executive Directorate oversight for binding directives.
+                      </div>
                     </div>
                   )}
+
                   {activeEsc.admin_notes && (
-                    <div>
-                      <div className={styles.opMetaItemLabel}>Admin Decision ({activeEsc.admin_decision})</div>
-                      <div className={styles.opMetaItemVal}>{activeEsc.admin_notes}</div>
+                    <div className={styles.opAdminDecisionHighlight}>
+                      <div className={styles.opAdminDecisionHeader}>
+                        <div className={styles.opAdminDecisionTitle}>
+                          <span>🏛️</span> Official Leadership Decision {activeEsc.admin_name ? `by ${activeEsc.admin_name} (Central Administration)` : 'from Administration & Higher Authority'}
+                        </div>
+                        {activeEsc.admin_decision && (
+                          <span className={styles.opAdminDecisionBadge}>
+                            {activeEsc.admin_decision === 'escalate_to_ceo' ? 'Escalated to Higher Authority' : activeEsc.admin_decision.replace(/_/g, ' ')}
+                          </span>
+                        )}
+                      </div>
+                      <div className={styles.opAdminDecisionBody}>
+                        {activeEsc.admin_notes}
+                      </div>
+                      {activeEsc.admin_decided_at && (
+                        <div className={styles.opAdminDecisionTime}>
+                          Decision issued on {new Date(activeEsc.admin_decided_at).toLocaleString()}
+                        </div>
+                      )}
                     </div>
                   )}
+
+                  {activeEsc.manager_notes && (
+                    <div className={styles.opManagerDecisionHighlight}>
+                      <div className={styles.opManagerDecisionHeader}>
+                        <span>🏢</span> Department Manager Directives ({activeEsc.manager_name || 'Manager'})
+                      </div>
+                      <div className={styles.opManagerDecisionBody}>
+                        {activeEsc.manager_notes}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Visual Escalation Level Progression Tracker */}
+                  {(() => {
+                    const currentLevel = isResolved ? 4 : (isPendingCeo ? 3 : (isPendingAdm ? 2 : 1));
+                    const levelBadgeClass = styles[`opLevelBadge_${currentLevel}`] || styles.opLevelBadge_1;
+                    const levelLabel = isResolved
+                      ? 'Level 4: Leadership Directive & Decision Delivered'
+                      : isPendingCeo
+                        ? 'Level 3: Higher Authority (CEO) Oversight'
+                        : isPendingAdm
+                          ? 'Level 2: Central Administration Review'
+                          : 'Level 1: Department Manager Review';
+
+                    return (
+                      <div className={styles.opLevelTracker}>
+                        <div className={styles.opLevelTrackerHeader}>
+                          <div className={styles.opLevelTrackerTitle}>
+                            <span>📈</span>
+                            <span>Escalation Level Progression Tracker</span>
+                          </div>
+                          <div className={`${styles.opLevelCurrentBadge} ${levelBadgeClass}`}>
+                            <span>📍 Reached: {levelLabel}</span>
+                          </div>
+                        </div>
+
+                        <div className={styles.opLevelSteps}>
+                          {/* Level 1: Staff Request */}
+                          <div className={`${styles.opLevelStepCard} ${styles.opLevelStepCardCompleted}`}>
+                            <div className={styles.opLevelStepTop}>
+                              <span className={styles.opLevelStepNum}>Level 1</span>
+                              <span className={styles.opLevelStepIcon}>👤</span>
+                            </div>
+                            <div className={styles.opLevelStepTitle}>Staff Escalation</div>
+                            <div className={styles.opLevelStepDesc}>
+                              Issue cannot be resolved at staff level; requested operational escalation to Department Head.
+                            </div>
+                            <div className={styles.opLevelStepActor}>
+                              <span>✓ Submitted by: {activeEsc.requesting_user_name || 'Assigned Staff'}</span>
+                            </div>
+                            {activeEsc.created_at && (
+                              <div className={styles.opLevelStepTime}>
+                                {new Date(activeEsc.created_at).toLocaleString()}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Level 2: Manager Review */}
+                          <div
+                            className={`${styles.opLevelStepCard} ${
+                              currentLevel === 1
+                                ? styles.opLevelStepCardActive
+                                : currentLevel > 1
+                                  ? styles.opLevelStepCardCompleted
+                                  : styles.opLevelStepCardPending
+                            }`}
+                          >
+                            <div className={styles.opLevelStepTop}>
+                              <span className={styles.opLevelStepNum}>Level 2</span>
+                              <span className={styles.opLevelStepIcon}>🏢</span>
+                            </div>
+                            <div className={styles.opLevelStepTitle}>Department Head</div>
+                            <div className={styles.opLevelStepDesc}>
+                              {currentLevel === 1
+                                ? 'Under investigation by Department Manager for local collaboration or escalation.'
+                                : activeEsc.manager_decision === 'escalate_to_admin'
+                                  ? 'Approved & escalated to Central Administration.'
+                                  : `Manager reviewed: ${activeEsc.manager_decision ? activeEsc.manager_decision.replace(/_/g, ' ') : 'Actioned'}.`}
+                            </div>
+                            <div className={styles.opLevelStepActor}>
+                              <span>
+                                {currentLevel === 1
+                                  ? '⚡ In Progress: Manager Review'
+                                  : `✓ Actioned by: ${activeEsc.manager_name || 'Department Manager'}`}
+                              </span>
+                            </div>
+                            {activeEsc.manager_decided_at && (
+                              <div className={styles.opLevelStepTime}>
+                                {new Date(activeEsc.manager_decided_at).toLocaleString()}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Level 3: Central Admin Review & Forwarding */}
+                          <div
+                            className={`${styles.opLevelStepCard} ${
+                              currentLevel === 2
+                                ? styles.opLevelStepCardActive
+                                : currentLevel > 2
+                                  ? styles.opLevelStepCardCompleted
+                                  : styles.opLevelStepCardPending
+                            }`}
+                          >
+                            <div className={styles.opLevelStepTop}>
+                              <span className={styles.opLevelStepNum}>Level 3</span>
+                              <span className={styles.opLevelStepIcon}>🛡️</span>
+                            </div>
+                            <div className={styles.opLevelStepTitle}>Administration & Forwarding</div>
+                            <div className={styles.opLevelStepDesc}>
+                              {currentLevel < 2
+                                ? 'Pending Department Manager review and approval.'
+                                : currentLevel === 2
+                                  ? 'Central Administration evaluating capacity, resources, and authority.'
+                                  : (activeEsc.admin_decision === 'escalate_to_ceo' || isPendingCeo)
+                                    ? 'Approved & Forwarded to Higher Authority (CEO) — exceeds Admin ability.'
+                                    : `Admin reviewed: ${activeEsc.admin_decision ? activeEsc.admin_decision.replace(/_/g, ' ') : 'Actioned'}.`}
+                            </div>
+                            <div className={styles.opLevelStepActor}>
+                              <span>
+                                {currentLevel < 2
+                                  ? '⏳ Pending Level 2'
+                                  : currentLevel === 2
+                                    ? '⚡ In Progress: Admin Decision'
+                                    : (activeEsc.admin_decision === 'escalate_to_ceo' || isPendingCeo)
+                                      ? `✓ Forwarded to CEO by: ${activeEsc.admin_name || 'Admin'}`
+                                      : `✓ Actioned by: ${activeEsc.admin_name || 'Admin'}`}
+                              </span>
+                            </div>
+                            {activeEsc.admin_decided_at && (
+                              <div className={styles.opLevelStepTime}>
+                                {new Date(activeEsc.admin_decided_at).toLocaleString()}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Level 4: Higher Authority (CEO) Directives */}
+                          <div
+                            className={`${styles.opLevelStepCard} ${
+                              currentLevel === 3
+                                ? styles.opLevelStepCardActive
+                                : currentLevel === 4
+                                  ? styles.opLevelStepCardCompleted
+                                  : styles.opLevelStepCardPending
+                            }`}
+                          >
+                            <div className={styles.opLevelStepTop}>
+                              <span className={styles.opLevelStepNum}>Level 4</span>
+                              <span className={styles.opLevelStepIcon}>👑</span>
+                            </div>
+                            <div className={styles.opLevelStepTitle}>Higher Authority (CEO)</div>
+                            <div className={styles.opLevelStepDesc}>
+                              {currentLevel < 3
+                                ? 'Accessible ONLY when approved & forwarded by Central Administration.'
+                                : currentLevel === 3
+                                  ? 'Active in Executive Officer Ticket Oversight queue for binding directives or notices.'
+                                  : 'Executive directives or final leadership decision delivered to team.'}
+                            </div>
+                            <div className={styles.opLevelStepActor}>
+                              <span>
+                                {currentLevel < 3
+                                  ? '⏳ Requires Admin Forwarding'
+                                  : currentLevel === 3
+                                    ? '👑 Reached CEO Queue'
+                                    : '✓ Directives / Ruling Dispatched'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div className={styles.opBannerMetaGrid}>
+                    <div>
+                      <div className={styles.opMetaItemLabel}>Escalation Reason</div>
+                      <div className={styles.opMetaItemVal}><strong>{activeEsc.escalation_reason}</strong></div>
+                    </div>
+                    <div>
+                      <div className={styles.opMetaItemLabel}>Requested By</div>
+                      <div className={styles.opMetaItemVal}>{activeEsc.requesting_user_name || 'Staff Member'} ({activeEsc.department_name || 'Department'})</div>
+                    </div>
+                    <div>
+                      <div className={styles.opMetaItemLabel}>Unresolved Issue</div>
+                      <div className={styles.opMetaItemVal}>{activeEsc.problem_description}</div>
+                    </div>
+                    <div>
+                      <div className={styles.opMetaItemLabel}>Actions Attempted</div>
+                      <div className={styles.opMetaItemVal}>{activeEsc.actions_attempted}</div>
+                    </div>
+                    <div>
+                      <div className={styles.opMetaItemLabel}>Assistance / Decision Needed</div>
+                      <div className={styles.opMetaItemVal}>{activeEsc.assistance_required}</div>
+                    </div>
+                    <div>
+                      <div className={styles.opMetaItemLabel}>Review Status</div>
+                      <div className={styles.opMetaItemVal}>
+                        <strong>{isResolved ? 'Resolved by Leadership' : (activeEsc.status || ticket.operationalEscalationStatus).replace(/_/g, ' ')}</strong>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -2296,7 +2543,7 @@ export default function TicketDetail() {
               <span>⭐</span> Confirm Issue Resolution & Rate Service
             </h3>
             <p>
-              Our support team and administration have resolved your ticket. Please inspect whether the issue is completely solved and rate your satisfaction below.
+              Our support team and leadership have resolved your ticket. Please review the official resolution decision and directives from Administration / Higher Authority above, inspect whether your issue is completely solved, and submit your confirmation below.
             </p>
 
             <div className={styles.feedbackContainer}>
@@ -4457,7 +4704,7 @@ export default function TicketDetail() {
       {/* Admin Escalation Review & Decision Modal */}
       <Modal open={adminReviewModal} title="🛡️ Executive Administration Escalation Decision" onClose={() => setAdminReviewModal(false)}>
         <p style={{ fontSize: '0.86rem', color: '#64748b', marginBottom: '14px' }}>
-          Review the manager-approved escalation and issue executive directives, resource authorization, or reassignment.
+          Review the manager-approved escalation and issue executive directives, resource authorization, or reassignment. If the decision exceeds administrative ability, escalate to the CEO.
         </p>
 
         <div className={styles.modalField} style={{ marginBottom: '14px' }}>
@@ -4474,19 +4721,38 @@ export default function TicketDetail() {
             <option value="guidance">💡 Executive Guidance & Directives</option>
             <option value="approved">✅ Operational Escalation Approved</option>
             <option value="reassign">🔄 Cross-Department Reassignment</option>
+            <option value="escalate_to_ceo">🏛️ Escalate to Higher Authority / CEO (Decision exceeds Admin ability)</option>
             <option value="rejected">❌ Escalation Rejected / Return to Department</option>
           </select>
         </div>
 
+        {adminDecision === 'escalate_to_ceo' && (
+          <div style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1.5px solid #f87171', borderRadius: 8, padding: '12px', marginBottom: '14px' }}>
+            <div style={{ fontWeight: 700, color: '#b91c1c', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+              <span>🏛️</span> Escalate Beyond Administration to CEO Role
+            </div>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: '#475569', lineHeight: 1.45 }}>
+              The decision on this escalated issue is beyond Administrative ability or requires Higher Authority executive intervention.
+              This will route the incident directly to <strong>Executive Officer Ticket Oversight</strong> and dispatch an executive announcement to the CEO role to issue binding directives or notices.
+            </p>
+          </div>
+        )}
+
         <div className={styles.modalField} style={{ marginBottom: '14px' }}>
           <label className={styles.modalLabel} style={{ fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-            Admin Decision Notes & Directives *
+            {adminDecision === 'escalate_to_ceo'
+              ? 'Reason Why Decision Exceeds Admin Ability & Action Requested from CEO *'
+              : 'Admin Decision Notes & Directives *'}
           </label>
           <textarea
             rows={4}
             value={adminReviewNotes}
             onChange={(e) => setAdminReviewNotes(e.target.value)}
-            placeholder="Specify authorized resources, procurement numbers, cross-department directives..."
+            placeholder={
+              adminDecision === 'escalate_to_ceo'
+                ? 'Detail why this issue cannot be solved at the administrative level, why higher authority is required, and what executive decision/ruling is needed from the CEO...'
+                : 'Specify authorized resources, procurement numbers, cross-department directives...'
+            }
             required
             style={{ width: '100%', borderRadius: 8, padding: '10px' }}
           />
@@ -4503,11 +4769,15 @@ export default function TicketDetail() {
           </button>
           <button
             type="button"
-            className={styles.btnEmerald}
+            className={adminDecision === 'escalate_to_ceo' ? styles.btnPurple : styles.btnEmerald}
             disabled={adminReviewSubmitting || !adminReviewNotes.trim()}
             onClick={handleAdminReviewSubmit}
           >
-            {adminReviewSubmitting ? 'Applying Decision…' : '✓ Submit Admin Decision'}
+            {adminReviewSubmitting
+              ? 'Applying Decision…'
+              : adminDecision === 'escalate_to_ceo'
+                ? '🏛️ Approve & Escalate to Higher Authority (CEO)'
+                : '✓ Submit Admin Decision'}
           </button>
         </div>
       </Modal>
@@ -4830,7 +5100,7 @@ function ReplyForm({
       ) : canTarget && (
         <div className={styles.replyFormControls}>
           <label className={styles.replyFormLabel}>
-            <span style={{ minWidth: '85px', flexShrink: 0 }}>Visibility:</span>
+            <span>Visibility:</span>
             <select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as 'tenant' | 'department' | 'both' | 'admin' | 'staff')}
@@ -4855,7 +5125,7 @@ function ReplyForm({
           {/* Manager / Admin assigning to a specific staff user */}
           {isTargetStaff && (
             <label className={styles.replyFormLabel}>
-              <span style={{ minWidth: '85px', flexShrink: 0 }}>Assign Staff:</span>
+              <span>Assign Staff:</span>
               <select
                 value={targetStaffId}
                 onChange={(e) => setTargetStaffId(e.target.value)}

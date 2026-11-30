@@ -134,8 +134,32 @@ export const getStaffDepartmentIds = async (userId) => {
 
 // â”€â”€ Helper: Build dynamic SQL WHERE filter based on user role, department & assignment â”€â”€
 export const buildUserTicketScope = async (user, tableAlias = 't', paramPrefix = 'scope') => {
-  if (!user || user.role === 'admin' || user.role === 'ceo') {
+  if (!user || user.role === 'admin') {
     return { whereClause: '', params: {} };
+  }
+
+  if (user.role === 'ceo') {
+    return {
+      whereClause: `AND (
+        ${tableAlias}.status NOT IN ('resolved', 'closed', 'completed', 'cancelled')
+        AND ${tableAlias}.status NOT LIKE '%.cancelled'
+        AND ${tableAlias}.status NOT LIKE '%.closed'
+        AND ${tableAlias}.status NOT LIKE '%.completed'
+        AND ${tableAlias}.status NOT LIKE '%.resolved'
+        AND ${tableAlias}.is_closed = 0
+        AND (${tableAlias}.is_deleted = 0 OR ${tableAlias}.is_deleted IS NULL)
+        AND ${tableAlias}.merged_into IS NULL
+        AND ${tableAlias}.operational_escalation_status = 'pending_ceo'
+        AND EXISTS (
+          SELECT 1 FROM ticket_operational_escalations toe
+          WHERE toe.ticket_id = ${tableAlias}.id
+            AND toe.destination = 'ceo'
+            AND toe.status = 'pending_ceo'
+            AND (toe.admin_decision = 'escalate_to_ceo' OR toe.admin_id IS NOT NULL)
+        )
+      )`,
+      params: {},
+    };
   }
 
   if (user.role === 'tenant') {

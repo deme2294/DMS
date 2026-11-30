@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Bars3Icon, ShieldCheckIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
+import { Bars3Icon, ShieldCheckIcon } from '@heroicons/react/24/outline';
 import Sidebar from '../components/Sidebar/Sidebar';
 import NotificationCenter from '../components/NotificationCenter';
 import ConnectionStatus from '../components/ConnectionStatus/ConnectionStatus';
@@ -13,14 +13,11 @@ const ROUTE_TITLES: Record<string, string> = {
   '/ceo/analytics': 'Executive Analytics',
   '/ceo/approvals': 'Executive Approvals',
   '/ceo/tickets': 'Incident Oversight',
-  '/ceo/tickets/duplicates': 'Duplicate & Merged Hub',
   '/ceo/departments': 'Department Operations',
   '/ceo/tenants': 'Tenants & Accounts',
   '/ceo/users': 'Executive Directory',
   '/ceo/reports': 'Reports & Analytics',
-  '/ceo/knowledge': 'Knowledge Base',
   '/ceo/notices': 'Executive Notices',
-  '/ceo/audit': 'Audit & Compliance',
   '/ceo/chat': 'Executive Chat',
   '/ceo/notifications': 'Notifications',
   '/ceo/profile': 'Executive Profile',
@@ -33,14 +30,6 @@ export default function CeoLayout() {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     return localStorage.getItem('dms_sidebar_collapsed') === 'true';
   });
-
-  const todayDateString = useMemo(() => {
-    return new Date().toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-  }, []);
 
   const currentSectionTitle = useMemo(() => {
     if (ROUTE_TITLES[location.pathname]) {
@@ -107,7 +96,7 @@ export default function CeoLayout() {
               <button
                 type="button"
                 onClick={() => {
-                  if (window.innerWidth <= 768) {
+                  if (window.innerWidth <= 1023) {
                     setMobileSidebarOpen((prev) => !prev);
                   } else {
                     toggleCollapse();
@@ -132,7 +121,7 @@ export default function CeoLayout() {
                 </svg>
               </button>
               <div className={styles.mobileBrandTitle} title={`ITPC • ${currentSectionTitle}`}>
-                <span className={styles.mobileBrandAccent}>ITPC</span> {currentSectionTitle}
+                <span className={styles.mobileBrandAccent}>ITPC</span> {currentSectionTitle.replace(/^Executive\s+/, '')}
               </div>
             </div>
 
@@ -153,18 +142,9 @@ export default function CeoLayout() {
 
             <div className={styles.topBarActionsRight}>
               <ConnectionStatus />
+              <ThemeToggle />
               <NotificationCenter />
               <UserDropdown />
-            </div>
-          </div>
-
-          <div className={styles.topBarSubRow}>
-            <div className={styles.executiveDateBadge}>
-              <CalendarDaysIcon className={styles.dateIcon} />
-              <span>{todayDateString}</span>
-            </div>
-            <div className={styles.themeToggleWrapper}>
-              <ThemeToggle />
             </div>
           </div>
         </header>

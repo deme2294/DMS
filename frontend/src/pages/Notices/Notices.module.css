@@ -2123,9 +2123,11 @@
    ══════════════════════════════════════════════════════════════════════════════ */
 
 .titleBtn {
-  background: none;
-  border: none;
-  padding: 0;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  height: auto !important;
   text-align: left;
   cursor: pointer;
   display: inline-flex;
@@ -2587,12 +2589,18 @@
   border-color: rgba(107, 114, 128, 0.4) !important;
 }
 
+:global([data-theme="dark"]) .titleBtn {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
 :global([data-theme="dark"]) .titleText {
-  color: #f8fafc;
+  color: #f8fafc !important;
 }
 
 :global([data-theme="dark"]) .titleBtn:hover .titleText {
-  color: #60a5fa;
+  color: #60a5fa !important;
 }
 
 :global([data-theme="dark"]) .categoryPill {

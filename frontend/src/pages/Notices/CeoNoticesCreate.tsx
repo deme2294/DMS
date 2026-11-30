@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import { createNotice } from '../../api/noticeApi';
 import { fetchCategories, type TicketCategory } from '../../api/categoryApi';
-import { fetchTickets } from '../../api/ticketApi';
+import { fetchTickets, reviewOperationalEscalationCeo } from '../../api/ticketApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
 import type { Ticket } from '../../types/ticket';
 import {
@@ -19,6 +19,7 @@ import {
   CheckCircleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
+import { validateExpirationDate, getNowDateTimeString, dateErrorStyles } from '../../utils/dateValidation';
 import styles from './CeoNotices.module.css';
 
 type NoticeFormValues = {
@@ -35,6 +36,8 @@ export default function CeoNoticesCreate() {
   const [searchParams] = useSearchParams();
   const urlTicketId = searchParams.get('ticketId');
   const urlCategory = searchParams.get('category');
+  const urlAudience = (searchParams.get('targetAudience') as NoticeFormValues['targetAudience']) || null;
+  const urlDeptId = searchParams.get('departmentId') || '';
 
   const [mode, setMode] = useState<'category' | 'manual'>('category');
   const [allEscalatedTickets, setAllEscalatedTickets] = useState<Ticket[]>([]);
@@ -56,12 +59,13 @@ export default function CeoNoticesCreate() {
     handleSubmit,
     setValue,
     watch,
+    setError,
     formState: { errors },
   } = useForm<NoticeFormValues>({
     defaultValues: {
       priority: 'high',
-      targetAudience: 'admin',
-      departmentId: '',
+      targetAudience: urlAudience || 'admin',
+      departmentId: urlDeptId || '',
     },
   });
 
@@ -139,20 +143,28 @@ export default function CeoNoticesCreate() {
 
         if (initialCat) {
           setSelectedCategory(initialCat);
-          const isDirect = initialCat.routingType === 'direct';
-          if (isDirect && initialCat.departmentId) {
-            setValue('targetAudience', 'manager');
-            setValue('departmentId', initialCat.departmentId);
+          if (urlAudience) {
+            setValue('targetAudience', urlAudience);
+            if (urlDeptId) setValue('departmentId', urlDeptId);
+            else if (urlAudience === 'manager' && (initialTkt?.departmentId || initialCat.departmentId)) {
+              setValue('departmentId', initialTkt?.departmentId || initialCat.departmentId || '');
+            }
           } else {
-            setValue('targetAudience', 'admin');
-            setValue('departmentId', '');
+            const isDirect = initialCat.routingType === 'direct';
+            if (isDirect && initialCat.departmentId) {
+              setValue('targetAudience', 'manager');
+              setValue('departmentId', initialCat.departmentId);
+            } else {
+              setValue('targetAudience', 'admin');
+              setValue('departmentId', '');
+            }
           }
 
           const catTickets = unresolvedEscalated.filter((t) => matchesCat(t, initialCat!));
           setTickets(catTickets);
 
           if (initialTkt) {
-            handleSelectTicket(initialTkt, initialCat);
+            handleSelectTicket(initialTkt, initialCat, urlAudience || undefined);
           }
         }
       })
@@ -193,51 +205,104 @@ export default function CeoNoticesCreate() {
     setTickets(catTickets);
   };
 
-  // Prefill title & description from selected ticket
-  const handleSelectTicket = (t: Ticket, cat = selectedCategory) => {
-    if (selectedTicket?.id === t.id) {
+  // Prefill title & description from selected ticket tailored to target audience
+  const handleSelectTicket = (
+    t: Ticket,
+    cat = selectedCategory,
+    explicitAudience?: NoticeFormValues['targetAudience']
+  ) => {
+    if (selectedTicket?.id === t.id && !explicitAudience) {
       setSelectedTicket(null);
       return;
     }
     setSelectedTicket(t);
 
     const refNum = t.referenceNumber || t.id.slice(0, 8);
-    setValue('title', `Executive Directive: Escalated Incident #${refNum} - ${t.title}`);
-
-    const isDirect = cat?.routingType === 'direct';
-    const targetDesc = isDirect
-      ? `Department Manager of ${cat?.departmentName || t.departmentName || 'Assigned Department'}`
-      : 'Central System Administration (Admin)';
+    const audienceToUse = explicitAudience || watch('targetAudience') || 'admin';
 
     const escalationReason =
       t.operational_escalation_reason ||
       (t as any).escalationReason ||
       'Incident escalated to Higher Authority for executive review & binding directive.';
 
-    const template = [
-      `EXECUTIVE ACTION DIRECTIVE — ESCALATED INCIDENT`,
-      `===============================================`,
+    if (audienceToUse === 'tenant') {
+      setValue('title', `Executive Notice to Tenant: Escalated Incident #${refNum} - ${t.title}`);
+      const tenantTemplate = [
+        `EXECUTIVE NOTICE — DIRECT CLIENT ASSURANCE`,
+        `===========================================`,
+        `Incident Reference: #${refNum}`,
+        `Title: ${t.title}`,
+        `Client / Organization: ${t.tenantName || 'Tenant'}`,
+        `Executive Review Status: ESCALATED TO HIGHER AUTHORITY`,
+        ``,
+        `DEAR VALUED TENANT,`,
+        `Your incident has been escalated to Executive Authority due to complexity exceeding standard resolution channels.`,
+        ``,
+        `CURRENT STATUS & ACTIONS TAKEN:`,
+        `The Executive Directorate has personally reviewed Incident #${refNum} ("${t.title}"). Specific operational directives have been dispatched to ensure priority handling.`,
+        ``,
+        `RESOLUTION TIMELINE & COMMITMENT:`,
+        `1. High-level resources have been dedicated to resolving your reported difficulty.`,
+        `2. Technical leadership has been instructed to expedite resolution within target SLA parameters.`,
+        `3. You will receive direct updates as milestones are reached.`,
+        ``,
+        `For further assistance, this notice remains linked directly to your incident tracking record.`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+      setValue('description', tenantTemplate);
+      return;
+    }
+
+    if (audienceToUse === 'manager') {
+      setValue('title', `Executive Technical Directive to Manager: #${refNum} - ${t.title}`);
+      const managerTemplate = [
+        `EXECUTIVE OPERATIONAL DIRECTIVE — DEPARTMENT MANAGER`,
+        `====================================================`,
+        `Incident Reference: #${refNum}`,
+        `Title: ${t.title}`,
+        `Target Department: ${cat?.departmentName || t.departmentName || 'Assigned Department'}`,
+        `Urgency Level: ${(t.priority || 'high').toUpperCase()}`,
+        ``,
+        `ESCALATION CONTEXT:`,
+        `"${escalationReason}"`,
+        ``,
+        `EXECUTIVE RESOLUTION DIRECTIVE (HOW TO FIX):`,
+        `1. Department leadership is instructed to immediately coordinate qualified senior technical staff to diagnose the root cause.`,
+        `2. Apply the necessary technical fixes, bypass temporary blocks, and ensure complete service restoration.`,
+        `3. Report resolution completion and post technical summary to the ticket audit trail without delay.`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+      setValue('description', managerTemplate);
+      return;
+    }
+
+    // Default: Central Administration (Admin)
+    setValue('title', `Executive Directive to Admin: Escalated Incident #${refNum} - ${t.title}`);
+    const adminTemplate = [
+      `EXECUTIVE ACTION DIRECTIVE — CENTRAL ADMINISTRATION`,
+      `===================================================`,
       `Incident Reference: #${refNum}`,
       `Title: ${t.title}`,
       `Category: ${cat?.name || t.category} [${(cat?.routingType || 'GENERAL').toUpperCase()} ROUTING]`,
-      `Targeted Authority: ${targetDesc}`,
+      `Targeted Authority: Central System Administration (Admin)`,
       `Urgency Level: ${(t.priority || 'high').toUpperCase()} | Lifecycle: ${t.status?.toUpperCase()}`,
       t.tenantName ? `Tenant / Client: ${t.tenantName}` : '',
       t.departmentName ? `Assigned Department: ${t.departmentName}` : '',
       ``,
-      `ESCALATION REASON & CONTEXT:`,
+      `ESCALATION REASON & BOTTLENECK:`,
       `"${escalationReason}"`,
       ``,
-      `EXECUTIVE DIRECTIVE & DECISION:`,
+      `EXECUTIVE DIRECTIVE & MANDATE (WHAT SHOULD BE DONE):`,
       `The Executive Directorate has reviewed the escalation context for Incident #${refNum}.`,
-      `1. Responsible leadership must address this incident immediately and coordinate the required technical solution.`,
-      `2. Direct engagement with the tenant/client is mandated with regular status reports logged in the audit trail.`,
-      `3. Confirm resolution compliance within SLA escalation windows.`,
+      `1. Central Administration must oversee the cross-functional resolution of this escalated bottleneck immediately.`,
+      `2. Authorize necessary system privileges, inter-departmental transfers, or vendor coordination if required.`,
+      `3. Maintain direct tenant communication and audit-trail logging until full resolution is validated.`,
     ]
       .filter(Boolean)
       .join('\n');
-
-    setValue('description', template);
+    setValue('description', adminTemplate);
   };
 
   const onSubmit = async (values: NoticeFormValues) => {
@@ -247,10 +312,13 @@ export default function CeoNoticesCreate() {
       let finalAudience = values.targetAudience;
       let finalDeptId = values.departmentId || null;
 
-      if (mode === 'category' && selectedCategory) {
-        if (selectedCategory.routingType === 'direct' && selectedCategory.departmentId) {
+      // Only auto-override if no explicit audience parameter was passed and in category mode
+      if (mode === 'category' && selectedCategory && !urlAudience) {
+        if (values.targetAudience === 'tenant') {
+          finalAudience = 'tenant';
+        } else if (values.targetAudience === 'manager' || selectedCategory.routingType === 'direct') {
           finalAudience = 'manager';
-          finalDeptId = selectedCategory.departmentId;
+          finalDeptId = values.departmentId || selectedCategory.departmentId || null;
         } else {
           finalAudience = 'admin';
           finalDeptId = null;
@@ -267,12 +335,59 @@ export default function CeoNoticesCreate() {
       };
 
       if (values.expiresAt) {
+        const dateCheck = validateExpirationDate(values.expiresAt);
+        if (!dateCheck.valid) {
+          setError('expiresAt', { type: 'manual', message: dateCheck.message });
+          setSaving(false);
+          return;
+        }
         payload.expiresAt = values.expiresAt.replace('T', ' ') + ':00';
       } else {
         payload.expiresAt = null;
       }
 
-      await createNotice(payload);
+      const createdRes = await createNotice(payload);
+      const createdNotice = (createdRes as any)?.data?.data || (createdRes as any)?.data;
+      const createdNoticeId = createdNotice?.id;
+
+      // If notice was created in context of an escalated ticket, record executive ruling on ticket
+      const ticketToRecord =
+        selectedTicket ||
+        (urlTicketId
+          ? tickets.find(
+              (t) =>
+                t.id === urlTicketId ||
+                String(t.ticketNum) === urlTicketId ||
+                t.referenceNumber === urlTicketId
+            )
+          : null);
+
+      if (ticketToRecord) {
+        const activeEsc =
+          (ticketToRecord as any).operationalEscalations?.find(
+            (e: any) => e.status === 'pending_ceo' || e.destination === 'ceo'
+          ) || (ticketToRecord as any).operationalEscalations?.[0];
+
+        if (activeEsc) {
+          try {
+            await reviewOperationalEscalationCeo(ticketToRecord.id, activeEsc.id, {
+              decision:
+                finalAudience === 'tenant'
+                  ? 'direct_notice_tenant'
+                  : finalAudience === 'manager'
+                  ? 'directive_manager'
+                  : 'directive_admin',
+              notes: `[Executive Notice Published #${createdNoticeId || 'N/A'}]: ${values.title.trim()}\n\n${values.description.trim()}`,
+              directiveTarget: finalAudience as any,
+              tenantMessage: finalAudience === 'tenant' ? values.description.trim() : undefined,
+              noticeId: createdNoticeId ? String(createdNoticeId) : undefined,
+            });
+          } catch (escErr) {
+            console.warn('Could not record executive ruling on ticket escalation:', escErr);
+          }
+        }
+      }
+
       navigate('/ceo/notices', {
         state: {
           noticeCreated: true,
@@ -550,7 +665,23 @@ export default function CeoNoticesCreate() {
 
           <div className={styles.formGroup}>
             <label htmlFor="expiresAt">Expiration Date (Optional)</label>
-            <input id="expiresAt" type="datetime-local" {...register('expiresAt')} />
+            <input
+              id="expiresAt"
+              type="datetime-local"
+              min={getNowDateTimeString()}
+              style={errors.expiresAt ? dateErrorStyles.inputError : undefined}
+              {...register('expiresAt', {
+                validate: (val) => {
+                  const res = validateExpirationDate(val);
+                  return res.valid || res.message;
+                },
+              })}
+            />
+            {errors.expiresAt && (
+              <span className={styles.fieldError} style={dateErrorStyles.messageText}>
+                ⚠️ {errors.expiresAt.message}
+              </span>
+            )}
           </div>
         </div>
 

@@ -25,7 +25,8 @@ const canTransition = (role, fromStatus, toStatus) => {
 };
 
 const buildScope = async (user) => {
-  if (user.role === 'admin' || user.role === 'ceo') return {};
+  if (user.role === 'admin') return {};
+  if (user.role === 'ceo') return { isCeoEscalatedOnly: true };
   if (user.role === 'tenant') return { tenantId: user.tenant_id, createdBy: user.id };
   if (user.role === 'staff') return { assignedTo: user.id };
   if (user.role === 'manager') {
@@ -38,6 +39,7 @@ const buildScope = async (user) => {
 
 const applyScopeToQuery = (scope, query) => {
   if (scope.impossible) return { ...query, impossible: true };
+  if (scope.isCeoEscalatedOnly) return { ...query, isCeoEscalatedOnly: true };
   if (scope.tenantId) return { ...query, tenantId: scope.tenantId };
   if (scope.assignedTo) return { ...query, assignedTo: scope.assignedTo };
   // Manager scope is handled separately via findAllForManager — pass through as-is
@@ -47,7 +49,38 @@ const applyScopeToQuery = (scope, query) => {
 
 export const canAccessTicket = async (user, ticket) => {
   if (!ticket) return false;
-  if (user.role === 'admin' || user.role === 'ceo') return true;
+  if (user.role === 'admin') return true;
+  if (user.role === 'ceo') {
+    // Executive Officer accesses ONLY active tickets escalated and approved/forwarded by admin to higher authority
+    const isFinished =
+      ['resolved', 'closed', 'completed', 'cancelled'].includes(ticket.status) ||
+      ticket.status?.endsWith('.cancelled') ||
+      ticket.status?.endsWith('.closed') ||
+      ticket.status?.endsWith('.resolved') ||
+      ticket.status?.endsWith('.completed') ||
+      ticket.is_closed === 1 ||
+      ticket.is_deleted === 1;
+    if (isFinished || ticket.merged_into) return false;
+
+    if (ticket.operational_escalation_status !== 'pending_ceo') return false;
+
+    try {
+      const [opMatch] = await pool.query(
+        `SELECT 1 FROM ticket_operational_escalations
+         WHERE ticket_id = ?
+           AND destination = 'ceo'
+           AND status = 'pending_ceo'
+           AND (admin_decision = 'escalate_to_ceo' OR admin_id IS NOT NULL)
+         LIMIT 1`,
+        [ticket.id]
+      );
+      if (opMatch && opMatch.length > 0) return true;
+    } catch (err) {
+      console.error('[canAccessTicket] Error checking CEO operational escalation:', err.message);
+    }
+
+    return false;
+  }
   if (user.role === 'tenant') {
     const isDirectOwner = String(ticket.tenant_id) === String(user.tenant_id) || String(ticket.created_by) === String(user.id);
     if (isDirectOwner) return true;
@@ -784,6 +817,9 @@ export const deleteTicket = async (user, id) => {
 
 // ── Admin: assign department manager (considering BOTH department and role) ──
 export const assignDepartment = async (user, id, departmentId, notes, managerId = null, meta = {}, reassignTimeMinutes = undefined, overrideLock = false) => {
+  if (user.role === 'ceo') {
+    throw Object.assign(new Error('Executive Officers do not assign departments. Managing operational assignments is handled by Central Administration.'), { statusCode: 403 });
+  }
   const ticket = await ticketRepo.findById(id);
   if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
   if (!(await canAccessTicket(user, ticket))) throw Object.assign(new Error('Access denied'), { statusCode: 403 });
@@ -900,6 +936,9 @@ export const assignDepartment = async (user, id, departmentId, notes, managerId 
 
 // ── Manager: assign / reassign staff (validating BOTH department and role) ──
 export const assignStaff = async (user, id, staffId, notes, meta = {}, reassignTimeMinutes = undefined, overrideLock = false) => {
+  if (user.role === 'ceo') {
+    throw Object.assign(new Error('Executive Officers do not assign staff. Managing staff assignments is handled by Department Managers.'), { statusCode: 403 });
+  }
   // Admin cannot directly assign staff: only assign to department
   if (user.role === 'admin') {
     throw Object.assign(
@@ -1545,11 +1584,44 @@ export const getGlobalDuplicateSuggestions = async (user, departmentId = null) =
     }
     filterDept = allDepts;
   } else {
-    filterDept = departmentId || null;
+    filterDept = (departmentId && departmentId !== 'all') ? departmentId : null;
   }
 
   const activeTickets = await ticketRepo.findGlobalDuplicateSuggestions(filterDept);
   let suggestions = scanForDuplicates(activeTickets, { minScore: 40 });
+
+  const formatTicket = (t) => {
+    if (!t) return t;
+    const sanitized = sanitizeTicket(t) || {};
+    return {
+      ...t,
+      ...sanitized,
+      referenceNumber: sanitized.referenceNumber || t.reference_number || t.id,
+      reference_number: t.reference_number || sanitized.referenceNumber || t.id,
+      tenantName: sanitized.tenantName || t.tenant_name || t.tenant_organization || 'Tenant Organization',
+      tenant_name: t.tenant_name || sanitized.tenantName || t.tenant_organization || 'Tenant Organization',
+      departmentName: sanitized.departmentName || t.department_name || 'General',
+      department_name: t.department_name || sanitized.departmentName || 'General',
+      createdAt: sanitized.createdAt || t.created_at,
+      created_at: t.created_at || sanitized.createdAt,
+      assignedToName: sanitized.assignedToName || t.assigned_to_name || null,
+      assigned_to_name: t.assigned_to_name || sanitized.assignedToName || null,
+    };
+  };
+
+  suggestions = suggestions.map((item) => {
+    const sA = formatTicket(item.ticketA);
+    const sB = formatTicket(item.ticketB);
+    const pC = formatTicket(item.primaryCandidate || sA);
+    const dC = formatTicket(item.duplicateCandidate || sB);
+    return {
+      ...item,
+      ticketA: sA,
+      ticketB: sB,
+      primaryCandidate: pC,
+      duplicateCandidate: dC,
+    };
+  });
 
   if (user.role === 'manager') {
     const filterDeptStrs = (filterDept || []).map(String);
@@ -1596,7 +1668,7 @@ export const getMergedTicketsLedger = async (user, departmentId = null) => {
     }
     filterDept = allDepts;
   } else {
-    filterDept = departmentId || null;
+    filterDept = (departmentId && departmentId !== 'all') ? departmentId : null;
   }
 
   const ledger = await ticketRepo.findMergedTicketsLedger(filterDept);
@@ -2563,6 +2635,9 @@ export const addInternalNote = async (user, id, message, attachmentId = null, de
 };
 
 export const addAttachments = async (user, id, files = [], comment = null, meta = {}) => {
+  if (user.role === 'ceo') {
+    throw Object.assign(new Error('Executive Officers do not upload operational file attachments to tickets.'), { statusCode: 403 });
+  }
   const ticket = (await ticketRepo.findById(id)) || (await ticketRepo.findByIdOrRef(id));
   if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
   if (!(await canAccessTicket(user, ticket))) throw Object.assign(new Error('Access denied'), { statusCode: 403 });

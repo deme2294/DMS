@@ -272,6 +272,10 @@ export default function MatrixView() {
             <Squares2X2Icon />
           </div>
           <div className={styles.headerTitleGroup}>
+            <div className={styles.badgeHeader}>
+              <Squares2X2Icon style={{ width: 13, height: 13 }} />
+              <span>ORGANIZATIONAL WORKFORCE MATRIX</span>
+            </div>
             <h1>User–Department Matrix</h1>
             <p>Assign staff and managers to departments and monitor organizational coverage in real-time.</p>
           </div>
@@ -282,6 +286,7 @@ export default function MatrixView() {
             type="button"
             className={styles.actionBtn}
             onClick={() => setBulkModal('user')}
+            title="Assign an individual staff member or manager to departments"
           >
             <UserPlusIcon />
             <span>Assign User → Department</span>
@@ -291,6 +296,7 @@ export default function MatrixView() {
             type="button"
             className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}
             onClick={() => setBulkModal('department')}
+            title="Assign multiple users to a target department"
           >
             <BuildingOffice2Icon />
             <span>Assign Department → Users</span>
@@ -300,7 +306,7 @@ export default function MatrixView() {
             type="button"
             className={styles.refreshBtn}
             onClick={handleRefresh}
-            title="Refresh Matrix"
+            title="Refresh Matrix & Real-time Coverage"
           >
             <ArrowPathIcon className={isRefreshing ? styles.spinning : ''} />
           </button>

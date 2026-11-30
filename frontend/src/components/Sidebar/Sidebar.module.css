@@ -706,7 +706,8 @@
   display: none !important;
 }
 
-.sidebarCollapsed .sectionLabel {
+.sidebarCollapsed .sectionLabel,
+.sidebarCollapsed .sectionLabelText {
   display: none !important;
 }
 
@@ -792,7 +793,7 @@
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1023px) {
   .sidebar {
     transform: translateX(-100%);
     z-index: 300;

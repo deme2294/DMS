@@ -25,13 +25,13 @@ const getSystemTheme = (): EffectiveTheme => {
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const { user, updateUser } = useAuth();
   
-  // Initial state logic: preference from user DB > localStorage > system
+  // Initial state logic: preference from user DB > localStorage > default light (white)
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>(() => {
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY) as ThemePreference | null;
-    if (saved && ['system', 'light', 'dark'].includes(saved)) {
+    if (saved && ['light', 'dark'].includes(saved)) {
       return saved;
     }
-    return 'system';
+    return 'light';
   });
 
   const [effectiveTheme, setEffectiveTheme] = useState<EffectiveTheme>(() => {

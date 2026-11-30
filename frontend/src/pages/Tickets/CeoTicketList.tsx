@@ -1,39 +1,28 @@
 import PageHeader from '../../components/PageHeader/PageHeader';
-import { useCallback, useEffect, useState, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import DataTable from '../../components/Tables/DataTable';
-import Modal from '../../components/Modal/Modal';
-import DuplicateDetectionModal from '../../components/DuplicateTickets/DuplicateDetectionModal';
-import {
-  fetchTickets, deleteTicket, assignDepartment, assignStaff,
-} from '../../api/ticketApi';
-import { fetchTicketStats, type TicketStatistics } from '../../api/dashboardApi';
+import { fetchTickets } from '../../api/ticketApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
-import { fetchUsers } from '../../api/userApi';
 import { fetchCategories } from '../../api/categoryApi';
 import { toShortTicketId } from '../../utils/idUtils';
-import type { Ticket, TicketStatus } from '../../types/ticket';
-import { STATUS_LABELS, TICKET_PRIORITIES, TICKET_STATUSES, getStatusLabel, getStatusClassName } from '../../types/ticket';
+import type { Ticket } from '../../types/ticket';
+import { TICKET_PRIORITIES, getStatusLabel, getStatusClassName } from '../../types/ticket';
 import { usePagination } from '../../hooks/usePagination';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import {
   EyeIcon,
-  BuildingOffice2Icon,
-  UserPlusIcon,
-  TrashIcon,
-  XMarkIcon,
   DocumentTextIcon,
   EnvelopeIcon,
   PhoneIcon,
   UserIcon,
+  ShieldCheckIcon,
+  UserCircleIcon,
 } from '@heroicons/react/24/outline';
 import styles from './CeoTickets.module.css';
 
-const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
-
 type Department = { id: string; name: string };
-type StaffUser = { id: string; firstName: string; lastName: string };
 type Category = { id: string; name: string };
 
 const basePaths: Record<string, string> = {
@@ -44,74 +33,53 @@ const basePaths: Record<string, string> = {
   ceo: '/ceo/tickets',
 };
 
-const STAT_CARDS: { key: keyof TicketStatistics; label: string; cls?: string }[] = [
-  { key: 'total', label: 'Total' },
-  { key: 'open', label: 'Open' },
-  { key: 'assigned', label: 'Assigned' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'inProgress', label: 'In Progress' },
-  { key: 'resolved', label: 'Resolved' },
-  { key: 'closed', label: 'Closed' },
-  { key: 'reopened', label: 'Reopened' },
-  { key: 'escalated', label: 'Escalated' },
-  { key: 'overdue', label: 'Overdue', cls: 'statOverdue' },
-];
-
 export default function CeoTicketList() {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const base = user ? basePaths[user.role] : '/tenant/tickets';
+  const base = user ? basePaths[user.role] || '/ceo/tickets' : '/ceo/tickets';
   const { page, limit, setPage, resetPage } = usePagination();
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const [category, setCategory] = useState('');
   const [departmentId, setDepartmentId] = useState('');
-  const [assignedTo, setAssignedTo] = useState('');
   const [message, setMessage] = useState('');
-  const [deptModal, setDeptModal] = useState(false);
-  const [staffModal, setStaffModal] = useState(false);
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [selectedDept, setSelectedDept] = useState('');
-  const [selectedStaff, setSelectedStaff] = useState('');
-  const [assignNotes, setAssignNotes] = useState('');
-  const [assignTicket, setAssignTicket] = useState<Ticket | null>(null);
-  const [stats, setStats] = useState<TicketStatistics | null>(null);
-  const [activeFilter, setActiveFilter] = useState('');
-  const [viewScope, setViewScope] = useState<'escalated' | 'all'>('escalated');
-  const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   const { socket } = useSocket();
 
   const loadTickets = useCallback(async () => {
     setLoading(true);
     try {
-      const queryStatus = status || (viewScope === 'escalated' ? 'escalated' : undefined);
-      const res = await fetchTickets({ search, status: queryStatus, priority, category, departmentId, assignedTo, page, limit });
+      // CEO strictly accesses tickets escalated to higher authority that remain unresolved
+      const res = await fetchTickets({
+        search,
+        status: 'escalated',
+        priority,
+        category,
+        departmentId,
+        page,
+        limit,
+      });
       const rawTickets = res.data?.data || [];
-      if (viewScope === 'escalated') {
-        const filtered = rawTickets.filter(
-          (t) => (t.isEscalated || (t as any).is_escalated || t.status === 'escalated' || t.status?.startsWith('escalated.')) && !['resolved', 'closed', 'completed'].includes(t.status)
-        );
-        setTickets(filtered);
-      } else {
-        setTickets(rawTickets);
-      }
+      setTickets(rawTickets);
+      setTotalCount(res.data?.pagination?.total ?? rawTickets.length);
       setTotalPages(res.data?.pagination?.totalPages || 1);
     } finally {
       setLoading(false);
     }
-  }, [search, status, viewScope, priority, category, departmentId, assignedTo, page, limit]);
-
-  useEffect(() => { loadTickets(); }, [loadTickets]);
+  }, [search, priority, category, departmentId, page, limit]);
 
   useEffect(() => {
-    if (user?.role === 'admin' || user?.role === 'ceo') fetchTicketStats().then((r) => setStats(r.data.data)).catch(() => {});
-  }, [user]);
+    loadTickets();
+  }, [loadTickets]);
+
+  useEffect(() => {
+    fetchActiveDepartments().then((res) => setDepartments(res.data.data)).catch(() => {});
+    fetchCategories().then((res) => setCategories(res.data.data.map((c: any) => (typeof c === 'string' ? { id: c, name: c } : c)))).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!socket || !user) return;
@@ -124,168 +92,57 @@ export default function CeoTicketList() {
     };
   }, [socket, user, loadTickets]);
 
-  useEffect(() => {
-    if (deptModal) fetchActiveDepartments().then((res) => setDepartments(res.data.data));
-    if (staffModal || deptModal) fetchCategories().then((res) => setCategories(res.data.data.map((c: any) => (typeof c === 'string' ? { id: c, name: c } : c))));
-  }, [deptModal, staffModal]);
-
-  useEffect(() => {
-    if (!staffModal || !assignTicket?.departmentId) return;
-    fetchUsers({ role: 'staff', limit: 100 }).then((res) => {
-      const filtered = res.data.data.filter((u: any) => u.departments?.some((d: any) => d.id === assignTicket.departmentId));
-      setStaffUsers(filtered.map((u: any) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName })));
-    });
-  }, [staffModal, assignTicket?.departmentId]);
-
-  const handleDelete = async (ticket: Ticket) => {
-    if (!window.confirm(`Delete ticket ${ticket.referenceNumber}?`)) return;
-    await deleteTicket(ticket.id);
-    setMessage('Ticket deleted');
-    loadTickets();
-  };
-
-  const handleAssignDepartment = async () => {
-    if (!assignTicket || !selectedDept) return;
-    await assignDepartment(assignTicket.id, { departmentId: selectedDept, notes: assignNotes });
-    setDeptModal(false); setAssignTicket(null); setSelectedDept(''); setAssignNotes('');
-    setMessage('Department assigned successfully');
-    loadTickets();
-  };
-
-  const handleAssignStaff = async () => {
-    if (!assignTicket || !selectedStaff) return;
-    await assignStaff(assignTicket.id, { staffId: selectedStaff, notes: assignNotes });
-    setStaffModal(false); setAssignTicket(null); setSelectedStaff(''); setAssignNotes('');
-    setMessage('Staff assigned successfully');
-    loadTickets();
-  };
-
-  const setStatFilter = (key: keyof TicketStatistics) => {
-    const map: Record<string, string> = {
-      open: 'open', assigned: 'assigned', pending: 'pending', inProgress: 'in_progress',
-      resolved: 'resolved', closed: 'closed', reopened: 'reopened',
-      escalated: 'escalated', overdue: '',
-    };
-    const next = status === map[key as string] ? '' : (map[key as string] || '');
-    setStatus(next);
-    setActiveFilter(status === map[key as string] ? '' : (key as string));
-    if (next !== 'escalated' && viewScope === 'escalated') {
-      setViewScope('all');
-    }
-    resetPage();
-  };
-
-  const handleViewScopeChange = (scope: 'escalated' | 'all') => {
-    setViewScope(scope);
-    setStatus(scope === 'escalated' ? 'escalated' : '');
-    setActiveFilter(scope === 'escalated' ? 'escalated' : '');
-    resetPage();
-  };
-
   return (
     <div className={styles.page}>
       <PageHeader
-        title="Executive Ticket Management"
-        description="Oversee and manage enterprise support operations."
+        title="Executive Escalated Incidents Oversight"
+        description="High-level oversight of unresolved incidents escalated to Higher Authority. Review escalation context and issue binding executive directives or official notices to Administration, Department Managers, or Tenants."
         backTo="/ceo/dashboard"
-        actionLabel={user?.role === 'tenant' ? '+ New Ticket' : undefined}
-        onAction={user?.role === 'tenant' ? () => navigate(`${base}/create`) : undefined}
       />
 
       {message && <div className={styles.toast}>{message}</div>}
 
-      {/* CEO Executive Scope Navigation Tabs */}
-      <div className={styles.viewScopeTabs}>
-        <button
-          type="button"
-          className={`${styles.viewScopeTab} ${viewScope === 'escalated' ? styles.viewScopeTabActive : ''}`}
-          onClick={() => handleViewScopeChange('escalated')}
+      {/* CEO Executive Escalation Authority Banner */}
+      <div className={styles.executiveListBanner}>
+        <div>
+          <strong>🏛️ Executive Escalation Mandate:</strong> Only incidents escalated to Higher Authority and approved by Central Administration or forwarded from Administration to the CEO appear in this queue. As Executive Officer, your role is to issue authoritative rulings and binding directives (notices) to direct resolution — operational staff and technician delegation remains with Admin and Managers.
+        </div>
+        <Link
+          to="/ceo/notices/create"
+          className={styles.actionBtnDirective}
+          style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+          title="Create and publish an executive directive notice"
         >
-          <span>🚨</span>
-          <span>Escalated to Higher Authority (Unresolved)</span>
-          {stats?.escalated !== undefined && (
-            <span className={styles.viewScopeTabBadge}>{stats.escalated}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          className={`${styles.viewScopeTab} ${viewScope === 'all' ? styles.viewScopeTabActive : ''}`}
-          onClick={() => handleViewScopeChange('all')}
-        >
-          <span>📋</span>
-          <span>All Enterprise Incidents</span>
-          {stats?.total !== undefined && (
-            <span className={styles.viewScopeTabBadge}>{stats.total}</span>
-          )}
-        </button>
+          <span>📢 Dispatch Executive Directive (Notice)</span>
+        </Link>
       </div>
 
-      {viewScope === 'escalated' && (
-        <div className={styles.executiveListBanner}>
-          <div>
-            <strong>🏛️ Executive Review Mode:</strong> Showing incidents escalated to Higher Authority that have not been resolved by Admin or Manager roles. Review the escalation context and issue binding executive directives via the Notice console.
-          </div>
-          <Link
-            to="/ceo/notices/create"
-            className={styles.actionBtnDirective}
-            style={{ padding: '6px 14px', fontSize: '0.82rem' }}
-          >
-            <span>📢 Write Directive / Notice</span>
-          </Link>
+      {/* Single Primary Metric: Escalated to Higher Authority */}
+      <div className={styles.statGrid} style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
+        <div className={`${styles.statCard} ${styles.statEscalated}`} style={{ maxWidth: '340px', width: '100%', cursor: 'default' }}>
+          <div className={styles.statValue}>{totalCount}</div>
+          <div className={styles.statLabel}>Escalated to Higher Authority</div>
         </div>
-      )}
-
-      {(user?.role === 'admin' || user?.role === 'ceo') && stats && (
-        <div className={styles.statGrid}>
-          {STAT_CARDS.map((c) => (
-              <button
-                key={String(c.key)}
-                className={`${styles.statCard} ${c.cls || ''} ${activeFilter === c.key ? styles.active : ''}`}
-                onClick={() => setStatFilter(c.key)}
-              >
-              <div className={styles.statValue}>{stats[c.key]}</div>
-              <div className={styles.statLabel}>{c.label}</div>
-            </button>
-          ))}
-        </div>
-      )}
+      </div>
 
       <div className={styles.filters}>
-        <input placeholder="Search reference, track number, title..." value={search} onChange={(e) => { setSearch(e.target.value); resetPage(); }} />
-        <select value={status} onChange={(e) => { setStatus(e.target.value); resetPage(); }}>
-          <option value="">All Status</option>
-          {TICKET_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-        </select>
+        <input
+          placeholder="Search reference, track number, title..."
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); resetPage(); }}
+        />
         <select value={priority} onChange={(e) => { setPriority(e.target.value); resetPage(); }}>
-          <option value="">All Priority</option>
+          <option value="">All Priorities</option>
           {TICKET_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
         <select value={category} onChange={(e) => { setCategory(e.target.value); resetPage(); }}>
-          <option value="">All Category</option>
+          <option value="">All Categories</option>
           {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
         </select>
         <select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); resetPage(); }}>
-          <option value="">All Department</option>
+          <option value="">All Departments</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
-        <button
-          type="button"
-          style={{
-            background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-            color: '#ffffff',
-            border: '1px solid #b45309',
-            padding: '7px 14px',
-            borderRadius: 6,
-            fontWeight: 700,
-            fontSize: '0.82rem',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-          onClick={() => setShowDuplicateModal(true)}
-          title="Detect and review duplicate tickets across the system"
-        >
-          ⚡ Duplicate Detection
-        </button>
       </div>
 
       <DataTable<Ticket>
@@ -374,22 +231,31 @@ export default function CeoTicketList() {
           {
             key: 'status',
             label: 'Status',
-            render: (row) => <span className={`${styles.badge} ${styles[getStatusClassName(row.status)] || styles[row.status]}`}>{getStatusLabel(row.status)}</span>,
+            render: (row) => (
+              <span className={`${styles.badge} ${styles[getStatusClassName(row.status)] || styles[row.status]}`}>
+                {getStatusLabel(row.status)}
+              </span>
+            ),
           },
           { key: 'departmentName', label: 'Department', render: (row) => row.departmentName || '—' },
           {
-            key: 'dueDate',
-            label: 'SLA',
-            render: (row) => (
-              <div>
-                {row.responseSlaBreached && <div className={styles.slaOverdue}>Response Breached</div>}
-                {row.escalationSlaBreached && <div className={styles.slaOverdue}>Escalation Breached</div>}
-                {!row.responseSlaBreached && !row.escalationSlaBreached && row.isOverdue && <div className={styles.slaOverdue}>Overdue</div>}
-                {!row.responseSlaBreached && !row.escalationSlaBreached && !row.isOverdue && row.dueDate && (
-                  <span className={styles.slaOnTrack}>Due: {new Date(row.dueDate).toLocaleDateString()}</span>
-                )}
-              </div>
-            ),
+            key: 'escalationReason',
+            label: 'Escalation Reason & Bottleneck',
+            minWidth: '220px',
+            render: (row: any) => {
+              const reason = row.operationalEscalationReason || row.operational_escalation_reason || 'Escalated to Higher Authority';
+              return (
+                <div className={styles.escalationReasonCell} title={reason}>
+                  <div className={styles.escalationReasonTag}>
+                    <ShieldCheckIcon style={{ width: 14, height: 14, flexShrink: 0 }} />
+                    <span>Higher Authority</span>
+                  </div>
+                  <div className={styles.escalationReasonText}>
+                    {reason}
+                  </div>
+                </div>
+              );
+            },
           },
           {
             key: 'createdAt',
@@ -398,76 +264,43 @@ export default function CeoTicketList() {
           },
           {
             key: 'actions',
-            label: 'Actions',
-            render: (row) => (
-              <div className={styles.actions}>
-                <Link to={`${base}/${toShortTicketId(row)}`} className={styles.actionBtnView} title="View Details">
-                  <EyeIcon className={styles.actionIcon} />
-                  <span>View</span>
-                </Link>
-                {user?.role === 'ceo' && (
+            label: 'Executive Actions',
+            minWidth: '280px',
+            render: (row) => {
+              const shortId = toShortTicketId(row);
+              const deptIdParam = row.departmentId || (row as any).department_id || '';
+              const categoryParam = encodeURIComponent(row.category || '');
+              return (
+                <div className={styles.actions} style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <Link
-                    to={`/ceo/notices/create?ticketId=${toShortTicketId(row)}&category=${encodeURIComponent(row.category || '')}`}
+                    to={`${base}/${shortId}`}
+                    className={styles.actionBtnView}
+                    title="Inspect Escalation Context & Details"
+                  >
+                    <EyeIcon className={styles.actionIcon} />
+                    <span>View Details</span>
+                  </Link>
+
+                  <Link
+                    to={`/ceo/notices/create?ticketId=${shortId}&targetAudience=admin&departmentId=${deptIdParam}&category=${categoryParam}`}
                     className={styles.actionBtnDirective}
-                    title="Issue Executive Directive / Decision (Notice)"
+                    title="Issue Executive Directive to Admin or Department Manager"
                   >
                     <DocumentTextIcon className={styles.actionIcon} />
-                    <span>📢 Directive</span>
+                    <span>📢 Direct Leadership</span>
                   </Link>
-                )}
-                {user?.role === 'admin' && (
-                  <button
-                    type="button"
-                    className={styles.actionBtnDept}
-                    onClick={() => {
-                      if (row.status === 'waiting_tenant' || (row as any).status === 'escalated.waiting_tenant') {
-                        setMessage('Cannot assign department: Ticket is waiting for tenant response/confirmation.');
-                        return;
-                      }
-                      const prevDept = (row.previousDepartments && row.previousDepartments.length > 0 && row.previousDepartments[0].departmentId) || row.departmentId || '';
-                      setSelectedDept(prevDept);
-                      setAssignTicket(row);
-                      setDeptModal(true);
-                    }}
-                    disabled={row.status === 'waiting_tenant' || (row as any).status === 'escalated.waiting_tenant'}
-                    title={row.status === 'waiting_tenant' || (row as any).status === 'escalated.waiting_tenant' ? 'Cannot assign department: Ticket is waiting for tenant response/confirmation' : 'Assign to Department'}
+
+                  <Link
+                    to={`/ceo/notices/create?ticketId=${shortId}&targetAudience=tenant&category=${categoryParam}`}
+                    className={styles.actionBtnTenant}
+                    title="Send Direct Decision / Notice to Tenant"
                   >
-                    <BuildingOffice2Icon className={styles.actionIcon} />
-                    <span>Dept</span>
-                  </button>
-                )}
-                {user?.role === 'manager' && row.departmentId && (
-                  <button
-                    type="button"
-                    className={styles.actionBtnStaff}
-                    onClick={() => {
-                      if (row.status === 'waiting_tenant' || (row as any).status === 'escalated.waiting_tenant') {
-                        setMessage('Cannot assign staff: Ticket is waiting for tenant response/confirmation.');
-                        return;
-                      }
-                      setAssignTicket(row);
-                      setStaffModal(true);
-                    }}
-                    disabled={row.status === 'waiting_tenant' || (row as any).status === 'escalated.waiting_tenant'}
-                    title={row.status === 'waiting_tenant' || (row as any).status === 'escalated.waiting_tenant' ? 'Cannot assign staff: Ticket is waiting for tenant response/confirmation' : 'Assign to Staff Member'}
-                  >
-                    <UserPlusIcon className={styles.actionIcon} />
-                    <span>Staff</span>
-                  </button>
-                )}
-                {user?.role === 'admin' && (
-                  <button
-                    type="button"
-                    className={styles.actionBtnDelete}
-                    onClick={() => handleDelete(row)}
-                    title="Delete Ticket"
-                  >
-                    <TrashIcon className={styles.actionIcon} />
-                    <span>Delete</span>
-                  </button>
-                )}
-              </div>
-            ),
+                    <UserCircleIcon className={styles.actionIcon} />
+                    <span>👤 Direct Tenant</span>
+                  </Link>
+                </div>
+              );
+            },
           },
         ]}
       />
@@ -477,136 +310,6 @@ export default function CeoTicketList() {
         <span>Page {page} of {totalPages}</span>
         <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</button>
       </div>
-
-      <Modal
-        open={deptModal}
-        title="Assign Department"
-        onClose={() => setDeptModal(false)}
-        maxWidth="500px"
-        footer={
-          <div className={styles.modalFooter}>
-            <button
-              type="button"
-              className={styles.modalCancelBtn}
-              onClick={() => setDeptModal(false)}
-            >
-              <XMarkIcon className={styles.inlineIcon} />
-              <span>Cancel</span>
-            </button>
-            <button
-              type="button"
-              className={styles.modalSubmitBtn}
-              onClick={handleAssignDepartment}
-              disabled={!selectedDept}
-            >
-              <BuildingOffice2Icon className={styles.inlineIcon} />
-              <span>Assign Department</span>
-            </button>
-          </div>
-        }
-      >
-        <div className={styles.modalForm}>
-          <div className={styles.modalField}>
-            <label className={styles.modalLabel}>
-              <BuildingOffice2Icon className={styles.inlineIcon} />
-              <span>Department <span style={{ color: '#ef4444' }}>*</span></span>
-            </label>
-            <select
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              className={styles.modalSelect}
-              required
-            >
-              {!selectedDept && <option value="">Select Department</option>}
-              {departments.map((d) => {
-                const isCurrent = assignTicket?.departmentId === d.id;
-                const isPrev = assignTicket?.previousDepartments?.some((pd) => pd.departmentId === d.id);
-                let label = d.name;
-                if (isCurrent) label += ' (Currently Assigned)';
-                else if (isPrev) label += ' (Assigned Before)';
-                return <option key={d.id} value={d.id}>{label}</option>;
-              })}
-            </select>
-          </div>
-          <div className={styles.modalField}>
-            <label className={styles.modalLabel}>
-              <DocumentTextIcon className={styles.inlineIcon} />
-              <span>Notes (optional)</span>
-            </label>
-            <textarea
-              rows={3}
-              value={assignNotes}
-              onChange={(e) => setAssignNotes(e.target.value)}
-              placeholder="Add optional assignment notes or handover instructions..."
-              className={styles.modalTextarea}
-            />
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        open={staffModal}
-        title="Assign Staff"
-        onClose={() => setStaffModal(false)}
-        maxWidth="500px"
-        footer={
-          <div className={styles.modalFooter}>
-            <button
-              type="button"
-              className={styles.modalCancelBtn}
-              onClick={() => setStaffModal(false)}
-            >
-              <XMarkIcon className={styles.inlineIcon} />
-              <span>Cancel</span>
-            </button>
-            <button
-              type="button"
-              className={styles.modalSubmitBtn}
-              onClick={handleAssignStaff}
-              disabled={!selectedStaff}
-            >
-              <UserPlusIcon className={styles.inlineIcon} />
-              <span>Assign Staff</span>
-            </button>
-          </div>
-        }
-      >
-        <div className={styles.modalForm}>
-          <div className={styles.modalField}>
-            <label className={styles.modalLabel}>
-              <UserPlusIcon className={styles.inlineIcon} />
-              <span>Staff Member <span style={{ color: '#ef4444' }}>*</span></span>
-            </label>
-            <select
-              value={selectedStaff}
-              onChange={(e) => setSelectedStaff(e.target.value)}
-              className={styles.modalSelect}
-            >
-              <option value="">Select Staff</option>
-              {staffUsers.map((s) => <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>)}
-            </select>
-          </div>
-          <div className={styles.modalField}>
-            <label className={styles.modalLabel}>
-              <DocumentTextIcon className={styles.inlineIcon} />
-              <span>Notes (optional)</span>
-            </label>
-            <textarea
-              rows={3}
-              value={assignNotes}
-              onChange={(e) => setAssignNotes(e.target.value)}
-              placeholder="Add optional assignment notes or handover instructions..."
-              className={styles.modalTextarea}
-            />
-          </div>
-        </div>
-      </Modal>
-
-      <DuplicateDetectionModal
-        open={showDuplicateModal}
-        onClose={() => setShowDuplicateModal(false)}
-        onMergedSuccess={() => loadTickets()}
-      />
     </div>
   );
 }

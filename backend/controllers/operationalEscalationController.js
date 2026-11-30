@@ -50,6 +50,22 @@ export const adminReview = async (req, res, next) => {
   }
 };
 
+export const ceoReview = async (req, res, next) => {
+  try {
+    const meta = { ip: req.ip, browser: req.headers['user-agent'] };
+    const updated = await operationalService.reviewByCeo(
+      req.user,
+      req.params.id,
+      req.params.escalationId,
+      req.body,
+      meta
+    );
+    res.json({ success: true, data: updated, message: 'Executive ruling and directives recorded successfully' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const getEscalations = async (req, res, next) => {
   try {
     const escalations = await operationalService.getOperationalEscalations(req.user, req.params.id);

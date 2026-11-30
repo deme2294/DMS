@@ -52,6 +52,9 @@ export function resolveRoleRedirect(rawUrl: string, userRole?: string | null): s
   // 5. Knowledge base (/knowledge, /knowledge/:id, /manager/knowledge/approval, etc.)
   const knowledgeMatch = pathname.match(/^(?:\/(?:tenant|admin|manager|staff|ceo))?\/knowledge(?:\/(.+))?$/);
   if (knowledgeMatch) {
+    if (role === 'ceo') {
+      return `/ceo/dashboard${searchAndHash}`;
+    }
     const subPath = knowledgeMatch[1];
     if (subPath) {
       if (subPath === 'approval' && role !== 'manager') {
@@ -65,6 +68,9 @@ export function resolveRoleRedirect(rawUrl: string, userRole?: string | null): s
   // 6. Feedback detail & list (/feedback, /feedback/:id, /manager/feedback/:id, /tenant/feedback, etc.)
   const feedbackMatch = pathname.match(/^(?:\/(?:tenant|admin|manager|staff|ceo))?\/feedback(?:\/(.+))?$/);
   if (feedbackMatch) {
+    if (role === 'ceo') {
+      return `/ceo/dashboard${searchAndHash}`;
+    }
     const subPath = feedbackMatch[1];
     if (subPath) {
       if (subPath === 'create') {
@@ -88,6 +94,14 @@ export function resolveRoleRedirect(rawUrl: string, userRole?: string | null): s
   // 8. Notifications
   if (/^(?:\/(?:tenant|admin|manager|staff|ceo))?\/notifications(?:\/.*)?$/.test(pathname)) {
     return `${rolePrefix}/notifications${searchAndHash}`;
+  }
+
+  // 9. Audit log
+  if (/^(?:\/(?:tenant|admin|manager|staff|ceo))?\/audit(?:\/.*)?$/.test(pathname)) {
+    if (role === 'ceo') {
+      return `/ceo/dashboard${searchAndHash}`;
+    }
+    return role === 'admin' ? `/admin/audit${searchAndHash}` : ROLE_DASHBOARD[role] ?? `${rolePrefix}/dashboard`;
   }
 
   // 9. Profile

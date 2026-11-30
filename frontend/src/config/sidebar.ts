@@ -165,9 +165,7 @@ export const SIDEBAR_ITEMS: Record<string, SidebarRoleConfig> = {
         title: 'Operations & Delivery',
         items: [
           { label: 'Incident Oversight', path: '/ceo/tickets', icon: '🎫', permission: 'tickets.read' },
-          { label: 'Duplicate & Merged', path: '/ceo/tickets/duplicates', icon: '🔀', permission: 'tickets.read' },
           { label: 'Departments', path: '/ceo/departments', icon: '🏢', permission: 'departments.read' },
-          { label: 'Service Feedback', path: '/ceo/feedback', icon: '📝', permission: 'feedback.read' },
         ],
       },
       {
@@ -181,9 +179,7 @@ export const SIDEBAR_ITEMS: Record<string, SidebarRoleConfig> = {
         title: 'Intelligence & Governance',
         items: [
           { label: 'Reports & Analytics', path: '/ceo/reports', icon: '📑', permission: 'reports.read' },
-          { label: 'Knowledge Base', path: '/ceo/knowledge', icon: '📚', permission: 'knowledge.read' },
           { label: 'Executive Notices', path: '/ceo/notices', icon: '📢', permission: 'notices.read' },
-          { label: 'Audit & Compliance', path: '/ceo/audit', icon: '🔍', permission: 'audit.read' },
         ],
       },
       {

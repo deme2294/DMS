@@ -653,7 +653,7 @@ export default function Audit() {
               <MagnifyingGlassIcon className={styles.inputFieldIcon} />
               <input
                 type="text"
-                placeholder="Search user ID / username..."
+                placeholder="Search user ID or name…"
                 className={styles.searchInput}
                 value={filter.userId ?? ''}
                 onChange={(e) => handleFilterChange({ userId: e.target.value || undefined })}

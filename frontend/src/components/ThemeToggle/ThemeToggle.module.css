@@ -1,153 +1,121 @@
-.container {
-  display: inline-flex;
-  align-items: center;
-  background: rgba(241, 245, 249, 0.95);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  padding: 4px;
-  border-radius: 9999px;
-  border: 1.5px solid rgba(203, 213, 225, 0.95);
-  gap: 4px;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-  position: relative;
-}
-
-:global([data-theme='dark']) .container,
-[data-theme='dark'] .container {
-  background: #0f172a;
-  border: 1.5px solid rgba(59, 130, 246, 0.35);
-  box-shadow: none;
-}
-
-.optionBtn {
+.singleToggleBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 7px 14px;
+  padding: 5px 14px;
+  height: 34px;
   border-radius: 9999px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #475569;
-  font-size: 0.92rem;
-  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
   line-height: 1;
-  position: relative;
+  white-space: nowrap;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+  flex-shrink: 0;
+  outline: none;
 }
 
-:global([data-theme='dark']) .optionBtn,
-[data-theme='dark'] .optionBtn {
-  color: #cbd5e1;
+.singleToggleBtn:active {
+  transform: scale(0.96);
 }
 
-.optionBtn:hover {
-  color: #0f172a;
-  background: rgba(0, 0, 0, 0.06);
-}
-
-:global([data-theme='dark']) .optionBtn:hover,
-[data-theme='dark'] .optionBtn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-/* ── Active: White / Light Mode ────────────────────────────────────────────── */
-.optionBtn.activeLight {
+/* ── Light Mode Button Styling (White theme active) ── */
+.btnLight {
   background: #ffffff;
   color: #0f172a;
-  font-weight: 700;
-  border-color: #cbd5e1;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
-.optionBtn.activeLight .icon {
-  color: #d97706;
-  filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.55));
-  transform: rotate(15deg);
+.btnLight:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+  transform: translateY(-1px);
 }
 
-/* ── Active: Night Mode ────────────────────────────────────────────────────── */
-.optionBtn.activeDark {
+/* ── Dark Mode Button Styling (Night theme active) ── */
+.btnDark {
   background: linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4338ca 100%);
   color: #ffffff;
-  font-weight: 700;
-  border-color: rgba(129, 140, 248, 0.6);
-  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
+  border: 1.5px solid rgba(129, 140, 248, 0.6);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
 }
 
-.optionBtn.activeDark .icon {
+.btnDark:hover {
+  background: linear-gradient(135deg, #2e1065 0%, #3730a3 100%);
+  border-color: rgba(165, 180, 252, 0.85);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.45);
+  transform: translateY(-1px);
+}
+
+.iconWrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.iconSun {
+  width: 16px;
+  height: 16px;
+  color: #d97706;
+  filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.55));
+  transition: transform 0.25s ease;
+}
+
+.singleToggleBtn:hover .iconSun {
+  transform: rotate(20deg);
+}
+
+.iconMoon {
+  width: 15px;
+  height: 15px;
   color: #e9d5ff;
   filter: drop-shadow(0 0 4px rgba(192, 132, 252, 0.7));
-  transform: rotate(-10deg);
+  transition: transform 0.25s ease;
 }
 
-/* ── Active: System Mode ───────────────────────────────────────────────────── */
-.optionBtn.activeSystem {
-  background: #ffffff;
-  color: #1d4ed8;
-  font-weight: 700;
-  border-color: #93c5fd;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
-}
-
-.optionBtn.activeSystem .icon {
-  color: #2563eb;
-  filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.4));
-}
-
-:global([data-theme='dark']) .optionBtn.activeSystem,
-[data-theme='dark'] .optionBtn.activeSystem {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-  color: #60a5fa;
-  border-color: rgba(96, 165, 250, 0.45);
-  box-shadow: none;
-}
-
-:global([data-theme='dark']) .optionBtn.activeSystem .icon,
-[data-theme='dark'] .optionBtn.activeSystem .icon {
-  color: #60a5fa;
-  filter: drop-shadow(0 0 3px rgba(96, 165, 250, 0.5));
-}
-
-.icon {
-  width: 17px;
-  height: 17px;
-  flex-shrink: 0;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease, filter 0.2s ease;
+.singleToggleBtn:hover .iconMoon {
+  transform: rotate(-15deg);
 }
 
 .label {
   display: inline-block;
-  font-size: 0.92rem;
-  letter-spacing: 0.01em;
-  font-weight: 600;
+  line-height: 1;
 }
 
-@media (max-width: 1200px) {
+/* ── Responsive Behavior ── */
+@media (max-width: 900px) {
+  .singleToggleBtn {
+    padding: 0;
+    width: 34px;
+    height: 34px;
+    gap: 0;
+  }
+
   .label {
     display: none;
-  }
-  .optionBtn {
-    padding: 6px 9px;
   }
 }
 
 @media (max-width: 480px) {
-  .container {
-    padding: 2px;
-    gap: 2px;
+  .singleToggleBtn {
+    width: 30px;
+    height: 30px;
   }
-  .optionBtn {
-    padding: 5px 6px;
-  }
-  .icon {
+
+  .iconSun {
     width: 14px;
     height: 14px;
   }
+
+  .iconMoon {
+    width: 13px;
+    height: 13px;
+  }
 }
-
-

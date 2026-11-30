@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_DASHBOARD } from '../config/routes';
 import NotificationCenter from '../components/NotificationCenter';
+import ConnectionStatus from '../components/ConnectionStatus/ConnectionStatus';
 import UserDropdown from './UserDropdown';
 import ThemeToggle from '../components/ThemeToggle/ThemeToggle';
 import styles from './MainLayout.module.css';
@@ -32,6 +33,7 @@ export default function MainLayout() {
           )}
         </nav>
         <div className={styles.user}>
+          {user && <ConnectionStatus />}
           <ThemeToggle />
           {user ? (
             <>

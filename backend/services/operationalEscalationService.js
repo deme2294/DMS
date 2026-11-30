@@ -95,7 +95,7 @@ export const requestOperationalEscalation = async (
     changedBy: user.id,
     notes: `Operational Escalation requested by ${user.first_name || 'Staff'}: ${escalationReason.trim()}. Destination: ${targetDestination}.`,
     role: user.role,
-  }).catch(() => {});
+  }).catch(() => { });
 
   // 8. Audit logging
   await auditService.logAction(
@@ -110,10 +110,10 @@ export const requestOperationalEscalation = async (
       destination: targetDestination,
     },
     { role: user.role, browser: meta?.browser }
-  ).catch(() => {});
+  ).catch(() => { });
 
   // 9. Dispatch notification
-  await notificationService.notifyOperationalEscalationRequested(ticket, user, escalation).catch(() => {});
+  await notificationService.notifyOperationalEscalationRequested(ticket, user, escalation).catch(() => { });
 
   broadcastTicketEvent(ticket.id, 'ticket:updated', {
     ticketId: ticket.id,
@@ -184,7 +184,7 @@ export const reviewByManager = async (
        WHERE id = :id`,
       { id: ticket.id, reason: notes || ticket.operational_escalation_reason || 'Department Manager approved escalation to Admin' }
     );
-    await notificationService.notifyOperationalEscalationToAdmin(ticket, user, escalation).catch(() => {});
+    await notificationService.notifyOperationalEscalationToAdmin(ticket, user, escalation).catch(() => { });
   } else if (decision === 'solve_in_person') {
     updateFields.status = 'in_person_resolution';
     newOpStatus = 'in_person_resolution';
@@ -265,7 +265,7 @@ export const reviewByManager = async (
           role: 'collaborator',
           notes: notes || 'Department Manager added collaborator to solve ticket',
         });
-        await notificationService.notifyCollaboratorAdded(ticket, cUserId, user, 'collaborator', notes).catch(() => {});
+        await notificationService.notifyCollaboratorAdded(ticket, cUserId, user, 'collaborator', notes).catch(() => { });
       }
     }
   } else {
@@ -297,8 +297,8 @@ export const reviewByManager = async (
   // Status history note
   const toStatus = decision === 'solve_in_person' ? 'in_progress'
     : (decision === 'reassign' ? 'assigned'
-    : (decision === 'collaborate' && ticket.status === 'escalated' ? 'in_progress'
-    : (decision === 'escalate_to_admin' ? 'escalated' : ticket.status)));
+      : (decision === 'collaborate' && ticket.status === 'escalated' ? 'in_progress'
+        : (decision === 'escalate_to_admin' ? 'escalated' : ticket.status)));
 
   await ticketRepo.logStatusHistory({
     id: uuidv4(),
@@ -308,7 +308,7 @@ export const reviewByManager = async (
     changedBy: user.id,
     notes: `Department Manager review: ${decision}. Notes: ${notes || 'None provided'}`,
     role: user.role,
-  }).catch(() => {});
+  }).catch(() => { });
 
   // Audit
   await auditService.logAction(
@@ -319,9 +319,9 @@ export const reviewByManager = async (
     meta?.ip,
     { escalationId, decision, notes },
     { role: user.role, browser: meta?.browser }
-  ).catch(() => {});
+  ).catch(() => { });
 
-  await notificationService.notifyOperationalEscalationReviewed(ticket, user, decision, notes).catch(() => {});
+  await notificationService.notifyOperationalEscalationReviewed(ticket, user, decision, notes).catch(() => { });
 
   broadcastTicketEvent(ticket.id, 'ticket:updated', {
     ticketId: ticket.id,
@@ -356,9 +356,83 @@ export const reviewByAdmin = async (
     throw Object.assign(new Error('Admin can only review operational escalations that have been approved by the Department Manager'), { statusCode: 400 });
   }
 
-  const validDecisions = ['approved', 'guidance', 'reassign', 'resource_allocated', 'reforward_to_manager', 'rejected'];
+  const validDecisions = ['approved', 'guidance', 'reassign', 'resource_allocated', 'reforward_to_manager', 'rejected', 'escalate_to_ceo'];
   if (!validDecisions.includes(decision)) {
     throw Object.assign(new Error(`Invalid admin decision. Must be one of: ${validDecisions.join(', ')}`), { statusCode: 400 });
+  }
+
+  // 3. Special Case: Administrative capacity exceeded -> Escalate to Higher Authority (CEO)
+  if (decision === 'escalate_to_ceo') {
+    const escalationReasonNotes = notes || finalIdea || 'Administrative decision exceeds authority/ability; escalated to Higher Authority (CEO).';
+    const updateFields = {
+      admin_id: user.id,
+      admin_decision: decision,
+      admin_notes: notes ? `[Admin Escalation to Higher Authority]: ${notes}` : 'Decision exceeds administrative authority or capacity.',
+      admin_decided_at: new Date(),
+      destination: 'ceo',
+      status: 'pending_ceo',
+    };
+
+    await operationalRepo.update(escalationId, updateFields);
+
+    await pool.query(
+      `UPDATE tickets
+       SET status = 'escalated',
+           is_escalated = 1,
+           escalated_at = COALESCE(escalated_at, NOW()),
+           operational_escalation_status = 'pending_ceo',
+           operational_escalation_reason = :reason,
+           updated_at = NOW()
+       WHERE id = :id`,
+      {
+        id: ticket.id,
+        reason: escalationReasonNotes,
+      }
+    );
+
+    await ticketRepo.logStatusHistory({
+      id: uuidv4(),
+      ticketId: ticket.id,
+      fromStatus: ticket.status,
+      toStatus: 'escalated',
+      changedBy: user.id,
+      notes: `Admin Escalation to Higher Authority (CEO): ${notes || 'Issue exceeds administrative ability/authority'}. Ticket announced to Executive Oversight.`,
+      role: user.role,
+    }).catch(() => { });
+
+    await auditService.logAction(
+      user.id,
+      'escalate_operational_to_ceo',
+      'ticket',
+      ticket.id,
+      meta?.ip,
+      { escalationId, decision, notes },
+      { role: user.role, browser: meta?.browser }
+    ).catch(() => { });
+
+    // Announce to CEO role
+    await notificationService.notifyOperationalEscalationToCeo(ticket, user, escalation, notes || finalIdea).catch(() => { });
+
+    // Internal message/reply to ticket log
+    await pool.query(
+      `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at, updated_at)
+       VALUES (:replyId, :ticketId, :userId, :message, 'admin', NOW(), NOW())`,
+      {
+        replyId: uuidv4(),
+        ticketId: ticket.id,
+        userId: user.id,
+        message: `🏛️ **Escalated to Higher Authority (CEO) by Administration**\n\n**Reason / Context:** ${notes || 'Decision exceeds administrative ability/capacity'}\n\n*This incident has been officially announced and routed to the Executive Officer Ticket Oversight queue for binding directives or notices.*`,
+      }
+    ).catch(() => { });
+
+    broadcastTicketEvent(ticket.id, 'ticket:updated', {
+      ticketId: ticket.id,
+      operationalEscalationStatus: 'pending_ceo',
+      status: 'escalated',
+      isEscalated: 1,
+    });
+
+    return operationalRepo.findById(escalationId);
   }
 
   const adminDirectiveNotes = finalIdea || notes || '';
@@ -388,7 +462,7 @@ export const reviewByAdmin = async (
         userId: user.id,
         message: `🏛️ **Official Administration Final Decision & Directives**:\n\n${tenantDecisionNote.trim()}${adminDirectiveNotes ? `\n\n*Directives and action plan have been re-forwarded to the Department Manager for immediate execution.*` : ''}`,
       }
-    ).catch(() => {});
+    ).catch(() => { });
   }
 
   // If Admin changes department or reassigns staff
@@ -456,7 +530,7 @@ export const reviewByAdmin = async (
     changedBy: user.id,
     notes: `Admin operational decision: ${decision}. Escalation returned to working team. Notes: ${notes || 'None'}`,
     role: user.role,
-  }).catch(() => {});
+  }).catch(() => { });
 
   await auditService.logAction(
     user.id,
@@ -466,9 +540,130 @@ export const reviewByAdmin = async (
     meta?.ip,
     { escalationId, decision, notes },
     { role: user.role, browser: meta?.browser }
-  ).catch(() => {});
+  ).catch(() => { });
 
-  await notificationService.notifyOperationalEscalationAdminDecision(ticket, user, decision, adminDirectiveNotes, { finalIdea: adminDirectiveNotes, tenantDecisionNote }).catch(() => {});
+  await notificationService.notifyOperationalEscalationAdminDecision(ticket, user, decision, adminDirectiveNotes, { finalIdea: adminDirectiveNotes, tenantDecisionNote }).catch(() => { });
+
+  broadcastTicketEvent(ticket.id, 'ticket:updated', {
+    ticketId: ticket.id,
+    operationalEscalationStatus: 'resolved',
+  });
+
+  return operationalRepo.findById(escalationId);
+};
+
+export const reviewByCeo = async (
+  user,
+  ticketId,
+  escalationId,
+  { decision = 'ruling', notes, directiveTarget = 'all', tenantMessage, noticeId = null },
+  meta = {}
+) => {
+  // 1. RBAC: CEO or Admin
+  if (user.role !== 'ceo' && user.role !== 'admin') {
+    throw Object.assign(new Error('Only the Executive Officer (CEO) or System Administration can issue executive rulings'), { statusCode: 403 });
+  }
+
+  const ticket = await ticketRepo.findById(ticketId);
+  if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
+
+  const escalation = await operationalRepo.findById(escalationId);
+  if (!escalation || escalation.ticket_id !== ticket.id) {
+    throw Object.assign(new Error('Operational escalation record not found'), { statusCode: 404 });
+  }
+
+  const validDecisions = ['directive_admin', 'directive_manager', 'direct_notice_tenant', 'resolved_by_executive', 'ruling', 'guidance'];
+  if (!validDecisions.includes(decision)) {
+    throw Object.assign(new Error(`Invalid executive decision. Must be one of: ${validDecisions.join(', ')}`), { statusCode: 400 });
+  }
+
+  const targetLabel = directiveTarget === 'admin' ? 'Central Administration'
+    : directiveTarget === 'manager' ? 'Department Management & Assigned Staff'
+    : directiveTarget === 'tenant' ? 'Client / Tenant'
+    : 'All Authorities (Administration, Management & Tenant)';
+
+  const formattedCeoNotes = [
+    `[Executive Officer Ruling & Management Directive - Target: ${targetLabel}]:\n${notes || 'Executive directive delivered.'}`,
+    tenantMessage ? `[Executive Statement for Tenant]:\n${tenantMessage}` : '',
+    noticeId ? `[Associated Official Notice ID]: #${noticeId}` : ''
+  ].filter(Boolean).join('\n\n');
+
+  const updateFields = {
+    admin_id: user.id,
+    admin_decision: 'approved',
+    admin_notes: formattedCeoNotes,
+    admin_decided_at: new Date(),
+    status: 'resolved',
+  };
+
+  await operationalRepo.update(escalationId, updateFields);
+
+  // Update tickets table: escalation resolved by CEO directive
+  await pool.query(
+    `UPDATE tickets
+     SET operational_escalation_status = 'resolved',
+         operational_escalation_reason = :reason,
+         updated_at = NOW()
+     WHERE id = :id`,
+    {
+      id: ticket.id,
+      reason: `Executive Directive Issued: ${notes ? notes.slice(0, 200) : 'Ruling delivered'}`,
+    }
+  );
+
+  // Post official Executive Directive to ticket timeline
+  await pool.query(
+    `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at, updated_at)
+     VALUES (:replyId, :ticketId, :userId, :message, :visibility, NOW(), NOW())`,
+    {
+      replyId: uuidv4(),
+      ticketId: ticket.id,
+      userId: user.id,
+      message: `👑 **Executive Officer (Higher Authority) Binding Ruling & Directives**\n\n**Directive Target:** ${targetLabel}\n\n**Executive Ruling & Action Directives:**\n${(notes || '').trim()}${noticeId ? `\n\n📢 *Official Executive Notice #${noticeId} has been published in connection with this directive.*` : ''}`,
+      visibility: 'admin',
+    }
+  ).catch(() => { });
+
+  if (tenantMessage && tenantMessage.trim()) {
+    await pool.query(
+      `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at, updated_at)
+       VALUES (:replyId, :ticketId, :userId, :message, 'public', NOW(), NOW())`,
+      {
+        replyId: uuidv4(),
+        ticketId: ticket.id,
+        userId: user.id,
+        message: `🏛️ **Official Statement from Executive Directorate**:\n\n${tenantMessage.trim()}`,
+      }
+    ).catch(() => { });
+  }
+
+  await ticketRepo.logStatusHistory({
+    id: uuidv4(),
+    ticketId: ticket.id,
+    fromStatus: ticket.status,
+    toStatus: ticket.status,
+    changedBy: user.id,
+    notes: `Executive Officer Directive: ${decision}. Directives provided to ${targetLabel}.`,
+    role: user.role,
+  }).catch(() => { });
+
+  await auditService.logAction(
+    user.id,
+    'review_operational_escalation_ceo',
+    'ticket',
+    ticket.id,
+    meta?.ip,
+    { escalationId, decision, notes, directiveTarget, noticeId },
+    { role: user.role, browser: meta?.browser }
+  ).catch(() => { });
+
+  await notificationService.notifyOperationalEscalationAdminDecision(
+    ticket,
+    user,
+    decision,
+    formattedCeoNotes,
+    { finalIdea: notes, tenantDecisionNote: tenantMessage }
+  ).catch(() => { });
 
   broadcastTicketEvent(ticket.id, 'ticket:updated', {
     ticketId: ticket.id,

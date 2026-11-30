@@ -8,6 +8,7 @@ import {
   escalateTicket, mergeTickets, fetchMergeCandidates, closeTicket, reopenTicket, approveResolution, rejectResolution,
   approveReopenTicket, rejectReopenTicket,
   markResolved, changePriority, changeCategory, addInternalNote, uploadTicketAttachments, updateTicketAttachment, deleteTicketAttachment,
+  reviewOperationalEscalationCeo,
 } from '../../api/ticketApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
 import { fetchUsers } from '../../api/userApi';
@@ -223,6 +224,15 @@ export default function CeoTicketDetail() {
   const [editAttachmentComment, setEditAttachmentComment] = useState('');
   const [editAttachmentSaving, setEditAttachmentSaving] = useState(false);
   const [assignPrefill, setAssignPrefill] = useState<{ text: string } | null>(null);
+
+  // Executive Officer Ruling & Management Directive State
+  const [ceoReviewModal, setCeoReviewModal] = useState(false);
+  const [ceoDecision, setCeoDecision] = useState<'ruling' | 'directive_admin' | 'directive_manager' | 'direct_notice_tenant' | 'resolved_by_executive'>('ruling');
+  const [ceoDirectiveTarget, setCeoDirectiveTarget] = useState<'admin' | 'manager' | 'tenant' | 'all'>('all');
+  const [ceoReviewNotes, setCeoReviewNotes] = useState('');
+  const [ceoTenantMessage, setCeoTenantMessage] = useState('');
+  const [ceoReviewSubmitting, setCeoReviewSubmitting] = useState(false);
+
   const { socket } = useSocket();
 
   const loadTicket = async () => {
@@ -460,6 +470,41 @@ export default function CeoTicketDetail() {
       loadTicket(); loadReplies(); loadTimeline();
     } catch (e: any) {
       flash(e?.response?.data?.message || 'Action failed', true);
+    }
+  };
+
+  const handleCeoReviewSubmit = async () => {
+    if (!ticket) return;
+    const activeEsc =
+      (ticket as any).operationalEscalations?.find(
+        (e: any) => e.status === 'pending_ceo' || e.destination === 'ceo'
+      ) || (ticket as any).operationalEscalations?.[0];
+    if (!activeEsc) {
+      flash('No active operational escalation found on this incident record.', true);
+      return;
+    }
+    if (!ceoReviewNotes.trim()) {
+      flash('Please provide executive directive notes or resolution ruling.', true);
+      return;
+    }
+
+    setCeoReviewSubmitting(true);
+    try {
+      await reviewOperationalEscalationCeo(ticket.id, activeEsc.id, {
+        decision: ceoDecision,
+        notes: ceoReviewNotes.trim(),
+        directiveTarget: ceoDirectiveTarget,
+        tenantMessage: ceoTenantMessage.trim() || undefined,
+      });
+      flash('✓ Executive Ruling & Directive recorded successfully! Directives announced to target authorities.');
+      setCeoReviewModal(false);
+      setCeoReviewNotes('');
+      setCeoTenantMessage('');
+      await Promise.all([loadTicket(), loadReplies(), loadTimeline()]);
+    } catch (e: any) {
+      flash(e?.response?.data?.message || e.message || 'Failed to record executive ruling', true);
+    } finally {
+      setCeoReviewSubmitting(false);
     }
   };
 
@@ -960,135 +1005,91 @@ export default function CeoTicketDetail() {
                 </span>
               </span>
             </div>
-            {(ticket as any).responseDueDate && (
-              <div className={styles.detailItem}>
-                <span className={styles.detailLabel}>
-                  <BoltIcon className={styles.detailLabelIcon} />
-                  First Response SLA
-                </span>
-                <span className={styles.detailValue}>
-                  <div className={styles.slaContainer}>
-                    <span className={styles.slaDateRow}>
-                      <ClockIcon />
-                      {new Date((ticket as any).responseDueDate).toLocaleString()}
-                    </span>
-                    <span className={(ticket as any).responseSlaBreached ? styles.slaBadgeBreached : styles.slaBadgeOk}>
-                      {(ticket as any).responseSlaBreached ? (
-                        <>
-                          <ExclamationTriangleIcon />
-                          Breached
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircleIcon />
-                          Target Met
-                        </>
-                      )}
-                    </span>
-                  </div>
-                </span>
-              </div>
-            )}
-            {ticket.dueDate && (
-              <div className={styles.detailItem}>
-                <span className={styles.detailLabel}>
-                  <ExclamationTriangleIcon className={styles.detailLabelIcon} />
-                  Resolution SLA Due
-                </span>
-                <span className={styles.detailValue}>
-                  <div className={styles.slaContainer}>
-                    <span className={styles.slaDateRow}>
-                      <ClockIcon />
-                      {new Date(ticket.dueDate).toLocaleString()}
-                    </span>
-                    <span
-                      className={
-                        ticket.isOverdue
-                          ? styles.slaBadgeBreached
-                          : ticket.remainingMs != null && ticket.remainingMs < 3.6e6
-                          ? styles.slaBadgeImminent
-                          : styles.slaBadgeOk
-                      }
-                    >
-                      {ticket.isOverdue ? (
-                        <>
-                          <ExclamationTriangleIcon />
-                          Overdue ({formatRemaining(ticket.remainingMs)})
-                        </>
-                      ) : ticket.remainingMs != null && ticket.remainingMs < 3.6e6 ? (
-                        <>
-                          <ClockIcon />
-                          Due Soon ({formatRemaining(ticket.remainingMs)})
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircleIcon />
-                          On Track ({formatRemaining(ticket.remainingMs)})
-                        </>
-                      )}
-                    </span>
-                  </div>
-                </span>
-              </div>
-            )}
-            {(ticket as any).escalationDueDate && (
-              <div className={styles.detailItem}>
-                <span className={styles.detailLabel}>
-                  <ArrowTrendingUpIcon className={styles.detailLabelIcon} />
-                  Escalation SLA Due
-                </span>
-                <span className={styles.detailValue}>
-                  <div className={styles.slaContainer}>
-                    <span className={styles.slaDateRow}>
-                      <ClockIcon />
-                      {new Date((ticket as any).escalationDueDate).toLocaleString()}
-                    </span>
-                    <span className={(ticket as any).escalationSlaBreached ? styles.slaBadgeBreached : styles.slaBadgeOk}>
-                      {(ticket as any).escalationSlaBreached ? (
-                        <>
-                          <ExclamationTriangleIcon />
-                          Breached
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircleIcon />
-                          Scheduled
-                        </>
-                      )}
-                    </span>
-                  </div>
-                </span>
-              </div>
-            )}
+            <div className={styles.detailItem}>
+              <span className={styles.detailLabel}>
+                <ShieldCheckIcon className={styles.detailLabelIcon} />
+                Escalation Level
+              </span>
+              <span className={styles.detailValue}>
+                <span className={styles.deptChip}>🏛️ Higher Authority</span>
+              </span>
+            </div>
+            <div className={styles.detailItem}>
+              <span className={styles.detailLabel}>
+                <BuildingOffice2Icon className={styles.detailLabelIcon} />
+                Escalation Bottleneck
+              </span>
+              <span className={styles.detailValue} style={{ whiteSpace: 'normal', fontSize: '0.82rem', lineHeight: '1.4' }}>
+                {ticket.operational_escalation_reason || (ticket as any).escalationReason || 'Exceeds department capacity; awaiting executive directive'}
+              </span>
+            </div>
           </div>
         </div>
 
       {(role === 'admin' || role === 'ceo' || role === 'manager' || role === 'staff') && (() => {
         if (role === 'ceo') {
+          const isEscalated =
+            ticket.status === 'escalated' ||
+            ticket.status?.startsWith('escalated.') ||
+            Boolean(ticket.isEscalated || (ticket as any).is_escalated) ||
+            ticket.operationalEscalationStatus === 'pending_ceo' ||
+            (ticket as any).operational_escalation_status === 'pending_ceo';
+          const isFinished = ['resolved', 'closed', 'completed'].includes(ticket.status);
+          const ticketRef = ticket.ticketNum ?? ticket.referenceNumber ?? ticket.id;
+          const categoryParam = encodeURIComponent(ticket.category || (ticket as any).categoryName || '');
+          const deptIdParam = ticket.departmentId ? encodeURIComponent(ticket.departmentId) : '';
+
           return (
             <div className={styles.executiveDecisionCard}>
               <div className={styles.executiveDecisionHeader}>
                 <div className={styles.executiveDecisionBadge}>
                   <span>🏛️</span>
                   <span>
-                    {ticket.status === 'escalated' || (ticket as any).is_escalated
+                    {isEscalated
                       ? 'Escalated to Executive Directorate / Higher Authority'
                       : 'Executive Incident Review'}
                   </span>
                 </div>
-                <Link
-                  to={`/ceo/notices/create?ticketId=${ticket.ticketNum ?? ticket.referenceNumber ?? ticket.id}&category=${encodeURIComponent(ticket.category || (ticket as any).categoryName || '')}`}
-                  className={styles.executiveNoticeBtn}
-                  title="Dispatch executive directive or decision via Notice"
-                >
-                  <DocumentTextIcon style={{ width: 18, height: 18 }} />
-                  <span>📢 Issue Executive Directive (Notice)</span>
-                </Link>
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={styles.executiveNoticeBtn}
+                    onClick={() => {
+                      setCeoDecision('ruling');
+                      setCeoDirectiveTarget('all');
+                      setCeoReviewNotes('');
+                      setCeoTenantMessage('');
+                      setCeoReviewModal(true);
+                    }}
+                    style={{
+                      background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%)',
+                      boxShadow: '0 4px 14px rgba(30, 64, 175, 0.35)',
+                      border: 'none',
+                    }}
+                    title="Issue binding executive ruling & directives on this incident"
+                  >
+                    <span>👑 Issue Executive Ruling & Directives</span>
+                  </button>
+                  {isFinished && (
+                    <span className={styles.executiveFinishedBadge}>
+                      Incident Finished ({getStatusLabel(ticket.status)})
+                    </span>
+                  )}
+                </div>
               </div>
+
+              {!isEscalated && (
+                <div className={styles.executiveNonEscalatedNotice}>
+                  <span>ℹ️</span>
+                  <span>
+                    This incident is not currently marked as escalated to Higher Authority. Executive directives are primarily targeted at unresolved incidents that require higher-level intervention beyond Admin or Manager capacity.
+                  </span>
+                </div>
+              )}
 
               <div>
                 <div className={styles.executiveReasonTitle}>
-                  Escalation Context & Operational Review Reason:
+                  Escalation Context & Operational Review Bottleneck:
                 </div>
                 <div className={styles.executiveReasonText}>
                   {ticket.operational_escalation_reason ||
@@ -1097,8 +1098,178 @@ export default function CeoTicketDetail() {
                 </div>
               </div>
 
+              {/* Visual Escalation Level Progression Tracker */}
+              {(() => {
+                const activeEsc = (ticket as any).operationalEscalations?.[0] || null;
+                const isOpResolved = ticket.operationalEscalationStatus === 'resolved' || isFinished;
+                const currentLevel = isOpResolved ? 4 : 3; // Currently in CEO oversight queue
+                const levelBadgeClass = styles[`opLevelBadge_${currentLevel}`] || styles.opLevelBadge_3;
+                const levelLabel = isOpResolved
+                  ? 'Level 4: Leadership Directive & Decision Delivered'
+                  : 'Level 3: Higher Authority (CEO) Oversight';
+
+                return (
+                  <div className={styles.opLevelTracker}>
+                    <div className={styles.opLevelTrackerHeader}>
+                      <div className={styles.opLevelTrackerTitle}>
+                        <span>📈</span>
+                        <span>Escalation Level Progression Tracker</span>
+                      </div>
+                      <div className={`${styles.opLevelCurrentBadge} ${levelBadgeClass}`}>
+                        <span>📍 Reached: {levelLabel}</span>
+                      </div>
+                    </div>
+
+                    <div className={styles.opLevelSteps}>
+                      {/* Level 1: Staff Request */}
+                      <div className={`${styles.opLevelStepCard} ${styles.opLevelStepCardCompleted}`}>
+                        <div className={styles.opLevelStepTop}>
+                          <span className={styles.opLevelStepNum}>Level 1</span>
+                          <span className={styles.opLevelStepIcon}>👤</span>
+                        </div>
+                        <div className={styles.opLevelStepTitle}>Staff Escalation</div>
+                        <div className={styles.opLevelStepDesc}>
+                          Issue exceeded staff capacity; requested operational escalation to Department Head.
+                        </div>
+                        <div className={styles.opLevelStepActor}>
+                          <span>✓ Submitted by: {activeEsc?.requesting_user_name || 'Assigned Staff'}</span>
+                        </div>
+                        {activeEsc?.created_at && (
+                          <div className={styles.opLevelStepTime}>
+                            {new Date(activeEsc.created_at).toLocaleString()}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Level 2: Manager Review */}
+                      <div className={`${styles.opLevelStepCard} ${styles.opLevelStepCardCompleted}`}>
+                        <div className={styles.opLevelStepTop}>
+                          <span className={styles.opLevelStepNum}>Level 2</span>
+                          <span className={styles.opLevelStepIcon}>🏢</span>
+                        </div>
+                        <div className={styles.opLevelStepTitle}>Department Head</div>
+                        <div className={styles.opLevelStepDesc}>
+                          Department Manager reviewed and approved escalation to Central Administration.
+                        </div>
+                        <div className={styles.opLevelStepActor}>
+                          <span>✓ Actioned by: {activeEsc?.manager_name || 'Department Manager'}</span>
+                        </div>
+                        {activeEsc?.manager_decided_at && (
+                          <div className={styles.opLevelStepTime}>
+                            {new Date(activeEsc.manager_decided_at).toLocaleString()}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Level 3: Central Admin Review & Forwarding */}
+                      <div className={`${styles.opLevelStepCard} ${styles.opLevelStepCardCompleted}`}>
+                        <div className={styles.opLevelStepTop}>
+                          <span className={styles.opLevelStepNum}>Level 3</span>
+                          <span className={styles.opLevelStepIcon}>🛡️</span>
+                        </div>
+                        <div className={styles.opLevelStepTitle}>Administration & Forwarding</div>
+                        <div className={styles.opLevelStepDesc}>
+                          Approved & forwarded to Higher Authority (CEO) — decision exceeds administrative ability.
+                        </div>
+                        <div className={styles.opLevelStepActor}>
+                          <span>✓ Forwarded to CEO by: {activeEsc?.admin_name || 'Central Administration'}</span>
+                        </div>
+                        {activeEsc?.admin_decided_at && (
+                          <div className={styles.opLevelStepTime}>
+                            {new Date(activeEsc.admin_decided_at).toLocaleString()}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Level 4: Higher Authority (CEO) Directives */}
+                      <div
+                        className={`${styles.opLevelStepCard} ${
+                          currentLevel === 3 ? styles.opLevelStepCardActive : styles.opLevelStepCardCompleted
+                        }`}
+                      >
+                        <div className={styles.opLevelStepTop}>
+                          <span className={styles.opLevelStepNum}>Level 4</span>
+                          <span className={styles.opLevelStepIcon}>👑</span>
+                        </div>
+                        <div className={styles.opLevelStepTitle}>Higher Authority (CEO)</div>
+                        <div className={styles.opLevelStepDesc}>
+                          {currentLevel === 3
+                            ? 'Active in Executive Officer Ticket Oversight queue for binding directives or notices.'
+                            : 'Executive directives or final leadership decision delivered to team.'}
+                        </div>
+                        <div className={styles.opLevelStepActor}>
+                          <span>
+                            {currentLevel === 3
+                              ? '👑 Under Executive Oversight'
+                              : '✓ Directives / Ruling Dispatched'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className={styles.executiveDirectiveSection}>
+                <div className={styles.directiveSectionTitle}>
+                  Dispatch Executive Decision / Notice Directive:
+                </div>
+                <div className={styles.directiveButtonsGrid}>
+                  {/* Directive to Admin */}
+                  <Link
+                    to={`/ceo/notices/create?ticketId=${ticketRef}&targetAudience=admin&category=${categoryParam}`}
+                    className={styles.directiveCardBtnAdmin}
+                    title="Dispatch binding directive to Central Administration"
+                  >
+                    <div className={styles.directiveCardIconWrapper}>
+                      <ShieldCheckIcon style={{ width: 22, height: 22 }} />
+                    </div>
+                    <div className={styles.directiveCardBody}>
+                      <div className={styles.directiveCardTitle}>📢 Notice for Admin</div>
+                      <div className={styles.directiveCardDesc}>
+                        Direct Admin on high-level decisions, operational requirements, and resolution mandate.
+                      </div>
+                    </div>
+                  </Link>
+
+                  {/* Directive to Department Manager */}
+                  <Link
+                    to={`/ceo/notices/create?ticketId=${ticketRef}&targetAudience=manager&departmentId=${deptIdParam}&category=${categoryParam}`}
+                    className={styles.directiveCardBtnManager}
+                    title="Direct Department Manager on how the incident should be fixed"
+                  >
+                    <div className={styles.directiveCardIconWrapper}>
+                      <BuildingOffice2Icon style={{ width: 22, height: 22 }} />
+                    </div>
+                    <div className={styles.directiveCardBody}>
+                      <div className={styles.directiveCardTitle}>🏢 Notice for Dept Manager</div>
+                      <div className={styles.directiveCardDesc}>
+                        Instruct {ticket.departmentName ? `${ticket.departmentName} Manager` : 'Department Manager'} on how this specific incident must be fixed.
+                      </div>
+                    </div>
+                  </Link>
+
+                  {/* Direct Notice to Tenant */}
+                  <Link
+                    to={`/ceo/notices/create?ticketId=${ticketRef}&targetAudience=tenant&category=${categoryParam}`}
+                    className={styles.directiveCardBtnTenant}
+                    title="Send official executive notice directly to Tenant"
+                  >
+                    <div className={styles.directiveCardIconWrapper}>
+                      <UserCircleIcon style={{ width: 22, height: 22 }} />
+                    </div>
+                    <div className={styles.directiveCardBody}>
+                      <div className={styles.directiveCardTitle}>👤 Direct Notice for Tenant</div>
+                      <div className={styles.directiveCardDesc}>
+                        Notify tenant directly from Executive Directorate regarding process status and assurance.
+                      </div>
+                    </div>
+                  </Link>
+                </div>
+              </div>
+
               <div className={styles.executiveHint}>
-                💡 <strong>Executive Mandate:</strong> Operational status updates, technician dispatch, and lifecycle transitions belong to Administration and Department Managers. As CEO, inspect the escalation context above and issue an executive directive notice to communicate your decision to the responsible authority.
+                💡 <strong>Executive Mandate:</strong> Operational technician assignments, status toggling, and physical file attachments are performed by Central Administration and Department Managers. As Executive Officer, your authority is exercised through authoritative directives, binding rulings, and official notices.
               </div>
             </div>
           );
@@ -1486,11 +1657,10 @@ export default function CeoTicketDetail() {
       {/* Escalation Banner */}
       {ticket.isEscalated && ticket.status === 'escalated' && (
         <div className={`${styles.card} ${styles.slaDangerCard}`}>
-          <h3><span>🚨</span> Ticket Escalated</h3>
+          <h3><span>🚨</span> Ticket Escalated to Higher Authority</h3>
           <p>
-            This ticket has been <strong>automatically escalated</strong> due to an SLA breach.
+            This ticket has been <strong>escalated to higher authority</strong> by department management for executive review and binding operational decision.
             {ticket.escalatedAt && <> Escalated at: <strong>{new Date(ticket.escalatedAt).toLocaleString()}</strong>.</>}
-            {' '}Urgent attention required.
           </p>
         </div>
       )}
@@ -1801,15 +1971,17 @@ export default function CeoTicketDetail() {
               <span className={styles.attachmentsHeaderIcon}>📎</span>
               <h3>Attachments ({ticket.attachments.length})</h3>
             </div>
-            <button
-              type="button"
-              className={styles.uploadAttachQuickBtn}
-              onClick={() => setAttachModal(true)}
-              title="Upload new attachment"
-            >
-              <PaperClipIcon className={styles.btnIcon} />
-              + Upload File
-            </button>
+            {role !== 'ceo' && (
+              <button
+                type="button"
+                className={styles.uploadAttachQuickBtn}
+                onClick={() => setAttachModal(true)}
+                title="Upload new attachment"
+              >
+                <PaperClipIcon className={styles.btnIcon} />
+                + Upload File
+              </button>
+            )}
           </div>
 
           <div className={styles.attachmentsGrid}>
@@ -1933,15 +2105,17 @@ export default function CeoTicketDetail() {
               <span className={styles.attachmentsHeaderIcon}>📎</span>
               <h3>Attachments (0)</h3>
             </div>
-            <button
-              type="button"
-              className={styles.uploadAttachQuickBtn}
-              onClick={() => setAttachModal(true)}
-              title="Upload new attachment"
-            >
-              <PaperClipIcon className={styles.btnIcon} />
-              + Upload File
-            </button>
+            {role !== 'ceo' && (
+              <button
+                type="button"
+                className={styles.uploadAttachQuickBtn}
+                onClick={() => setAttachModal(true)}
+                title="Upload new attachment"
+              >
+                <PaperClipIcon className={styles.btnIcon} />
+                + Upload File
+              </button>
+            )}
           </div>
           <div className={styles.attachmentsEmptyBox}>
             <PaperClipIcon className={styles.attachmentsEmptyIcon} />
@@ -2150,6 +2324,119 @@ export default function CeoTicketDetail() {
           </>
         )}
       </div>
+
+      <Modal
+        open={ceoReviewModal}
+        title="👑 Executive Directorate Ruling & Management Directives"
+        onClose={() => setCeoReviewModal(false)}
+      >
+        <div className={styles.modalForm} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{
+            background: 'rgba(30, 64, 175, 0.08)',
+            border: '1px solid rgba(59, 130, 246, 0.3)',
+            borderRadius: '10px',
+            padding: '12px 16px',
+            fontSize: '0.88rem',
+            lineHeight: 1.5,
+          }}>
+            <strong>🏛️ Executive Escalation Mandate:</strong> As Executive Officer, your ruling provides authoritative guidance, resource allocation authorization, or binding resolution directives to Central Administration, Department Managers, or directly to Tenants.
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontWeight: 700, marginBottom: '6px' }}>
+              Executive Ruling Type <span style={{ color: '#dc2626' }}>*</span>
+            </label>
+            <select
+              value={ceoDecision}
+              onChange={(e) => {
+                const dec = e.target.value as any;
+                setCeoDecision(dec);
+                if (dec === 'directive_admin') setCeoDirectiveTarget('admin');
+                else if (dec === 'directive_manager') setCeoDirectiveTarget('manager');
+                else if (dec === 'direct_notice_tenant') setCeoDirectiveTarget('tenant');
+                else setCeoDirectiveTarget('all');
+              }}
+              style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+            >
+              <option value="ruling">👑 Binding Executive Ruling & Directives (Comprehensive)</option>
+              <option value="directive_admin">🛡️ Directive to Central Administration (Operational & Resource Mandate)</option>
+              <option value="directive_manager">🏢 Directive to Department Manager (Technical Resolution Steps)</option>
+              <option value="direct_notice_tenant">👤 Direct Executive Ruling to Tenant (Client Assurance & Settlement)</option>
+              <option value="resolved_by_executive">✓ Executive Final Decision (Resolve Escalation & Instruct Closeout)</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontWeight: 700, marginBottom: '6px' }}>
+              Primary Target Authority <span style={{ color: '#dc2626' }}>*</span>
+            </label>
+            <select
+              value={ceoDirectiveTarget}
+              onChange={(e) => setCeoDirectiveTarget(e.target.value as any)}
+              style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+            >
+              <option value="all">🌐 All Relevant Authorities (Administration, Department Management & Tenant)</option>
+              <option value="admin">🛡️ Central Administration (Admin)</option>
+              <option value="manager">🏢 Department Manager & Assigned Staff</option>
+              <option value="tenant">👤 Client / Tenant</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontWeight: 700, marginBottom: '6px' }}>
+              Executive Directives & Management Instructions <span style={{ color: '#dc2626' }}>*</span>
+            </label>
+            <textarea
+              rows={4}
+              placeholder="State the binding decisions, technical workarounds, cross-department responsibilities, or resource instructions to resolve this ticket..."
+              value={ceoReviewNotes}
+              onChange={(e) => setCeoReviewNotes(e.target.value)}
+              style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontWeight: 700, marginBottom: '6px' }}>
+              Direct Tenant Statement / Client Assurance (Optional)
+            </label>
+            <textarea
+              rows={3}
+              placeholder="If provided, this statement will be posted publicly to the tenant's ticket timeline as official executive assurance..."
+              value={ceoTenantMessage}
+              onChange={(e) => setCeoTenantMessage(e.target.value)}
+              style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+            <button
+              type="button"
+              className={styles.modalCancelBtn}
+              onClick={() => setCeoReviewModal(false)}
+              disabled={ceoReviewSubmitting}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleCeoReviewSubmit}
+              disabled={ceoReviewSubmitting || !ceoReviewNotes.trim()}
+              style={{
+                background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%)',
+                color: '#ffffff',
+                border: 'none',
+                padding: '10px 22px',
+                borderRadius: '8px',
+                fontWeight: 700,
+                cursor: ceoReviewSubmitting || !ceoReviewNotes.trim() ? 'not-allowed' : 'pointer',
+                opacity: ceoReviewSubmitting || !ceoReviewNotes.trim() ? 0.6 : 1,
+              }}
+            >
+              {ceoReviewSubmitting ? 'Dispatching Directives...' : '👑 Dispatch Executive Ruling'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={statusModal} title="Update Ticket Status" onClose={() => setStatusModal(false)}>
         <div className={styles.modalForm}>
@@ -2666,7 +2953,7 @@ function ReplyForm({
     <div className={styles.replyForm} id="ticket-reply-form">
       <div className={styles.replyFormControls}>
         <label className={styles.replyFormLabel}>
-          <span style={{ minWidth: '85px', flexShrink: 0 }}>Visibility:</span>
+          <span>Visibility Directive:</span>
           <select
             value={visibility}
             onChange={(e) => setVisibility(e.target.value as any)}
@@ -2682,7 +2969,7 @@ function ReplyForm({
 
         {isTargetStaff && (
           <label className={styles.replyFormLabel}>
-            <span style={{ minWidth: '85px', flexShrink: 0 }}>Assign Staff:</span>
+            <span>Assign Staff Member:</span>
             <select
               value={targetStaffId}
               onChange={(e) => setTargetStaffId(e.target.value)}
@@ -2700,7 +2987,7 @@ function ReplyForm({
 
         {needsDept && (
           <label className={styles.replyFormLabel}>
-            <span style={{ minWidth: '85px', flexShrink: 0 }}>Department:</span>
+            <span>Target Department:</span>
             <select
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}

@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import Modal from '../../components/Modal/Modal';
 import { buildAttachmentUrl } from '../../utils/attachmentUtils';
+import { validateExpirationDate, getNowDateTimeString, dateErrorStyles } from '../../utils/dateValidation';
 import styles from './Notices.module.css';
 import { button } from 'framer-motion/client';
 
@@ -103,6 +104,7 @@ export default function ManagerNotices() {
     expiresAt: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [createExpiryError, setCreateExpiryError] = useState('');
 
   // Replies state
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
@@ -138,6 +140,7 @@ export default function ManagerNotices() {
     status: 'published',
   });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [editExpiryError, setEditExpiryError] = useState('');
 
   // Load bookmarks from localStorage
   useEffect(() => {
@@ -248,6 +251,13 @@ export default function ManagerNotices() {
 
   const handleCreateNotice = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.expiresAt) {
+      const chk = validateExpirationDate(formData.expiresAt);
+      if (!chk.valid) {
+        setCreateExpiryError(chk.message);
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       const chosenDeptId = formData.departmentId || (departments.length === 1 ? departments[0].id : undefined);
@@ -277,6 +287,7 @@ export default function ManagerNotices() {
         assignedTo: '',
         expiresAt: '',
       });
+      setCreateExpiryError('');
       setActiveTab('notices');
       loadNotices();
     } catch (error: any) {
@@ -313,9 +324,11 @@ export default function ManagerNotices() {
   const [expiryModalNotice, setExpiryModalNotice] = useState<any | null>(null);
   const [expiryValue, setExpiryValue] = useState<string>('');
   const [savingExpiry, setSavingExpiry] = useState(false);
+  const [modalExpiryError, setModalExpiryError] = useState('');
 
   const openExpiryModal = (notice: any) => {
     setExpiryModalNotice(notice);
+    setModalExpiryError('');
     if (notice.expires_at) {
       const d = new Date(notice.expires_at);
       const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -328,16 +341,20 @@ export default function ManagerNotices() {
   const handleSaveExpiry = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!expiryModalNotice) return;
+    if (expiryValue) {
+      const chk = validateExpirationDate(expiryValue);
+      if (!chk.valid) {
+        setModalExpiryError(chk.message);
+        return;
+      }
+    }
     setSavingExpiry(true);
     try {
       const payload = expiryValue ? new Date(expiryValue).toISOString() : null;
       await updateNoticeExpiry(expiryModalNotice.id, payload);
-      if (expiryValue && new Date(expiryValue).getTime() <= Date.now()) {
-        alert('Notice expiration date reached. The notice has been automatically archived and removed.');
-      } else {
-        alert('Notice expiration updated successfully!');
-      }
+      alert('Notice expiration updated successfully!');
       setExpiryModalNotice(null);
+      setModalExpiryError('');
       loadNotices();
       if (activeTab === 'created') {
         loadCreatedNotices();
@@ -422,11 +439,19 @@ export default function ManagerNotices() {
       status: notice.status || 'published',
     });
     setEditTarget(notice);
+    setEditExpiryError('');
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editTarget || savingEdit) return;
+    if (editFormData.expiresAt) {
+      const chk = validateExpirationDate(editFormData.expiresAt);
+      if (!chk.valid) {
+        setEditExpiryError(chk.message);
+        return;
+      }
+    }
 
     setSavingEdit(true);
     try {
@@ -1062,10 +1087,19 @@ export default function ManagerNotices() {
                 <label className={styles.label}>Expires At (Optional)</label>
                 <input
                   type="datetime-local"
+                  min={getNowDateTimeString()}
                   value={formData.expiresAt}
-                  onChange={(e) => setFormData({ ...formData, expiresAt: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, expiresAt: e.target.value });
+                    const chk = validateExpirationDate(e.target.value);
+                    setCreateExpiryError(chk.valid ? '' : chk.message);
+                  }}
                   className={styles.input}
+                  style={createExpiryError ? dateErrorStyles.inputError : undefined}
                 />
+                {createExpiryError && (
+                  <span style={dateErrorStyles.messageText}>⚠️ {createExpiryError}</span>
+                )}
               </div>
             </div>
 
@@ -1221,10 +1255,19 @@ export default function ManagerNotices() {
                   <label className={styles.label}>Expiration Date &amp; Time</label>
                   <input
                     type="datetime-local"
+                    min={getNowDateTimeString()}
                     value={expiryValue}
-                    onChange={(e) => setExpiryValue(e.target.value)}
+                    onChange={(e) => {
+                      setExpiryValue(e.target.value);
+                      const chk = validateExpirationDate(e.target.value);
+                      setModalExpiryError(chk.valid ? '' : chk.message);
+                    }}
                     className={styles.input}
+                    style={modalExpiryError ? dateErrorStyles.inputError : undefined}
                   />
+                  {modalExpiryError && (
+                    <span style={dateErrorStyles.messageText}>⚠️ {modalExpiryError}</span>
+                  )}
                   <span style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 4 }}>
                     Leave empty or clear to keep notice active indefinitely.
                   </span>
@@ -1243,6 +1286,8 @@ export default function ManagerNotices() {
                     className={styles.btnPrimary}
                     disabled={savingExpiry}
                   >
+
+
                     {savingExpiry ? 'Saving...' : '💾 Save Expiration'}
                   </button>
                 </div>
@@ -1388,10 +1433,19 @@ export default function ManagerNotices() {
                 <label className={styles.label}>Expiration Date &amp; Time (Optional)</label>
                 <input
                   type="datetime-local"
+                  min={getNowDateTimeString()}
                   value={editFormData.expiresAt}
-                  onChange={(e) => setEditFormData({ ...editFormData, expiresAt: e.target.value })}
+                  onChange={(e) => {
+                    setEditFormData({ ...editFormData, expiresAt: e.target.value });
+                    const chk = validateExpirationDate(e.target.value);
+                    setEditExpiryError(chk.valid ? '' : chk.message);
+                  }}
                   className={styles.input}
+                  style={editExpiryError ? dateErrorStyles.inputError : undefined}
                 />
+                {editExpiryError && (
+                  <span style={dateErrorStyles.messageText}>⚠️ {editExpiryError}</span>
+                )}
               </div>
             </div>
           </form>

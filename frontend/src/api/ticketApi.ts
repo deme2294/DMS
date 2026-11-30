@@ -237,7 +237,7 @@ export const reviewOperationalEscalationAdmin = (
   id: string,
   escalationId: string,
   payload: {
-    decision: 'approved' | 'guidance' | 'reassign' | 'resource_allocated' | 'reforward_to_manager' | 'rejected';
+    decision: 'approved' | 'guidance' | 'reassign' | 'resource_allocated' | 'reforward_to_manager' | 'rejected' | 'escalate_to_ceo';
     notes?: string;
     finalIdea?: string;
     tenantDecisionNote?: string;
@@ -247,6 +247,22 @@ export const reviewOperationalEscalationAdmin = (
 ) =>
   api.post(
     `/tickets/${encodeURIComponent(id)}/operational-escalation/${encodeURIComponent(escalationId)}/admin-review`,
+    payload
+  );
+
+export const reviewOperationalEscalationCeo = (
+  id: string,
+  escalationId: string,
+  payload: {
+    decision: 'directive_admin' | 'directive_manager' | 'direct_notice_tenant' | 'resolved_by_executive' | 'ruling' | 'guidance';
+    notes: string;
+    directiveTarget?: 'admin' | 'manager' | 'tenant' | 'all';
+    tenantMessage?: string;
+    noticeId?: string;
+  }
+) =>
+  api.post(
+    `/tickets/${encodeURIComponent(id)}/operational-escalation/${encodeURIComponent(escalationId)}/ceo-review`,
     payload
   );
 

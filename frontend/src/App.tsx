@@ -106,16 +106,18 @@ export default function App() {
           <Route path="/ceo/departments/create" element={<ProtectedRoute roles={['ceo']}><CeoDepartmentCreate /></ProtectedRoute>} />
           <Route path="/ceo/departments/:id/edit" element={<ProtectedRoute roles={['ceo']}><CeoDepartmentEdit /></ProtectedRoute>} />
           <Route path="/ceo/tickets" element={<ProtectedRoute roles={['ceo']}><CeoTicketList /></ProtectedRoute>} />
-          <Route path="/ceo/tickets/duplicates" element={<ProtectedRoute roles={['ceo']}><TicketDuplicateHub /></ProtectedRoute>} />
+          <Route path="/ceo/tickets/duplicates" element={<Navigate to="/ceo/tickets" replace />} />
           <Route path="/ceo/tickets/:id" element={<ProtectedRoute roles={['ceo']}><CeoTicketDetail /></ProtectedRoute>} />
-          <Route path="/ceo/feedback" element={<ProtectedRoute roles={['ceo']}><FeedbackList /></ProtectedRoute>} />
-          <Route path="/ceo/feedback/:id" element={<ProtectedRoute roles={['ceo']}><FeedbackDetail /></ProtectedRoute>} />
+          <Route path="/ceo/feedback" element={<Navigate to="/ceo/dashboard" replace />} />
+          <Route path="/ceo/feedback/*" element={<Navigate to="/ceo/dashboard" replace />} />
           <Route path="/ceo/reports" element={<ProtectedRoute roles={['ceo']}><CeoReports /></ProtectedRoute>} />
-          <Route path="/ceo/knowledge" element={<ProtectedRoute roles={['ceo']}><CeoKnowledgeList /></ProtectedRoute>} />
+          <Route path="/ceo/knowledge" element={<Navigate to="/ceo/dashboard" replace />} />
+          <Route path="/ceo/knowledge/*" element={<Navigate to="/ceo/dashboard" replace />} />
           <Route path="/ceo/notices" element={<ProtectedRoute roles={['ceo']}><CeoNoticesList /></ProtectedRoute>} />
           <Route path="/ceo/notices/create" element={<ProtectedRoute roles={['ceo']}><CeoNoticesCreate /></ProtectedRoute>} />
           <Route path="/ceo/notices/:id/edit" element={<ProtectedRoute roles={['ceo']}><CeoNoticesEdit /></ProtectedRoute>} />
-          <Route path="/ceo/audit" element={<ProtectedRoute roles={['ceo']}><CeoAudit /></ProtectedRoute>} />
+          <Route path="/ceo/audit" element={<Navigate to="/ceo/dashboard" replace />} />
+          <Route path="/ceo/audit/*" element={<Navigate to="/ceo/dashboard" replace />} />
           <Route path="/ceo/chat" element={<ProtectedRoute roles={['ceo']}><ChatPage /></ProtectedRoute>} />
           <Route path="/ceo/notifications" element={<ProtectedRoute roles={['ceo']}><NotificationsPage /></ProtectedRoute>} />
           <Route path="/ceo/profile" element={<ProtectedRoute roles={['ceo']}><MyProfile /></ProtectedRoute>} />

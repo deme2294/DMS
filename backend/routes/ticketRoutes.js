@@ -130,7 +130,7 @@ router.put(
 // Admin assigns a department manager (validating department + role)
 router.post(
   '/:id/assign-department',
-  requireRole('admin', 'ceo'),
+  requireRole('admin'),
   [
     idParam(),
     body('departmentId').custom((v) => /^[0-9a-zA-Z_-]{1,36}$/i.test(v)).withMessage('departmentId required'),
@@ -268,10 +268,22 @@ router.post(
   [
     idParam(),
     param('escalationId').notEmpty(),
-    body('decision').isIn(['approved', 'guidance', 'reassign', 'resource_allocated', 'reforward_to_manager', 'rejected']),
+    body('decision').isIn(['approved', 'guidance', 'reassign', 'resource_allocated', 'reforward_to_manager', 'rejected', 'escalate_to_ceo']),
     validate,
   ],
   operationalController.adminReview
+);
+
+router.post(
+  '/:id/operational-escalation/:escalationId/ceo-review',
+  requireRole('ceo', 'admin'),
+  [
+    idParam(),
+    param('escalationId').notEmpty(),
+    body('decision').isIn(['directive_admin', 'directive_manager', 'direct_notice_tenant', 'resolved_by_executive', 'ruling', 'guidance']),
+    validate,
+  ],
+  operationalController.ceoReview
 );
 
 router.get(

@@ -96,7 +96,7 @@ export const findActiveByTicketId = async (ticketId) => {
      LEFT JOIN users mu ON mu.id = toe.manager_id
      LEFT JOIN users au ON au.id = toe.admin_id
      WHERE toe.ticket_id = :ticketId
-       AND toe.status IN ('pending_manager', 'pending_admin', 'collaborative')
+       AND toe.status IN ('pending_manager', 'pending_admin', 'pending_ceo', 'collaborative')
      ORDER BY toe.created_at DESC
      LIMIT 1`,
     { ticketId }

@@ -14,9 +14,17 @@ import {
   DocumentDuplicateIcon,
   TagIcon,
   SparklesIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronDoubleLeftIcon,
+  ChevronDoubleRightIcon,
+  EyeIcon,
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
 import { fetchGlobalDuplicateSuggestions, fetchMergedTicketsLedger } from '../../api/ticketApi';
+import { fetchDepartments } from '../../api/departmentApi';
 import type { GlobalDuplicateSuggestion, MergedTicketRecord, Ticket } from '../../types/ticket';
 import MergeTicketsModal from '../../components/DuplicateTickets/MergeTicketsModal';
 import DuplicateDetectionModal from '../../components/DuplicateTickets/DuplicateDetectionModal';
@@ -85,26 +93,75 @@ export const TicketDuplicateHub: React.FC = () => {
   // Manual Scan Modal
   const [scanModalOpen, setScanModalOpen] = useState(false);
 
+  // Department Filter & Inline Inspection State
+  const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('all');
+  const [departmentsList, setDepartmentsList] = useState<{ id: string; name: string }[]>([]);
+  const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null);
+
+  // Pagination States for Merged Ledger
+  const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerPageSize, setLedgerPageSize] = useState(10);
+
+  // Pagination States for Suggested Duplicate Pairs
+  const [sugPage, setSugPage] = useState(1);
+  const [sugPageSize, setSugPageSize] = useState(10);
+
+  // Load active departments for filtering
+  useEffect(() => {
+    fetchDepartments({ limit: 100 })
+      .then((res) => {
+        if (res.data?.data) {
+          setDepartmentsList(res.data.data.map((d: any) => ({ id: d.id, name: d.name })));
+        }
+      })
+      .catch((err) => console.error('Failed to fetch departments for filter', err));
+  }, []);
+
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
 
     try {
-      const userDeptId = user?.departments?.[0]?.id;
-      const [sugRes, ledRes] = await Promise.all([
-        fetchGlobalDuplicateSuggestions(userDeptId),
-        fetchMergedTicketsLedger(userDeptId),
+      // For Admin & CEO, default to whole system (undefined) unless a specific department is chosen
+      let filterDeptParam: string | undefined = undefined;
+      if (user?.role === 'manager') {
+        filterDeptParam = selectedDeptFilter !== 'all' ? selectedDeptFilter : user?.departments?.[0]?.id;
+      } else {
+        filterDeptParam = selectedDeptFilter !== 'all' ? selectedDeptFilter : undefined;
+      }
+
+      const [sugResult, ledResult] = await Promise.allSettled([
+        fetchGlobalDuplicateSuggestions(filterDeptParam),
+        fetchMergedTicketsLedger(filterDeptParam),
       ]);
-      setSuggestions(sugRes.data?.data || []);
-      setLedger(ledRes.data?.data || []);
+
+      let hasSuccess = false;
+      if (sugResult.status === 'fulfilled') {
+        setSuggestions(sugResult.value.data?.data || []);
+        hasSuccess = true;
+      } else {
+        console.error('Failed to load duplicate suggestions:', sugResult.reason);
+      }
+
+      if (ledResult.status === 'fulfilled') {
+        setLedger(ledResult.value.data?.data || []);
+        hasSuccess = true;
+      } else {
+        console.error('Failed to load merged tickets ledger:', ledResult.reason);
+      }
+
+      if (!hasSuccess) {
+        const firstErr = (sugResult as any)?.reason || (ledResult as any)?.reason;
+        setError(firstErr?.response?.data?.message || firstErr?.message || 'Failed to load duplicate tickets data.');
+      }
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to load duplicate tickets data.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user]);
+  }, [user, selectedDeptFilter]);
 
   useEffect(() => {
     loadData();
@@ -146,13 +203,32 @@ export const TicketDuplicateHub: React.FC = () => {
       // Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const tA = s.ticketA || s.primaryCandidate;
-        const tB = s.ticketB || s.duplicateCandidate;
-        const matchTitle = (tA?.title?.toLowerCase() || '').includes(q) || (tB?.title?.toLowerCase() || '').includes(q);
-        const matchRef = (tA?.referenceNumber?.toLowerCase() || '').includes(q) || (tB?.referenceNumber?.toLowerCase() || '').includes(q);
-        const matchTenant = (tA?.tenantName?.toLowerCase() || '').includes(q) || (tB?.tenantName?.toLowerCase() || '').includes(q);
-        const matchCat = (tA?.category?.toLowerCase() || '').includes(q) || (tB?.category?.toLowerCase() || '').includes(q);
-        return matchTitle || matchRef || matchTenant || matchCat;
+        const tA = (s.ticketA || s.primaryCandidate) as any;
+        const tB = (s.duplicateCandidate || s.ticketB) as any;
+        const refA = (tA?.referenceNumber || tA?.reference_number || tA?.id || '').toLowerCase();
+        const refB = (tB?.referenceNumber || tB?.reference_number || tB?.id || '').toLowerCase();
+        const trkA = (tA?.trackNumber || tA?.track_number || '').toLowerCase();
+        const trkB = (tB?.trackNumber || tB?.track_number || '').toLowerCase();
+        const titleA = (tA?.title || '').toLowerCase();
+        const titleB = (tB?.title || '').toLowerCase();
+        const tenantA = (tA?.tenantName || tA?.tenant_name || '').toLowerCase();
+        const tenantB = (tB?.tenantName || tB?.tenant_name || '').toLowerCase();
+        const deptA = (tA?.departmentName || tA?.department_name || '').toLowerCase();
+        const deptB = (tB?.departmentName || tB?.department_name || '').toLowerCase();
+        const catA = (tA?.category || '').toLowerCase();
+        const catB = (tB?.category || '').toLowerCase();
+        const descA = (tA?.description || '').toLowerCase();
+        const descB = (tB?.description || '').toLowerCase();
+
+        return (
+          refA.includes(q) || refB.includes(q) ||
+          trkA.includes(q) || trkB.includes(q) ||
+          titleA.includes(q) || titleB.includes(q) ||
+          tenantA.includes(q) || tenantB.includes(q) ||
+          deptA.includes(q) || deptB.includes(q) ||
+          catA.includes(q) || catB.includes(q) ||
+          descA.includes(q) || descB.includes(q)
+        );
       }
 
       return true;
@@ -166,11 +242,61 @@ export const TicketDuplicateHub: React.FC = () => {
     return ledger.filter((item) =>
       (item.title?.toLowerCase() || '').includes(q) ||
       (item.referenceNumber?.toLowerCase() || '').includes(q) ||
+      (item.trackNumber?.toLowerCase() || '').includes(q) ||
       (item.primaryReference?.toLowerCase() || '').includes(q) ||
+      (item.primaryTitle?.toLowerCase() || '').includes(q) ||
       (item.tenantName?.toLowerCase() || '').includes(q) ||
+      (item.departmentName?.toLowerCase() || '').includes(q) ||
+      (item.assignedToName?.toLowerCase() || '').includes(q) ||
+      (item.category?.toLowerCase() || '').includes(q) ||
+      (item.description?.toLowerCase() || '').includes(q) ||
       (item.mergeReason?.toLowerCase() || '').includes(q)
     );
   }, [ledger, searchQuery]);
+
+  // Reset pagination on filter or search changes
+  useEffect(() => {
+    setLedgerPage(1);
+    setExpandedTicketId(null);
+  }, [selectedDeptFilter, searchQuery]);
+
+  useEffect(() => {
+    setSugPage(1);
+  }, [filterPill, searchQuery]);
+
+  // Paginated Ledger Calculations
+  const totalLedgerItems = filteredLedger.length;
+  const totalLedgerPages = Math.ceil(totalLedgerItems / ledgerPageSize) || 1;
+  const ledgerStartIndex = (ledgerPage - 1) * ledgerPageSize;
+  const ledgerEndIndex = Math.min(ledgerStartIndex + ledgerPageSize, totalLedgerItems);
+  const paginatedLedger = useMemo(() => {
+    return filteredLedger.slice(ledgerStartIndex, ledgerStartIndex + ledgerPageSize);
+  }, [filteredLedger, ledgerStartIndex, ledgerPageSize]);
+
+  // Paginated Suggestions Calculations
+  const totalSugItems = filteredSuggestions.length;
+  const totalSugPages = Math.ceil(totalSugItems / sugPageSize) || 1;
+  const sugStartIndex = (sugPage - 1) * sugPageSize;
+  const sugEndIndex = Math.min(sugStartIndex + sugPageSize, totalSugItems);
+  const paginatedSuggestions = useMemo(() => {
+    return filteredSuggestions.slice(sugStartIndex, sugStartIndex + sugPageSize);
+  }, [filteredSuggestions, sugStartIndex, sugPageSize]);
+
+  // Helper for responsive page number buttons
+  const getPageNumbers = (current: number, total: number) => {
+    if (total <= 5) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const pages: (number | string)[] = [];
+    if (current <= 3) {
+      pages.push(1, 2, 3, 4, '...', total);
+    } else if (current >= total - 2) {
+      pages.push(1, '...', total - 3, total - 2, total - 1, total);
+    } else {
+      pages.push(1, '...', current - 1, current, current + 1, '...', total);
+    }
+    return pages;
+  };
 
   const handleOpenMerge = (primary: Ticket, secondary?: Ticket) => {
     let target: Ticket = primary;
@@ -262,6 +388,17 @@ export const TicketDuplicateHub: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* ── Dashboard Error Alert ── */}
+      {error && (
+        <div className={styles.errorAlert}>
+          <ExclamationTriangleIcon style={{ width: 20, height: 20, flexShrink: 0 }} />
+          <div style={{ flex: 1 }}>{error}</div>
+          <button type="button" onClick={() => loadData(true)} className={styles.retryBtn}>
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* ── Unified KPI Summary Cards ── */}
       <div className={styles.kpiGrid}>
@@ -432,13 +569,78 @@ export const TicketDuplicateHub: React.FC = () => {
             <div className={styles.emptyState}>
               <span className={styles.emptyIcon}>🔍</span>
               <h3>No Duplicate Pairs Found</h3>
-              <p>No tickets currently meet the similarity threshold under this filter.</p>
+              <p>
+                {filterPill !== 'all' || searchQuery
+                  ? `No duplicate pairs match the active filter ("${filterPill.replace(/_/g, ' ')}") or search query.`
+                  : 'No tickets currently meet the similarity threshold.'}
+              </p>
+              {(filterPill !== 'all' || searchQuery) && (
+                <button
+                  type="button"
+                  className={styles.btnSecondary}
+                  onClick={() => {
+                    setFilterPill('all');
+                    setSearchQuery('');
+                  }}
+                  style={{ marginTop: 14 }}
+                >
+                  <ArrowPathIcon style={{ width: 15, height: 15 }} />
+                  <span>View All Suggestions ({suggestions.length})</span>
+                </button>
+              )}
             </div>
           ) : (
-            <div className={styles.suggestionList}>
-              {filteredSuggestions.map((sug, idx) => {
-                const ticketA = sug.primaryCandidate || sug.ticketA;
-                const ticketB = sug.duplicateCandidate || sug.ticketB;
+            <>
+              {/* Pagination Selection Above Duplicate Pairs */}
+              {totalSugItems > 0 && (
+                <div className={`${styles.paginationTopBar} ${styles.suggestionsTopBar}`}>
+                  <div className={styles.paginationInfo}>
+                    <span>
+                      Showing <strong>{totalSugItems === 0 ? 0 : sugStartIndex + 1}</strong>–<strong>{sugEndIndex}</strong> of <strong>{totalSugItems}</strong> duplicate pairs
+                    </span>
+                    <div className={styles.pageSizeGroup}>
+                      <span>Show:</span>
+                      <select
+                        className={styles.pageSizeSelect}
+                        value={sugPageSize}
+                        onChange={(e) => {
+                          setSugPageSize(Number(e.target.value));
+                          setSugPage(1);
+                        }}
+                        title="Items per page"
+                      >
+                        <option value={5}>5 / page</option>
+                        <option value={10}>10 / page</option>
+                        <option value={20}>20 / page</option>
+                        <option value={50}>50 / page</option>
+                      </select>
+                    </div>
+                  </div>
+                  <span className={styles.pageNumberIndicator}>
+                    Page {sugPage} of {totalSugPages}
+                  </span>
+                </div>
+              )}
+
+              <div className={styles.suggestionList}>
+              {paginatedSuggestions.map((sug, idx) => {
+                const ticketA = (sug.primaryCandidate || sug.ticketA) as any;
+                const ticketB = (sug.duplicateCandidate || sug.ticketB) as any;
+                const refA = ticketA?.referenceNumber || ticketA?.reference_number || (ticketA?.id ? `#${ticketA.id.slice(0, 8)}` : '');
+                const refB = ticketB?.referenceNumber || ticketB?.reference_number || (ticketB?.id ? `#${ticketB.id.slice(0, 8)}` : '');
+                const cleanRefA = String(refA).replace(/^#/, '');
+                const cleanRefB = String(refB).replace(/^#/, '');
+                const tenantA = ticketA?.tenantName || ticketA?.tenant_name || ticketA?.tenant_organization || 'Tenant Organization';
+                const tenantB = ticketB?.tenantName || ticketB?.tenant_name || ticketB?.tenant_organization || 'Tenant Organization';
+                const deptA = ticketA?.departmentName || ticketA?.department_name || 'General';
+                const deptB = ticketB?.departmentName || ticketB?.department_name || 'General';
+                const dateValA = ticketA?.createdAt || ticketA?.created_at;
+                const dateValB = ticketB?.createdAt || ticketB?.created_at;
+                const statusA = ticketA?.status || 'open';
+                const statusB = ticketB?.status || 'open';
+                const assignedA = ticketA?.assignedToName || ticketA?.assigned_to_name;
+                const assignedB = ticketB?.assignedToName || ticketB?.assigned_to_name;
+
                 const isSameTenantRepeated = sug.isSameTenantRepeated || sug.isSameTenant || sug.pattern === 'same_tenant_repeated' || sug.pattern === 'same_tenant';
                 const isCrossTenant = sug.isCrossTenant || sug.pattern === 'cross_tenant' || sug.pattern === 'cross_tenant_time_shifted';
                 const isTimeShifted = sug.isTimeShifted || sug.pattern === 'time_shifted' || sug.pattern === 'cross_tenant_time_shifted';
@@ -454,7 +656,7 @@ export const TicketDuplicateHub: React.FC = () => {
                           </span>
                         ) : isCrossTenant && isTimeShifted ? (
                           <span className={`${styles.patternBadge} ${styles.badgeCombined}`}>
-                            🏢 Cross-Tenant & ⏱️ Time-Shifted Incident
+                            🏢 Cross-Tenant &amp; ⏱️ Time-Shifted Incident
                           </span>
                         ) : isCrossTenant ? (
                           <span className={`${styles.patternBadge} ${styles.badgeCrossTenant}`}>
@@ -473,7 +675,7 @@ export const TicketDuplicateHub: React.FC = () => {
                         <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
                           Confidence:{' '}
                           <strong className={sug.score >= 70 ? styles.confidenceHigh : styles.confidenceMed}>
-                            {sug.confidence.toUpperCase()}
+                            {(sug.confidence || 'medium').toUpperCase()}
                           </strong>
                         </span>
                       </div>
@@ -499,19 +701,28 @@ export const TicketDuplicateHub: React.FC = () => {
                       {/* Ticket A: Primary Candidate */}
                       <div className={styles.ticketSide}>
                         <div className={styles.ticketSideHeader}>
-                          <span className={`${styles.candidateTag} ${styles.primaryTag}`}>
-                            Recommended Primary Ticket
-                          </span>
-                          <span className={styles.ticketRef}>#{ticketA.referenceNumber || ticketA.id}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span className={`${styles.candidateTag} ${styles.primaryTag}`}>
+                              Recommended Primary Ticket
+                            </span>
+                            <span className={styles.ticketRef}>#{cleanRefA}</span>
+                          </div>
+                          <div>{renderLedgerStatusBadge(statusA)}</div>
                         </div>
 
                         <h4 className={styles.ticketTitle}>{ticketA.title}</h4>
+
+                        {ticketA.description && (
+                          <div className={styles.ticketDescSnippet} title={ticketA.description}>
+                            {ticketA.description}
+                          </div>
+                        )}
 
                         <div className={styles.ticketMetaRow}>
                           <div className={styles.metaItem}>
                             <BuildingOffice2Icon style={{ width: 14, height: 14 }} />
                             <span>Tenant:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketA.tenantName || 'City Housing Office'}</span>
+                            <span className={styles.metaHighlight}>{tenantA}</span>
                           </div>
 
                           <div className={styles.metaItem}>
@@ -524,18 +735,24 @@ export const TicketDuplicateHub: React.FC = () => {
                             <ClockIcon style={{ width: 14, height: 14 }} />
                             <span>Created:</span>{' '}
                             <span className={styles.metaHighlight}>
-                              {ticketA.createdAt ? new Date(ticketA.createdAt).toLocaleDateString() : 'N/A'}
+                              {dateValA ? new Date(dateValA).toLocaleDateString() : 'N/A'}
                             </span>
                           </div>
 
                           <div className={styles.metaItem}>
                             <span>Dept:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketA.departmentName || 'General'}</span>
+                            <span className={styles.metaHighlight}>{deptA}</span>
                           </div>
 
                           <div className={styles.metaItem}>
                             <span>Priority:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketA.priority}</span>
+                            <span className={styles.metaHighlight}>{ticketA.priority || 'normal'}</span>
+                          </div>
+
+                          <div className={styles.metaItem}>
+                            <UserCircleIcon style={{ width: 14, height: 14 }} />
+                            <span>Assigned:</span>{' '}
+                            <span className={styles.metaHighlight}>{assignedA || 'Unassigned'}</span>
                           </div>
                         </div>
                       </div>
@@ -549,19 +766,28 @@ export const TicketDuplicateHub: React.FC = () => {
                       {/* Ticket B: Duplicate Candidate */}
                       <div className={styles.ticketSide}>
                         <div className={styles.ticketSideHeader}>
-                          <span className={`${styles.candidateTag} ${styles.duplicateTag}`}>
-                            Potential Duplicate
-                          </span>
-                          <span className={styles.ticketRef}>#{ticketB.referenceNumber || ticketB.id}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span className={`${styles.candidateTag} ${styles.duplicateTag}`}>
+                              Potential Duplicate
+                            </span>
+                            <span className={styles.ticketRef}>#{cleanRefB}</span>
+                          </div>
+                          <div>{renderLedgerStatusBadge(statusB)}</div>
                         </div>
 
                         <h4 className={styles.ticketTitle}>{ticketB.title}</h4>
+
+                        {ticketB.description && (
+                          <div className={styles.ticketDescSnippet} title={ticketB.description}>
+                            {ticketB.description}
+                          </div>
+                        )}
 
                         <div className={styles.ticketMetaRow}>
                           <div className={styles.metaItem}>
                             <BuildingOffice2Icon style={{ width: 14, height: 14 }} />
                             <span>Tenant:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketB.tenantName || 'Tenant Organization'}</span>
+                            <span className={styles.metaHighlight}>{tenantB}</span>
                           </div>
 
                           <div className={styles.metaItem}>
@@ -574,18 +800,24 @@ export const TicketDuplicateHub: React.FC = () => {
                             <ClockIcon style={{ width: 14, height: 14 }} />
                             <span>Created:</span>{' '}
                             <span className={styles.metaHighlight}>
-                              {ticketB.createdAt ? new Date(ticketB.createdAt).toLocaleDateString() : 'N/A'}
+                              {dateValB ? new Date(dateValB).toLocaleDateString() : 'N/A'}
                             </span>
                           </div>
 
                           <div className={styles.metaItem}>
                             <span>Dept:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketB.departmentName || 'General'}</span>
+                            <span className={styles.metaHighlight}>{deptB}</span>
                           </div>
 
                           <div className={styles.metaItem}>
                             <span>Priority:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketB.priority}</span>
+                            <span className={styles.metaHighlight}>{ticketB.priority || 'normal'}</span>
+                          </div>
+
+                          <div className={styles.metaItem}>
+                            <UserCircleIcon style={{ width: 14, height: 14 }} />
+                            <span>Assigned:</span>{' '}
+                            <span className={styles.metaHighlight}>{assignedB || 'Unassigned'}</span>
                           </div>
                         </div>
                       </div>
@@ -600,7 +832,7 @@ export const TicketDuplicateHub: React.FC = () => {
                               <SparklesIcon className={styles.reasonsIcon} />
                             </span>
                             <div>
-                              <h4 className={styles.reasonsTitle}>Detection Rationale & Similarity Signals</h4>
+                              <h4 className={styles.reasonsTitle}>Detection Rationale &amp; Similarity Signals</h4>
                               <p className={styles.reasonsSubtitle}>
                                 Automated analysis confirmed {sug.reasons.length} matching criteria between these tickets
                               </p>
@@ -633,9 +865,9 @@ export const TicketDuplicateHub: React.FC = () => {
                         className={styles.btnSecondary}
                         target="_blank"
                         rel="noreferrer"
-                        title="Open Ticket A details in new tab"
+                        title={`Open Ticket #${cleanRefA} details in new tab`}
                       >
-                        <span>View #{ticketA.referenceNumber}</span>
+                        <span>View #{cleanRefA}</span>
                         <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
                       </Link>
 
@@ -644,9 +876,9 @@ export const TicketDuplicateHub: React.FC = () => {
                         className={styles.btnSecondary}
                         target="_blank"
                         rel="noreferrer"
-                        title="Open Ticket B details in new tab"
+                        title={`Open Ticket #${cleanRefB} details in new tab`}
                       >
-                        <span>View #{ticketB.referenceNumber}</span>
+                        <span>View #{cleanRefB}</span>
                         <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
                       </Link>
 
@@ -656,13 +888,81 @@ export const TicketDuplicateHub: React.FC = () => {
                         title="Review and merge duplicate ticket into primary"
                       >
                         <ArrowsRightLeftIcon style={{ width: 16, height: 16 }} />
-                        <span>Compare & Merge</span>
+                        <span>Compare &amp; Merge</span>
                       </button>
                     </div>
                   </div>
                 );
               })}
             </div>
+
+            {/* Navigation Buttons At the Bottom of Suggestions */}
+            {totalSugPages > 1 && (
+              <div className={`${styles.paginationBottomBar} ${styles.suggestionsBottomBar}`}>
+                <span className={styles.pageNumberIndicator}>
+                  Page {sugPage} of {totalSugPages}
+                </span>
+                <div className={styles.paginationControls}>
+                  <button
+                    type="button"
+                    className={styles.pageBtn}
+                    onClick={() => setSugPage(1)}
+                    disabled={sugPage <= 1}
+                    title="First page"
+                  >
+                    <ChevronDoubleLeftIcon style={{ width: 14, height: 14 }} />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.pageBtn}
+                    onClick={() => setSugPage((p) => Math.max(1, p - 1))}
+                    disabled={sugPage <= 1}
+                    title="Previous page"
+                  >
+                    <ChevronLeftIcon style={{ width: 14, height: 14 }} />
+                    <span>Prev</span>
+                  </button>
+
+                  {getPageNumbers(sugPage, totalSugPages).map((p, idx) =>
+                    p === '...' ? (
+                      <span key={`sug-ellipsis-${idx}`} className={styles.pageEllipsis}>
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={`sug-page-${p}`}
+                        type="button"
+                        className={`${styles.pageBtn} ${sugPage === p ? styles.pageBtnActive : ''}`}
+                        onClick={() => setSugPage(Number(p))}
+                      >
+                        {p}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    className={styles.pageBtn}
+                    onClick={() => setSugPage((p) => Math.min(totalSugPages, p + 1))}
+                    disabled={sugPage >= totalSugPages}
+                    title="Next page"
+                  >
+                    <span>Next</span>
+                    <ChevronRightIcon style={{ width: 14, height: 14 }} />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.pageBtn}
+                    onClick={() => setSugPage(totalSugPages)}
+                    disabled={sugPage >= totalSugPages}
+                    title="Last page"
+                  >
+                    <ChevronDoubleRightIcon style={{ width: 14, height: 14 }} />
+                  </button>
+                </div>
+              </div>
+            )}
+            </>
           )}
         </div>
       )}
@@ -672,16 +972,30 @@ export const TicketDuplicateHub: React.FC = () => {
         <div>
           {/* Filter Bar */}
           <div className={styles.filterBar}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <select
+                className={styles.deptSelect}
+                value={selectedDeptFilter}
+                onChange={(e) => setSelectedDeptFilter(e.target.value)}
+                title="Filter merged ledger by department"
+              >
+                <option value="all">🏢 All Departments (Whole System)</option>
+                {departmentsList.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+
               <span style={{ fontSize: '0.88rem', color: '#64748b' }}>
                 Showing all <strong>{filteredLedger.length}</strong> duplicate tickets merged across the system.
               </span>
-              <span className={styles.scrollHint}>↔ Scroll horizontally to view all columns</span>
+              <span className={styles.scrollHint}>↔ Scroll horizontally if needed</span>
             </div>
 
             <input
               type="text"
-              placeholder="Search merged ledger by ref, title, tenant, or reason..."
+              placeholder="Search merged ledger by ref, title, tenant, dept, or reason..."
               className={styles.searchInput}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -698,119 +1012,376 @@ export const TicketDuplicateHub: React.FC = () => {
               <div className={styles.emptyState}>
                 <span className={styles.emptyIcon}>📋</span>
                 <h3>No Merged Tickets in Ledger</h3>
-                <p>There are currently no tickets merged into a primary ticket.</p>
+                <p>
+                  {selectedDeptFilter !== 'all'
+                    ? 'No duplicate tickets have been merged for the selected department.'
+                    : 'There are currently no tickets merged into a primary ticket across the whole organization.'}
+                </p>
               </div>
             ) : (
-              <div className={styles.tableScrollWrapper}>
+              <>
+                {/* Pagination Selection Above Merged Ledger Table */}
+                {totalLedgerItems > 0 && (
+                  <div className={styles.paginationTopBar}>
+                    <div className={styles.paginationInfo}>
+                      <span>
+                        Showing <strong>{totalLedgerItems === 0 ? 0 : ledgerStartIndex + 1}</strong>–<strong>{ledgerEndIndex}</strong> of <strong>{totalLedgerItems}</strong> merged tickets
+                      </span>
+                      <div className={styles.pageSizeGroup}>
+                        <span>Show:</span>
+                        <select
+                          className={styles.pageSizeSelect}
+                          value={ledgerPageSize}
+                          onChange={(e) => {
+                            setLedgerPageSize(Number(e.target.value));
+                            setLedgerPage(1);
+                          }}
+                          title="Items per page"
+                        >
+                          <option value={5}>5 / page</option>
+                          <option value={10}>10 / page</option>
+                          <option value={25}>25 / page</option>
+                          <option value={50}>50 / page</option>
+                        </select>
+                      </div>
+                    </div>
+                    <span className={styles.pageNumberIndicator}>
+                      Page {ledgerPage} of {totalLedgerPages}
+                    </span>
+                  </div>
+                )}
+
+                <div className={styles.tableScrollWrapper}>
                 <table className={styles.ledgerTable}>
                   <thead>
                     <tr>
-                      <th style={{ width: 260 }}>Merged Ticket</th>
-                      <th style={{ width: 180 }}>Tenant</th>
-                      <th style={{ width: 260 }}>Linked Primary Ticket</th>
-                      <th style={{ width: 160 }}>Live Primary Status</th>
-                      <th style={{ width: 200 }}>Local Assignment</th>
-                      <th style={{ width: 280 }}>Merged Date & Reason</th>
-                      <th style={{ width: 140 }}>Action</th>
+                      <th style={{ width: '22%' }}>Merged Ticket</th>
+                      <th style={{ width: '13%' }}>Tenant</th>
+                      <th style={{ width: '20%' }}>Linked Primary Ticket</th>
+                      <th style={{ width: '11%' }}>Primary Status</th>
+                      <th style={{ width: '14%' }}>Local Assignment</th>
+                      <th style={{ width: '12%' }}>Merged Audit</th>
+                      <th style={{ width: '8%', minWidth: 90, textAlign: 'center' }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredLedger.map((row) => (
-                      <tr key={row.id}>
-                        {/* Merged Ticket */}
-                        <td>
-                          <div className={styles.ledgerTicketCol}>
-                            <Link to={getTicketDetailPath(row.id)} className={styles.ledgerTicketRef}>
-                              #{row.referenceNumber || row.id.slice(0, 8)}
-                            </Link>
-                            <span className={styles.ledgerTicketTitle} title={row.title}>
-                              {row.title}
-                            </span>
-                            {row.category && (
-                              <span className={styles.ledgerCategoryTag}>
-                                {row.category}
-                              </span>
-                            )}
-                          </div>
-                        </td>
+                    {paginatedLedger.map((row) => {
+                      const isExpanded = expandedTicketId === row.id;
+                      return (
+                        <React.Fragment key={row.id}>
+                          <tr>
+                            {/* Merged Ticket */}
+                            <td>
+                              <div className={styles.ledgerTicketCol}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  <Link to={getTicketDetailPath(row.id)} className={styles.ledgerTicketRef}>
+                                    #{row.referenceNumber || row.id.slice(0, 8)}
+                                  </Link>
+                                  {row.priority && (
+                                    <span
+                                      style={{
+                                        fontSize: '0.68rem',
+                                        fontWeight: 700,
+                                        textTransform: 'uppercase',
+                                        padding: '1px 6px',
+                                        borderRadius: 4,
+                                        background:
+                                          row.priority.toLowerCase() === 'high' || row.priority.toLowerCase() === 'urgent'
+                                            ? '#fee2e2'
+                                            : '#f1f5f9',
+                                        color:
+                                          row.priority.toLowerCase() === 'high' || row.priority.toLowerCase() === 'urgent'
+                                            ? '#b91c1c'
+                                            : '#475569',
+                                      }}
+                                    >
+                                      {row.priority}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className={styles.ledgerTicketTitle} title={row.title}>
+                                  {row.title}
+                                </span>
+                                {row.category && (
+                                  <span className={styles.ledgerCategoryTag}>
+                                    {row.category}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
 
-                        {/* Tenant */}
-                        <td>
-                          <div className={styles.ledgerTenantCol}>
-                            <div className={styles.ledgerTenantName}>
-                              <BuildingOffice2Icon style={{ width: 15, height: 15, flexShrink: 0 }} />
-                              <span>{row.tenantName || 'Tenant'}</span>
-                            </div>
-                          </div>
-                        </td>
+                            {/* Tenant */}
+                            <td>
+                              <div className={styles.ledgerTenantCol}>
+                                <div className={styles.ledgerTenantName}>
+                                  <BuildingOffice2Icon style={{ width: 15, height: 15, flexShrink: 0 }} />
+                                  <span>{row.tenantName || 'Tenant'}</span>
+                                </div>
+                              </div>
+                            </td>
 
-                        {/* Linked Primary Ticket */}
-                        <td>
-                          <div className={styles.ledgerTicketCol}>
-                            <div className={styles.primaryLinkRow}>
-                              <span className={styles.primaryTargetPill}>Primary</span>
-                              <Link to={getTicketDetailPath(row.primaryId)} className={styles.ledgerPrimaryRef}>
-                                #{row.primaryReference || row.primaryId.slice(0, 8)}
-                              </Link>
-                            </div>
-                            <span className={styles.ledgerPrimaryTitle} title={row.primaryTitle}>
-                              {row.primaryTitle}
-                            </span>
-                          </div>
-                        </td>
+                            {/* Linked Primary Ticket */}
+                            <td>
+                              <div className={styles.ledgerTicketCol}>
+                                <div className={styles.primaryLinkRow}>
+                                  <span className={styles.primaryTargetPill}>Primary</span>
+                                  <Link to={getTicketDetailPath(row.primaryId)} className={styles.ledgerPrimaryRef}>
+                                    #{row.primaryReference || row.primaryId.slice(0, 8)}
+                                  </Link>
+                                </div>
+                                <span className={styles.ledgerPrimaryTitle} title={row.primaryTitle}>
+                                  {row.primaryTitle}
+                                </span>
+                              </div>
+                            </td>
 
-                        {/* Live Primary Status */}
-                        <td>
-                          {renderLedgerStatusBadge(row.primaryStatus)}
-                        </td>
+                            {/* Live Primary Status */}
+                            <td>
+                              {renderLedgerStatusBadge(row.primaryStatus)}
+                            </td>
 
-                        {/* Local Assignment */}
-                        <td>
-                          <div className={styles.ledgerAssignCol}>
-                            <div className={styles.assignItem}>
-                              <span className={styles.assignLabel}>Dept:</span>
-                              <span className={styles.assignValue}>{row.departmentName || 'Not Assigned'}</span>
-                            </div>
-                            <div className={styles.assignItem}>
-                              <span className={styles.assignLabel}>Staff:</span>
-                              <span className={styles.assignValue}>{row.assignedToName || 'Unassigned'}</span>
-                            </div>
-                          </div>
-                        </td>
+                            {/* Local Assignment */}
+                            <td>
+                              <div className={styles.ledgerAssignCol}>
+                                <div className={styles.assignItem}>
+                                  <span className={styles.assignLabel}>Dept:</span>
+                                  <span className={styles.assignValue}>{row.departmentName || 'Not Assigned'}</span>
+                                </div>
+                                <div className={styles.assignItem}>
+                                  <span className={styles.assignLabel}>Staff:</span>
+                                  <span className={styles.assignValue}>{row.assignedToName || 'Unassigned'}</span>
+                                </div>
+                              </div>
+                            </td>
 
-                        {/* Merged Date & Reason */}
-                        <td>
-                          <div className={styles.ledgerAuditCol}>
-                            <div className={styles.auditMeta}>
-                              <ClockIcon style={{ width: 14, height: 14, flexShrink: 0 }} />
-                              <span>{row.mergedAt ? new Date(row.mergedAt).toLocaleDateString() : 'N/A'}</span>
-                              {row.mergedByName && (
-                                <span className={styles.auditActor}>by {row.mergedByName}</span>
-                              )}
-                            </div>
-                            <div className={styles.auditReason} title={row.mergeReason}>
-                              "{row.mergeReason}"
-                            </div>
-                          </div>
-                        </td>
+                            {/* Merged Date & Reason */}
+                            <td>
+                              <div className={styles.ledgerAuditCol}>
+                                <div className={styles.auditMeta}>
+                                  <ClockIcon style={{ width: 14, height: 14, flexShrink: 0 }} />
+                                  <span>{row.mergedAt ? new Date(row.mergedAt).toLocaleDateString() : 'N/A'}</span>
+                                  {row.mergedByName && (
+                                    <span className={styles.auditActor}>by {row.mergedByName}</span>
+                                  )}
+                                </div>
+                                <div className={styles.auditReason} title={row.mergeReason}>
+                                  "{row.mergeReason}"
+                                </div>
+                              </div>
+                            </td>
 
-                        {/* Action */}
-                        <td>
-                          <Link
-                            to={getTicketDetailPath(row.id)}
-                            className={styles.ledgerActionBtn}
-                            title="Manage merged ticket and view primary link"
-                          >
-                            <span>Manage</span>
-                            <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
+                            {/* Action */}
+                            <td style={{ textAlign: 'center' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
+                                <button
+                                  type="button"
+                                  className={styles.rowExpandBtn}
+                                  onClick={() => setExpandedTicketId(isExpanded ? null : row.id)}
+                                  title={isExpanded ? 'Collapse ticket details' : 'View whole ticket details'}
+                                >
+                                  {isExpanded ? (
+                                    <>
+                                      <ChevronUpIcon style={{ width: 13, height: 13 }} />
+                                      <span>Hide</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <EyeIcon style={{ width: 13, height: 13 }} />
+                                      <span>Whole Ticket</span>
+                                    </>
+                                  )}
+                                </button>
+                                <Link
+                                  to={getTicketDetailPath(row.id)}
+                                  className={styles.ledgerActionBtn}
+                                  title="Manage merged ticket and view primary link"
+                                >
+                                  <span>Manage</span>
+                                  <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
+                                </Link>
+                              </div>
+                            </td>
+                          </tr>
+
+                          {/* ── Whole Merged Ticket Expanded View ── */}
+                          {isExpanded && (
+                            <tr className={styles.detailExpandRow}>
+                              <td colSpan={7} className={styles.detailExpandCell}>
+                                <div className={styles.expandedDetailBox}>
+                                  <div className={styles.expandedHeader}>
+                                    <div className={styles.expandedTitleRow}>
+                                      <span className={styles.expandedRef}>#{row.referenceNumber || row.id.slice(0, 8)}</span>
+                                      <h4 className={styles.expandedTitle}>{row.title}</h4>
+                                      <span className={styles.expandedStatusBadge}>{row.status}</span>
+                                    </div>
+                                    <div className={styles.expandedMetaRow}>
+                                      <span><strong>Tracking #:</strong> {row.trackNumber || 'N/A'}</span>
+                                      <span><strong>Priority:</strong> {row.priority || 'Normal'}</span>
+                                      <span><strong>Category:</strong> {row.category || 'General'}</span>
+                                      <span><strong>Submitted:</strong> {row.createdAt ? new Date(row.createdAt).toLocaleString() : 'N/A'}</span>
+                                    </div>
+                                  </div>
+
+                                  {/* Problem Description */}
+                                  <div className={styles.expandedSection}>
+                                    <h5 className={styles.expandedSectionHeading}>Problem Description & Original Request</h5>
+                                    <div className={styles.expandedDescText}>
+                                      {row.description || 'No detailed description recorded for this ticket.'}
+                                    </div>
+                                  </div>
+
+                                  {/* Full Merge Audit Details */}
+                                  <div className={styles.expandedAuditGrid}>
+                                    <div className={styles.expandedAuditCard}>
+                                      <span className={styles.expandedAuditLabel}>Merged Into Primary Ticket</span>
+                                      <div className={styles.expandedPrimaryLink}>
+                                        <Link to={getTicketDetailPath(row.primaryId)} className={styles.ledgerPrimaryRef}>
+                                          #{row.primaryReference || row.primaryId.slice(0, 8)}
+                                        </Link>
+                                        <span className={styles.expandedPrimaryTitle}>{row.primaryTitle}</span>
+                                        {renderLedgerStatusBadge(row.primaryStatus)}
+                                      </div>
+                                    </div>
+
+                                    <div className={styles.expandedAuditCard}>
+                                      <span className={styles.expandedAuditLabel}>Consolidation & Merge Audit</span>
+                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                                        <strong>Merged On:</strong> {row.mergedAt ? new Date(row.mergedAt).toLocaleString() : 'N/A'}
+                                      </p>
+                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                                        <strong>Authorized By:</strong> {row.mergedByName || 'System Administrator'}
+                                      </p>
+                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                                        <strong>Merge Reason:</strong> {row.mergeReason}
+                                      </p>
+                                    </div>
+
+                                    <div className={styles.expandedAuditCard}>
+                                      <span className={styles.expandedAuditLabel}>Tenant & Department Ownership</span>
+                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                                        <strong>Tenant:</strong> {row.tenantName || 'N/A'}
+                                      </p>
+                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                                        <strong>Department:</strong> {row.departmentName || 'Unassigned'}
+                                      </p>
+                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                                        <strong>Assigned Staff:</strong> {row.assignedToName || 'Unassigned'}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className={styles.expandedFooterActions}>
+                                    <Link to={getTicketDetailPath(row.id)} className={styles.btnPrimary} style={{ height: 34, fontSize: '0.82rem' }}>
+                                      <span>Open Whole Merged Ticket Page</span>
+                                      <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
+                                    </Link>
+                                    <Link to={getTicketDetailPath(row.primaryId)} className={styles.btnSecondary} style={{ height: 34, fontSize: '0.82rem' }}>
+                                      <span>View Primary Target Ticket</span>
+                                      <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      className={styles.btnSecondary}
+                                      style={{ height: 34, fontSize: '0.82rem' }}
+                                      onClick={() => setExpandedTicketId(null)}
+                                    >
+                                      Close Details
+                                    </button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
-            )}
+
+              {/* Navigation Buttons At the Bottom of Merged Ledger Table */}
+              {totalLedgerPages > 1 && (
+                <div className={styles.paginationBottomBar}>
+                  <span className={styles.pageNumberIndicator}>
+                    Page {ledgerPage} of {totalLedgerPages}
+                  </span>
+                  <div className={styles.paginationControls}>
+                    <button
+                      type="button"
+                      className={styles.pageBtn}
+                      onClick={() => {
+                        setLedgerPage(1);
+                        setExpandedTicketId(null);
+                      }}
+                      disabled={ledgerPage <= 1}
+                      title="First page"
+                    >
+                      <ChevronDoubleLeftIcon style={{ width: 14, height: 14 }} />
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.pageBtn}
+                      onClick={() => {
+                        setLedgerPage((p) => Math.max(1, p - 1));
+                        setExpandedTicketId(null);
+                      }}
+                      disabled={ledgerPage <= 1}
+                      title="Previous page"
+                    >
+                      <ChevronLeftIcon style={{ width: 14, height: 14 }} />
+                      <span>Prev</span>
+                    </button>
+
+                    {getPageNumbers(ledgerPage, totalLedgerPages).map((p, idx) =>
+                      p === '...' ? (
+                        <span key={`led-ellipsis-${idx}`} className={styles.pageEllipsis}>
+                          ...
+                        </span>
+                      ) : (
+                        <button
+                          key={`led-page-${p}`}
+                          type="button"
+                          className={`${styles.pageBtn} ${ledgerPage === p ? styles.pageBtnActive : ''}`}
+                          onClick={() => {
+                            setLedgerPage(Number(p));
+                            setExpandedTicketId(null);
+                          }}
+                        >
+                          {p}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      className={styles.pageBtn}
+                      onClick={() => {
+                        setLedgerPage((p) => Math.min(totalLedgerPages, p + 1));
+                        setExpandedTicketId(null);
+                      }}
+                      disabled={ledgerPage >= totalLedgerPages}
+                      title="Next page"
+                    >
+                      <span>Next</span>
+                      <ChevronRightIcon style={{ width: 14, height: 14 }} />
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.pageBtn}
+                      onClick={() => {
+                        setLedgerPage(totalLedgerPages);
+                        setExpandedTicketId(null);
+                      }}
+                      disabled={ledgerPage >= totalLedgerPages}
+                      title="Last page"
+                    >
+                      <ChevronDoubleRightIcon style={{ width: 14, height: 14 }} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
           </div>
         </div>
       )}

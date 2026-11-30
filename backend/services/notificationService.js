@@ -2545,6 +2545,34 @@ export const notifyOperationalEscalationToAdmin = async (ticket, managerUser, es
   }
 };
 
+export const notifyOperationalEscalationToCeo = async (ticket, adminUser, escalationRecord, notes) => {
+  const ref = ticket.reference_number || ticket.referenceNumber || ticket.id;
+  const adminName = `${adminUser.first_name || ''} ${adminUser.last_name || ''}`.trim() || 'Central Administration';
+
+  const [ceos] = await pool.query(
+    `SELECT u.id, u.email FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'ceo' AND u.status = 'active'`
+  );
+
+  const title = 'Executive Escalation: Higher Authority Action Required';
+  const reasonText = notes || escalationRecord?.escalation_reason || 'Decision exceeds administrative authority or capacity';
+  const message = `Central Administration (${adminName}) escalated incident #${ref} to Higher Authority. The resolution exceeds administrative ability. Awaiting executive decision / directive notice.`;
+
+  for (const ceo of ceos) {
+    await notificationRepo.createNotification(ceo.id, title, message, 'escalation', ticket.id).catch(() => {});
+    emitToUser(ceo.id, 'notification', {
+      title,
+      message,
+      type: 'escalation',
+      ticketId: ticket.id,
+      meta: {
+        escalationReason: reasonText,
+        referenceNumber: ref,
+        ticketTitle: ticket.title,
+      }
+    });
+  }
+};
+
 export const notifyOperationalEscalationAdminDecision = async (ticket, adminUser, decision, notes, extra = {}) => {
   const ref = ticket.reference_number || ticket.referenceNumber || ticket.id;
   const adminName = `${adminUser.first_name || ''} ${adminUser.last_name || ''}`.trim() || 'Admin';

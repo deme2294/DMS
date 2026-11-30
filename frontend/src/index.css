@@ -1042,8 +1042,9 @@ input[class*="search" i],
 
 /* Flex-wrapper search inputs in Audit and other pages stay clean without nested borders or background boxes */
 [class*="searchInputWrapper"] input {
-  padding-left: 8px !important;
-  padding-right: 8px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  font-size: 0.88rem !important;
   min-height: 38px !important;
   border: none !important;
   background: transparent !important;
@@ -2543,7 +2544,7 @@ body:has(.login-root) #root {
   *::after {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
-    color-adjust: exact !important;
+    forced-color-adjust: exact !important;
     text-shadow: none !important;
   }
 
@@ -3409,4 +3410,404 @@ div:has(> table) {
 :is([data-theme="dark"], .dark) select option {
   background-color: #1e293b !important;
   color: #f8fafc !important;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+   GLOBAL APPLICATION HEADER DESIGN SYSTEM & RESPONSIVE STANDARDIZATION
+   ═════════════════════════════════════════════════════════════════════════════════ */
+
+/* Universal Header Layout Containers across ALL modules and pages */
+[class*="PageHeader_wrapper"],
+[class*="headerRow"]:not([class*="print"]):not([class*="table"]):not([class*="row"]),
+[class*="pageHeaderRow"],
+[class*="headerCard"],
+header[class*="header"],
+div[class*="pageHeader"],
+div[class*="page"] > div[class*="header"]:not([class*="print"]),
+div[class*="page"] > header:not([class*="print"]) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 16px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* Header Left / Title Container - Expands flex-natively without clipping */
+[class*="headerLeft"],
+[class*="headerTitleGroup"],
+[class*="titleGroup"]:not([class*="card"]):not([class*="field"]) {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 260px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  gap: 4px !important;
+}
+
+/* Header Headings - Never Clip, Truncate, or Cut Off */
+[class*="headerTitleGroup"] h1,
+[class*="headerLeft"] h1,
+[class*="titleGroup"] h1,
+[class*="headerCard"] h1,
+[class*="pageHeader"] h1,
+[class*="PageHeader_wrapper"] h1,
+[class*="header"] > div > h1,
+[class*="header"] > h1 {
+  margin: 0 !important;
+  font-size: clamp(1.25rem, 2.4vw, 1.65rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -0.02em !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+  white-space: normal !important;
+  max-width: 100% !important;
+}
+
+/* Header Subtitles / Descriptions - Fluid, Multi-line, Wrap Cleanly */
+[class*="headerTitleGroup"] p,
+[class*="headerLeft"] p,
+[class*="titleGroup"] p,
+[class*="headerCard"] p,
+[class*="pageHeader"] p,
+[class*="PageHeader_wrapper"] p,
+[class*="header"] > div > p,
+[class*="header"] > p,
+[class*="headerSubtitle"],
+[class*="subtitle"]:not([class*="card"]) {
+  margin: 2px 0 0 !important;
+  font-size: clamp(0.85rem, 1.1vw, 0.94rem) !important;
+  line-height: 1.5 !important;
+  font-weight: 450 !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+  white-space: normal !important;
+  max-width: 100% !important;
+}
+
+/* Header Action Buttons & Utility Groups - Responsive Horizontal Wrapping */
+[class*="headerActions"]:not([class*="table"]):not([class*="cell"]):not([class*="row"]),
+[class*="headerRight"],
+[class*="controlsGroup"]:not([class*="form"]) {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* Header Action Buttons Standardization */
+[class*="headerActions"] button,
+[class*="headerRight"] button,
+[class*="headerRight"] a[class*="btn" i],
+[class*="headerActions"] a[class*="btn" i] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  min-height: 40px !important;
+  padding: 8px 16px !important;
+  border-radius: 10px !important;
+  font-size: 0.88rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-sizing: border-box !important;
+}
+
+/* Header Badges, Breadcrumbs & Indicators */
+[class*="headerBadge"],
+[class*="headingBadge"],
+[class*="headerPill"],
+[class*="headerTag"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+  font-size: 0.76rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Responsive Header Behavior for Tablet & Mobile (<= 768px) */
+@media (max-width: 768px) {
+  [class*="PageHeader_wrapper"],
+  [class*="headerRow"]:not([class*="print"]):not([class*="table"]),
+  [class*="pageHeaderRow"],
+  [class*="headerCard"],
+  div[class*="pageHeader"],
+  div[class*="page"] > div[class*="header"]:not([class*="print"]),
+  div[class*="page"] > header:not([class*="print"]) {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+    padding: 14px 16px !important;
+  }
+
+  [class*="headerLeft"],
+  [class*="headerTitleGroup"],
+  [class*="titleGroup"]:not([class*="card"]):not([class*="field"]) {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  [class*="headerActions"]:not([class*="table"]):not([class*="cell"]),
+  [class*="headerRight"],
+  [class*="controlsGroup"]:not([class*="form"]) {
+    width: 100% !important;
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  [class*="headerActions"] button,
+  [class*="headerRight"] button,
+  [class*="headerRight"] a[class*="btn" i],
+  [class*="headerActions"] a[class*="btn" i] {
+    flex: 1 1 auto !important;
+    min-height: 42px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  [class*="PageHeader_wrapper"],
+  [class*="headerRow"]:not([class*="print"]):not([class*="table"]),
+  [class*="headerCard"],
+  div[class*="page"] > div[class*="header"]:not([class*="print"]) {
+    padding: 12px 12px !important;
+    gap: 12px !important;
+    border-radius: 12px !important;
+  }
+
+  [class*="headerActions"] button,
+  [class*="headerRight"] button {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+   COMPLETE APPLICATION-WIDE RESPONSIVE STANDARDIZATION SYSTEM (MATCHING SAMPLE)
+   ═════════════════════════════════════════════════════════════════════════════════ */
+
+/* 1. Universal Page Padding Across ALL Modules (CEO, Admin, Manager, Staff, Tenant) */
+@media (max-width: 1024px) {
+  [class*="page"]:not([class*="pagination"]):not([class*="badge"]):not([class*="table"]):not([class*="Tab"]) {
+    padding: 16px 14px !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (max-width: 768px) {
+  [class*="page"]:not([class*="pagination"]):not([class*="badge"]):not([class*="table"]):not([class*="Tab"]) {
+    padding: 12px 10px !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+}
+
+@media (max-width: 480px) {
+  [class*="page"]:not([class*="pagination"]):not([class*="badge"]):not([class*="table"]):not([class*="Tab"]) {
+    padding: 10px 8px !important;
+  }
+}
+
+/* 2. Hero & Header Command Cards (Matches Sample: Executive Command Center) */
+@media (max-width: 768px) {
+  [class*="heroCard"],
+  [class*="headerCard"],
+  [class*="overviewCard"],
+  [class*="welcomeCard"],
+  [class*="commandCard"] {
+    padding: 16px 14px !important;
+    border-radius: 16px !important;
+    margin-bottom: 14px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+  }
+
+  [class*="heroCard"] [class*="actions"],
+  [class*="headerCard"] [class*="actions"],
+  [class*="heroCard"] [class*="btnGroup"],
+  [class*="headerCard"] [class*="btnGroup"],
+  [class*="heroActions"],
+  [class*="headerRight"],
+  [class*="headerActions"] {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    gap: 10px !important;
+  }
+
+  [class*="heroCard"] button,
+  [class*="headerCard"] button,
+  [class*="heroActions"] button,
+  [class*="heroActions"] a,
+  [class*="headerRight"] button,
+  [class*="headerRight"] a,
+  [class*="headerActions"] button,
+  [class*="headerActions"] a {
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: center !important;
+    text-align: center !important;
+    font-size: 0.92rem !important;
+    font-weight: 600 !important;
+    border-radius: 12px !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* 3. Alert, Notice & Escalation Cards (Matches Sample: High-Priority SLA Notice) */
+@media (max-width: 768px) {
+  [class*="slaNotice"],
+  [class*="alertCard"],
+  [class*="noticeCard"],
+  [class*="warningCard"],
+  [class*="bannerCard"],
+  [class*="escalationAlert"] {
+    padding: 14px 14px !important;
+    border-radius: 14px !important;
+    margin-bottom: 14px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+  }
+
+  [class*="slaNotice"] button,
+  [class*="slaNotice"] a,
+  [class*="alertCard"] button,
+  [class*="alertCard"] a,
+  [class*="noticeCard"] button,
+  [class*="noticeCard"] a,
+  [class*="escalationAlert"] button,
+  [class*="escalationAlert"] a {
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: center !important;
+    text-align: center !important;
+    border-radius: 10px !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* 4. KPI & Stats Grid Responsive Scaling */
+@media (max-width: 1024px) {
+  [class*="statsGrid"],
+  [class*="metricsGrid"],
+  [class*="kpiGrid"],
+  [class*="overviewGrid"],
+  [class*="cardsGrid"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 12px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  [class*="statsGrid"],
+  [class*="metricsGrid"],
+  [class*="kpiGrid"],
+  [class*="overviewGrid"],
+  [class*="cardsGrid"] {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  [class*="statCard"],
+  [class*="metricCard"],
+  [class*="kpiCard"] {
+    padding: 14px !important;
+    border-radius: 12px !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* 5. Responsive Data Tables & DataGrids */
+@media (max-width: 768px) {
+  [class*="tableContainer"],
+  [class*="tableCard"],
+  [class*="tableWrapper"],
+  div:has(> table) {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    border-radius: 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  table td [class*="actions"],
+  table td [class*="actionGroup"],
+  table td [class*="btnGroup"] {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    min-width: 140px !important;
+  }
+}
+
+/* 6. Form Inputs & Filter Rows on Mobile */
+@media (max-width: 768px) {
+  [class*="filterCard"],
+  [class*="filtersCard"] {
+    padding: 14px !important;
+    border-radius: 14px !important;
+    margin-bottom: 14px !important;
+    box-sizing: border-box !important;
+  }
+
+  [class*="quickPresets"],
+  [class*="presetsList"] {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  [class*="presetBtn"] {
+    flex: 1 1 auto !important;
+    text-align: center !important;
+    padding: 6px 10px !important;
+    font-size: 0.8rem !important;
+  }
+
+  [class*="filterInputsRow"],
+  [class*="filtersGrid"],
+  [class*="filterControls"] {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  [class*="searchInputWrapper"],
+  [class*="selectWrapper"],
+  [class*="dateRangeGroup"],
+  [class*="dateInputWrapper"] {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
 }

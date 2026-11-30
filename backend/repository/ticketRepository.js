@@ -96,6 +96,7 @@ export const findAll = async ({
   fromDate,
   toDate,
   keyword,
+  isCeoEscalatedOnly,
   page = 1,
   limit = 10,
   sortBy = 'created_at',
@@ -108,6 +109,27 @@ export const findAll = async ({
 
   let where = 'WHERE 1=1';
   const params = {};
+
+  if (isCeoEscalatedOnly) {
+    where += ` AND (
+      t.status NOT IN ('resolved', 'closed', 'completed', 'cancelled')
+      AND t.status NOT LIKE '%.cancelled'
+      AND t.status NOT LIKE '%.closed'
+      AND t.status NOT LIKE '%.completed'
+      AND t.status NOT LIKE '%.resolved'
+      AND t.is_closed = 0
+      AND (t.is_deleted = 0 OR t.is_deleted IS NULL)
+      AND t.merged_into IS NULL
+      AND t.operational_escalation_status = 'pending_ceo'
+      AND EXISTS (
+        SELECT 1 FROM ticket_operational_escalations toe
+        WHERE toe.ticket_id = t.id
+          AND toe.destination = 'ceo'
+          AND toe.status = 'pending_ceo'
+          AND (toe.admin_decision = 'escalate_to_ceo' OR toe.admin_id IS NOT NULL)
+      )
+    )`;
+  }
 
   if (search) {
     where += ` AND (
@@ -123,7 +145,9 @@ export const findAll = async ({
   }
   if (status) {
     if (status === 'escalated') {
-      where += " AND ((t.status = 'escalated' OR t.status LIKE 'escalated.%' OR t.is_escalated = 1) AND (t.operational_escalation_status IS NULL OR t.operational_escalation_status != 'pending_manager'))";
+      if (!isCeoEscalatedOnly) {
+        where += " AND ((t.status = 'escalated' OR t.status LIKE 'escalated.%' OR t.is_escalated = 1) AND (t.operational_escalation_status IS NULL OR t.operational_escalation_status != 'pending_manager'))";
+      }
     } else if (status === 'resolved') {
       where += " AND (t.status = 'resolved' OR t.status = 'escalated.resolved' OR (t.status = 'resolved' AND t.is_escalated = 1))";
     } else if (status.startsWith('escalated.')) {
@@ -844,8 +868,8 @@ export const getMergedTickets = async (primaryTicketId) => {
             tm.original_status, tm.original_sla_status, tm.similarity_score,
             CONCAT(mu.first_name, ' ', mu.last_name) AS merged_by_name
      FROM tickets t
-     LEFT JOIN ticket_merges tm ON tm.merged_ticket_id = t.id AND tm.primary_ticket_id = :actualId
-     LEFT JOIN users mu ON mu.id = tm.merged_by
+     LEFT JOIN ticket_merges tm ON tm.merged_ticket_id COLLATE utf8mb4_general_ci = t.id COLLATE utf8mb4_general_ci AND tm.primary_ticket_id COLLATE utf8mb4_general_ci = :actualId
+     LEFT JOIN users mu ON mu.id COLLATE utf8mb4_general_ci = tm.merged_by COLLATE utf8mb4_general_ci
      LEFT JOIN departments d ON d.id = t.department_id
      LEFT JOIN tenants tn ON tn.id = t.tenant_id
      LEFT JOIN users cu ON cu.id = t.created_by
@@ -877,8 +901,8 @@ export const getPrimaryTicketForMerged = async (ticketId) => {
      JOIN tickets pt ON pt.id = t.merged_into
      LEFT JOIN departments pd ON pd.id = pt.department_id
      LEFT JOIN users pau ON pau.id = pt.assigned_to
-     LEFT JOIN ticket_merges tm ON tm.merged_ticket_id = t.id AND tm.primary_ticket_id = pt.id
-     LEFT JOIN users mu ON mu.id = tm.merged_by
+     LEFT JOIN ticket_merges tm ON tm.merged_ticket_id COLLATE utf8mb4_general_ci = t.id COLLATE utf8mb4_general_ci AND tm.primary_ticket_id COLLATE utf8mb4_general_ci = pt.id COLLATE utf8mb4_general_ci
+     LEFT JOIN users mu ON mu.id COLLATE utf8mb4_general_ci = tm.merged_by COLLATE utf8mb4_general_ci
      WHERE t.id = :actualId
      LIMIT 1`,
     { actualId }
@@ -891,31 +915,40 @@ export const findMergedTicketsLedger = async (departmentFilter = null) => {
   let query = `
     SELECT 
       t.id, t.reference_number AS referenceNumber, t.track_number AS trackNumber,
-      t.title, t.status, t.priority, t.category,
+      t.title, t.description, t.status, t.priority, t.category,
       t.department_id AS departmentId, d.name AS departmentName,
       t.assigned_to AS assignedTo, CONCAT(au.first_name, ' ', au.last_name) AS assignedToName,
       t.tenant_id AS tenantId, tn.organization_name AS tenantName,
-      t.created_at AS createdAt, t.merged_at AS mergedAt, t.merge_reason AS mergeReason,
-      pt.id AS primaryId, pt.reference_number AS primaryReference, pt.title AS primaryTitle,
-      pt.status AS primaryStatus,
-      CONCAT(mu.first_name, ' ', mu.last_name) AS mergedByName
+      t.created_at AS createdAt,
+      COALESCE(t.merged_at, tm.created_at) AS mergedAt,
+      COALESCE(t.merge_reason, tm.reason, 'Merged as duplicate incident') AS mergeReason,
+      COALESCE(pt.id, tm.primary_ticket_id) AS primaryId,
+      COALESCE(pt.reference_number, SUBSTRING(COALESCE(pt.id, tm.primary_ticket_id), 1, 8)) AS primaryReference,
+      COALESCE(pt.title, 'Primary Incident') AS primaryTitle,
+      COALESCE(pt.status, 'assigned') AS primaryStatus,
+      COALESCE(
+        NULLIF(TRIM(CONCAT(COALESCE(mu.first_name, tmu.first_name, ''), ' ', COALESCE(mu.last_name, tmu.last_name, ''))), ''),
+        'System Admin'
+      ) AS mergedByName
     FROM tickets t
-    JOIN tickets pt ON pt.id = t.merged_into
+    LEFT JOIN ticket_merges tm ON tm.merged_ticket_id COLLATE utf8mb4_general_ci = t.id COLLATE utf8mb4_general_ci
+    LEFT JOIN tickets pt ON (pt.id = t.merged_into OR (t.merged_into IS NULL AND pt.id COLLATE utf8mb4_general_ci = tm.primary_ticket_id COLLATE utf8mb4_general_ci))
     LEFT JOIN departments d ON d.id = t.department_id
     LEFT JOIN users au ON au.id = t.assigned_to
     LEFT JOIN tenants tn ON tn.id = t.tenant_id
     LEFT JOIN users mu ON mu.id = t.merged_by
-    WHERE t.merged_into IS NOT NULL
+    LEFT JOIN users tmu ON tmu.id COLLATE utf8mb4_general_ci = tm.merged_by COLLATE utf8mb4_general_ci
+    WHERE (t.merged_into IS NOT NULL OR t.status = 'merged' OR tm.id IS NOT NULL)
   `;
   const params = {};
   if (Array.isArray(departmentFilter) && departmentFilter.length > 0) {
     query += ` AND (t.department_id IN (:departmentFilter) OR pt.department_id IN (:departmentFilter))`;
     params.departmentFilter = departmentFilter;
-  } else if (departmentFilter && typeof departmentFilter === 'string') {
+  } else if (departmentFilter && typeof departmentFilter === 'string' && departmentFilter !== 'all') {
     query += ` AND (t.department_id = :departmentFilter OR pt.department_id = :departmentFilter)`;
     params.departmentFilter = departmentFilter;
   }
-  query += ` ORDER BY t.merged_at DESC, t.created_at DESC LIMIT 200`;
+  query += ` GROUP BY t.id ORDER BY COALESCE(t.merged_at, tm.created_at) DESC, t.created_at DESC`;
   const [rows] = await pool.query(query, params);
   return rows;
 };
