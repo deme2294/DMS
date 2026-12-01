@@ -74,16 +74,19 @@ export default function TicketList() {
   const { showSuccess, showError } = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
   const tenantIdFilter = searchParams.get('tenantId') || '';
+  const initialStatus = searchParams.get('status') || '';
+  const initialPriority = searchParams.get('priority') || '';
+  const initialDept = searchParams.get('departmentId') || '';
   const base = user ? basePaths[user.role] : '/tenant/tickets';
   const { page, limit, setPage, resetPage } = usePagination();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [priority, setPriority] = useState('');
+  const [status, setStatus] = useState(initialStatus);
+  const [priority, setPriority] = useState(initialPriority);
   const [category, setCategory] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
+  const [departmentId, setDepartmentId] = useState(initialDept);
   const [assignedTo, setAssignedTo] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -155,6 +158,15 @@ export default function TicketList() {
       setLoading(false);
     }
   }, [search, status, priority, category, departmentId, assignedTo, tenantIdFilter, page, limit]);
+
+  useEffect(() => {
+    const s = searchParams.get('status');
+    const p = searchParams.get('priority');
+    const d = searchParams.get('departmentId');
+    if (s !== null && s !== status) setStatus(s);
+    if (p !== null && p !== priority) setPriority(p);
+    if (d !== null && d !== departmentId) setDepartmentId(d);
+  }, [searchParams]);
 
   useEffect(() => { loadTickets(); }, [loadTickets]);
 
@@ -287,7 +299,7 @@ export default function TicketList() {
       />
 
       {tenantIdFilter && (
-        <div className={styles.filterBannerToast} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className={styles.filterBannerToast} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <span>Showing tickets filtered by tenant ID: <strong>{tenantIdFilter}</strong></span>
           <button
             onClick={() => { setSearchParams((prev) => { prev.delete('tenantId'); return prev; }); }}

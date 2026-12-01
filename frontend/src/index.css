@@ -44,14 +44,22 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   --bg-card: #ffffff;
   --bg-surface: #ffffff;
   --bg-secondary: #f1f5f9;
+  --bg-section: #f8fafc;
   --bg-topbar: #ffffff;
   --text-main: #0f172a;
   --text-primary: #0f172a;
   --text-secondary: #334155;
   --text-muted: #64748b;
+
+  /* Enhanced Border Visibility & Contrast Tokens (Light Theme) */
+  --border-default: #d5dfea;
+  --border-secondary: #e2e8f0;
+  --border-hover: #94a3b8;
   --border-color: #cbd5e1;
-  --border-light: #e2e8f0;
-  --border-subtle: #cbd5e1;
+  --border-light: #d5dfea;
+  --border-subtle: #e2e8f0;
+  --border-card: #d5dfea;
+  --border-table: #e2e8f0;
   --bg-subtle: #f8fafc;
   --input-bg: #ffffff;
   --input-border: #cbd5e1;
@@ -95,18 +103,26 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   --bg-card: #0f172a;
   --bg-surface: #131e33;
   --bg-secondary: #18243c;
+  --bg-section: #111827;
   --bg-topbar: #0a1120;
   --bg-subtle: #0c1424;
   --text-main: #ffffff;
   --text-primary: #ffffff;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
-  --border-color: #1e2f47;
-  --border-light: rgba(56, 189, 248, 0.28);
-  --border-subtle: #223554;
+
+  /* Enhanced Border Visibility & Contrast Tokens (Dark Theme) */
+  --border-default: #334155;
+  --border-secondary: #475569;
+  --border-hover: #64748b;
+  --border-color: #334155;
+  --border-light: rgba(71, 85, 105, 0.7);
+  --border-subtle: #2d3b50;
+  --border-card: #334155;
+  --border-table: #2d3b50;
 
   --input-bg: #1e293b;
-  --input-border: rgba(148, 163, 184, 0.4);
+  --input-border: #475569;
   --table-header-bg: #0d1527;
   --table-row-hover: #152238;
   --card-shadow: none;
@@ -196,10 +212,29 @@ aside[class*="Sidebar"]:not([class*="chatSidebar"]):not([class*="ChatSidebar"]),
   border-right: 1px solid rgba(8, 125, 147, 0.28) !important;
 }
 
+/* ── Sidebar Bottom User Profile Card — Preserves crisp dark-navy visibility in all themes ── */
+aside[class*="Sidebar"] [class*="bottomCard"],
+aside[class*="sidebar"] [class*="bottomCard"],
+[class*="Sidebar"] [class*="bottomCard"],
+[class*="bottomCard"] {
+  background: linear-gradient(135deg, rgba(12, 33, 64, 0.96) 0%, rgba(6, 20, 42, 0.98) 100%) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+aside[class*="Sidebar"] [class*="userNameText"],
+[class*="bottomCard"] [class*="userNameText"],
+.userNameText {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7) !important;
+}
+
 /* ── Main Outer Cards & Panels (Excludes ALL inner text, headers, numbers, icons, rows, and action controls) ── */
 [data-theme="dark"] .card:not([class*="login"]):not([class*="Login"]),
-[data-theme="dark"] [class*="Card"]:not([class*="Header"]):not([class*="header"]):not([class*="Title"]):not([class*="title"]):not([class*="Heading"]):not([class*="heading"]):not([class*="Subtitle"]):not([class*="subtitle"]):not([class*="Value"]):not([class*="value"]):not([class*="Number"]):not([class*="number"]):not([class*="Count"]):not([class*="count"]):not([class*="Label"]):not([class*="label"]):not([class*="Sub"]):not([class*="sub"]):not([class*="Text"]):not([class*="text"]):not([class*="Desc"]):not([class*="desc"]):not([class*="Description"]):not([class*="description"]):not([class*="Meta"]):not([class*="meta"]):not([class*="Icon"]):not([class*="icon"]):not([class*="Badge"]):not([class*="badge"]):not([class*="Pill"]):not([class*="pill"]):not([class*="Tag"]):not([class*="tag"]):not([class*="Btn"]):not([class*="btn"]):not([class*="Button"]):not([class*="button"]):not([class*="Arrow"]):not([class*="arrow"]):not([class*="Row"]):not([class*="row"]):not([class*="Col"]):not([class*="col"]):not([class*="Top"]):not([class*="top"]):not([class*="Bottom"]):not([class*="bottom"]):not([class*="Left"]):not([class*="left"]):not([class*="Right"]):not([class*="right"]):not([class*="Body"]):not([class*="body"]):not([class*="Footer"]):not([class*="footer"]):not([class*="Content"]):not([class*="content"]):not([class*="Inner"]):not([class*="inner"]):not([class*="Item"]):not([class*="item"]):not([class*="List"]):not([class*="list"]):not([class*="Grid"]):not([class*="grid"]):not([class*="Divider"]):not([class*="divider"]):not([class*="Bar"]):not([class*="bar"]):not([class*="Progress"]):not([class*="progress"]):not([class*="Section"]):not([class*="section"]):not([class*="Wrap"]):not([class*="wrap"]):not([class*="Wrapper"]):not([class*="wrapper"]):not([class*="Box"]):not([class*="box"]):not([class*="Actions"]):not([class*="actions"]):not([class*="Action"]):not([class*="action"]):not([class*="Sla"]):not([class*="sla"]):not([class*="login"]):not([class*="Login"]),
-[data-theme="dark"] [class*="card"]:not([class*="Header"]):not([class*="header"]):not([class*="Title"]):not([class*="title"]):not([class*="Heading"]):not([class*="heading"]):not([class*="Subtitle"]):not([class*="subtitle"]):not([class*="Value"]):not([class*="value"]):not([class*="Number"]):not([class*="number"]):not([class*="Count"]):not([class*="count"]):not([class*="Label"]):not([class*="label"]):not([class*="Sub"]):not([class*="sub"]):not([class*="Text"]):not([class*="text"]):not([class*="Desc"]):not([class*="desc"]):not([class*="Description"]):not([class*="description"]):not([class*="Meta"]):not([class*="meta"]):not([class*="Icon"]):not([class*="icon"]):not([class*="Badge"]):not([class*="badge"]):not([class*="Pill"]):not([class*="pill"]):not([class*="Tag"]):not([class*="tag"]):not([class*="Btn"]):not([class*="btn"]):not([class*="Button"]):not([class*="button"]):not([class*="Arrow"]):not([class*="arrow"]):not([class*="Row"]):not([class*="row"]):not([class*="Col"]):not([class*="col"]):not([class*="Top"]):not([class*="top"]):not([class*="Bottom"]):not([class*="bottom"]):not([class*="Left"]):not([class*="left"]):not([class*="Right"]):not([class*="right"]):not([class*="Body"]):not([class*="body"]):not([class*="Footer"]):not([class*="footer"]):not([class*="Content"]):not([class*="content"]):not([class*="Inner"]):not([class*="inner"]):not([class*="Item"]):not([class*="item"]):not([class*="List"]):not([class*="list"]):not([class*="Grid"]):not([class*="grid"]):not([class*="Divider"]):not([class*="divider"]):not([class*="Bar"]):not([class*="bar"]):not([class*="Progress"]):not([class*="progress"]):not([class*="Section"]):not([class*="section"]):not([class*="Wrap"]):not([class*="wrap"]):not([class*="Wrapper"]):not([class*="wrapper"]):not([class*="Box"]):not([class*="box"]):not([class*="Actions"]):not([class*="actions"]):not([class*="Action"]):not([class*="action"]):not([class*="Sla"]):not([class*="sla"]):not([class*="login"]):not([class*="Login"]),
+[data-theme="dark"] [class*="Card"]:not([class*="bottomCard"]):not([class*="userCard"]):not([class*="Sidebar"]):not([class*="sidebar"]):not([class*="Header"]):not([class*="header"]):not([class*="Title"]):not([class*="title"]):not([class*="Heading"]):not([class*="heading"]):not([class*="Subtitle"]):not([class*="subtitle"]):not([class*="Value"]):not([class*="value"]):not([class*="Number"]):not([class*="number"]):not([class*="Count"]):not([class*="count"]):not([class*="Label"]):not([class*="label"]):not([class*="Sub"]):not([class*="sub"]):not([class*="Text"]):not([class*="text"]):not([class*="Desc"]):not([class*="desc"]):not([class*="Description"]):not([class*="description"]):not([class*="Meta"]):not([class*="meta"]):not([class*="Icon"]):not([class*="icon"]):not([class*="Badge"]):not([class*="badge"]):not([class*="Pill"]):not([class*="pill"]):not([class*="Tag"]):not([class*="tag"]):not([class*="Btn"]):not([class*="btn"]):not([class*="Button"]):not([class*="button"]):not([class*="Arrow"]):not([class*="arrow"]):not([class*="Row"]):not([class*="row"]):not([class*="Col"]):not([class*="col"]):not([class*="Top"]):not([class*="top"]):not([class*="Bottom"]):not([class*="bottom"]):not([class*="Left"]):not([class*="left"]):not([class*="Right"]):not([class*="right"]):not([class*="Body"]):not([class*="body"]):not([class*="Footer"]):not([class*="footer"]):not([class*="Content"]):not([class*="content"]):not([class*="Inner"]):not([class*="inner"]):not([class*="Item"]):not([class*="item"]):not([class*="List"]):not([class*="list"]):not([class*="Grid"]):not([class*="grid"]):not([class*="Divider"]):not([class*="divider"]):not([class*="Bar"]):not([class*="bar"]):not([class*="Progress"]):not([class*="progress"]):not([class*="Section"]):not([class*="section"]):not([class*="Wrap"]):not([class*="wrap"]):not([class*="Wrapper"]):not([class*="wrapper"]):not([class*="Box"]):not([class*="box"]):not([class*="Actions"]):not([class*="actions"]):not([class*="Action"]):not([class*="action"]):not([class*="Sla"]):not([class*="sla"]):not([class*="login"]):not([class*="Login"]),
+[data-theme="dark"] [class*="card"]:not([class*="bottomCard"]):not([class*="userCard"]):not([class*="Sidebar"]):not([class*="sidebar"]):not([class*="Header"]):not([class*="header"]):not([class*="Title"]):not([class*="title"]):not([class*="Heading"]):not([class*="heading"]):not([class*="Subtitle"]):not([class*="subtitle"]):not([class*="Value"]):not([class*="value"]):not([class*="Number"]):not([class*="number"]):not([class*="Count"]):not([class*="count"]):not([class*="Label"]):not([class*="label"]):not([class*="Sub"]):not([class*="sub"]):not([class*="Text"]):not([class*="text"]):not([class*="Desc"]):not([class*="desc"]):not([class*="Description"]):not([class*="description"]):not([class*="Meta"]):not([class*="meta"]):not([class*="Icon"]):not([class*="icon"]):not([class*="Badge"]):not([class*="badge"]):not([class*="Pill"]):not([class*="pill"]):not([class*="Tag"]):not([class*="tag"]):not([class*="Btn"]):not([class*="btn"]):not([class*="Button"]):not([class*="button"]):not([class*="Arrow"]):not([class*="arrow"]):not([class*="Row"]):not([class*="row"]):not([class*="Col"]):not([class*="col"]):not([class*="Top"]):not([class*="top"]):not([class*="Bottom"]):not([class*="bottom"]):not([class*="Left"]):not([class*="left"]):not([class*="Right"]):not([class*="right"]):not([class*="Body"]):not([class*="body"]):not([class*="Footer"]):not([class*="footer"]):not([class*="Content"]):not([class*="content"]):not([class*="Inner"]):not([class*="inner"]):not([class*="Item"]):not([class*="item"]):not([class*="List"]):not([class*="list"]):not([class*="Grid"]):not([class*="grid"]):not([class*="Divider"]):not([class*="divider"]):not([class*="Bar"]):not([class*="bar"]):not([class*="Progress"]):not([class*="progress"]):not([class*="Section"]):not([class*="section"]):not([class*="Wrap"]):not([class*="wrap"]):not([class*="Wrapper"]):not([class*="wrapper"]):not([class*="Box"]):not([class*="box"]):not([class*="Actions"]):not([class*="actions"]):not([class*="Action"]):not([class*="action"]):not([class*="Sla"]):not([class*="sla"]):not([class*="login"]):not([class*="Login"]),
 [data-theme="dark"] [class*="panel"]:not([class*="Header"]):not([class*="Title"]):not([class*="Body"]):not([class*="Content"]):not([class*="Actions"]):not([class*="Icon"]):not([class*="login"]):not([class*="Login"]),
 [data-theme="dark"] [class*="Panel"]:not([class*="Header"]):not([class*="Title"]):not([class*="Body"]):not([class*="Content"]):not([class*="Actions"]):not([class*="Icon"]):not([class*="login"]):not([class*="Login"]),
 [data-theme="dark"] [class*="formContainer"]:not([class*="login"]):not([class*="Login"]),
@@ -3175,10 +3210,16 @@ div:has(> table) {
   --text-secondary: #334155;
   --text-muted: #64748b;
 
-  /* Crisp white surfaces and borders */
+  /* Crisp white surfaces and distinct borders */
   --bg-app: #f8fafc;
   --bg-card: #ffffff;
+  --bg-section: #f8fafc;
+  --border-default: #d5dfea;
+  --border-secondary: #e2e8f0;
   --border-color: #cbd5e1;
+  --border-light: #d5dfea;
+  --border-subtle: #e2e8f0;
+  --border-hover: #94a3b8;
   --input-bg: #ffffff;
   --input-border: #cbd5e1;
 }
@@ -3188,7 +3229,20 @@ div:has(> table) {
 :is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) textarea {
   background-color: #ffffff !important;
   color: #0f172a !important;
-  border-color: #cbd5e1 !important;
+  border: 1.5px solid #cbd5e1 !important;
+}
+
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) input:not([type="checkbox"]):not([type="radio"]):hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) select:hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) textarea:hover {
+  border-color: #94a3b8 !important;
+}
+
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) input:focus,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) select:focus,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) textarea:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
 }
 
 :is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) input::placeholder,
@@ -3207,9 +3261,15 @@ div:has(> table) {
   /* Deep rich navy surfaces and borders */
   --bg-app: #0b0f19;
   --bg-card: #131b2a;
-  --border-color: #26334a;
+  --bg-section: #111827;
+  --border-default: #334155;
+  --border-secondary: #475569;
+  --border-color: #334155;
+  --border-light: rgba(71, 85, 105, 0.7);
+  --border-subtle: #2d3b50;
+  --border-hover: #64748b;
   --input-bg: #1e293b;
-  --input-border: rgba(148, 163, 184, 0.4);
+  --input-border: #475569;
 }
 
 /* Form inputs & textareas in Dark Mode — Zero dark-on-dark text */
@@ -3811,3 +3871,328 @@ div[class*="page"] > header:not([class*="print"]) {
     box-sizing: border-box !important;
   }
 }
+
+/* ==========================================================================
+   GLOBAL ENTERPRISE UI POLISH: BORDER VISIBILITY, SECTION SEPARATION & CLARITY
+   Applies across all roles (Admin, CEO, Manager, Staff, Tenant, Customer)
+   in both Light and Dark Themes.
+   ========================================================================== */
+
+/* ── 1. Global Cards, Containers, Sections, & Metric Panels ─────────────── */
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) .card:not([class*="login"]):not([class*="Login"]),
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="Card"]:not([class*="bottomCard"]):not([class*="userCard"]):not([class*="Sidebar"]):not([class*="sidebar"]):not([class*="login"]):not([class*="Login"]):not([class*="Header"]):not([class*="header"]):not([class*="Title"]):not([class*="title"]):not([class*="Value"]):not([class*="value"]):not([class*="Label"]):not([class*="label"]):not([class*="Icon"]):not([class*="icon"]):not([class*="Btn"]):not([class*="btn"]):not([class*="Action"]):not([class*="action"]):not([class*="Badge"]):not([class*="badge"]),
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="card"]:not([class*="bottomCard"]):not([class*="userCard"]):not([class*="Sidebar"]):not([class*="sidebar"]):not([class*="login"]):not([class*="Login"]):not([class*="Header"]):not([class*="header"]):not([class*="Title"]):not([class*="title"]):not([class*="Value"]):not([class*="value"]):not([class*="Label"]):not([class*="label"]):not([class*="Icon"]):not([class*="icon"]):not([class*="Btn"]):not([class*="btn"]):not([class*="Action"]):not([class*="action"]):not([class*="Badge"]):not([class*="badge"]),
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="panel"]:not([class*="Header"]):not([class*="Title"]):not([class*="Body"]):not([class*="Icon"]),
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="Panel"]:not([class*="Header"]):not([class*="Title"]):not([class*="Body"]):not([class*="Icon"]),
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="sectionCard"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="detailsCard"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="statCard"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="statsCard"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="kpiCard"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="metricCard"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="chartCard"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="formContainer"] {
+  border: 1px solid var(--border-default, #d5dfea);
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--card-radius, 16px);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.02);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="statCard"]:hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="statsCard"]:hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="kpiCard"]:hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="metricCard"]:hover {
+  border-color: var(--border-hover, #94a3b8);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+/* Dark Theme Cards & Containers */
+:is([data-theme="dark"], .dark) .card:not([class*="login"]):not([class*="Login"]),
+:is([data-theme="dark"], .dark) [class*="Card"]:not([class*="bottomCard"]):not([class*="userCard"]):not([class*="Sidebar"]):not([class*="sidebar"]):not([class*="login"]):not([class*="Login"]):not([class*="Header"]):not([class*="header"]):not([class*="Title"]):not([class*="title"]):not([class*="Value"]):not([class*="value"]):not([class*="Label"]):not([class*="label"]):not([class*="Icon"]):not([class*="icon"]):not([class*="Btn"]):not([class*="btn"]):not([class*="Action"]):not([class*="action"]):not([class*="Badge"]):not([class*="badge"]),
+:is([data-theme="dark"], .dark) [class*="card"]:not([class*="bottomCard"]):not([class*="userCard"]):not([class*="Sidebar"]):not([class*="sidebar"]):not([class*="login"]):not([class*="Login"]):not([class*="Header"]):not([class*="header"]):not([class*="Title"]):not([class*="title"]):not([class*="Value"]):not([class*="value"]):not([class*="Label"]):not([class*="label"]):not([class*="Icon"]):not([class*="icon"]):not([class*="Btn"]):not([class*="btn"]):not([class*="Action"]):not([class*="action"]):not([class*="Badge"]):not([class*="badge"]),
+:is([data-theme="dark"], .dark) [class*="panel"]:not([class*="Header"]):not([class*="Title"]):not([class*="Body"]):not([class*="Icon"]),
+:is([data-theme="dark"], .dark) [class*="Panel"]:not([class*="Header"]):not([class*="Title"]):not([class*="Body"]):not([class*="Icon"]),
+:is([data-theme="dark"], .dark) [class*="sectionCard"],
+:is([data-theme="dark"], .dark) [class*="detailsCard"],
+:is([data-theme="dark"], .dark) [class*="statCard"],
+:is([data-theme="dark"], .dark) [class*="statsCard"],
+:is([data-theme="dark"], .dark) [class*="kpiCard"],
+:is([data-theme="dark"], .dark) [class*="metricCard"],
+:is([data-theme="dark"], .dark) [class*="chartCard"],
+:is([data-theme="dark"], .dark) [class*="formContainer"] {
+  border: 1px solid var(--border-default, #334155);
+  background-color: var(--bg-card, #131b2a);
+  border-radius: var(--card-radius, 16px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+:is([data-theme="dark"], .dark) [class*="statCard"]:hover,
+:is([data-theme="dark"], .dark) [class*="statsCard"]:hover,
+:is([data-theme="dark"], .dark) [class*="kpiCard"]:hover,
+:is([data-theme="dark"], .dark) [class*="metricCard"]:hover {
+  border-color: var(--border-hover, #64748b);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+/* ── 2. Card Headers & Inner Section Dividers ────────────────────────────── */
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="cardHeader"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="CardHeader"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="detailsCardHeader"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="sectionHeader"] {
+  border-bottom: 1px solid var(--border-secondary, #e2e8f0);
+}
+
+:is([data-theme="dark"], .dark) [class*="cardHeader"],
+:is([data-theme="dark"], .dark) [class*="CardHeader"],
+:is([data-theme="dark"], .dark) [class*="detailsCardHeader"],
+:is([data-theme="dark"], .dark) [class*="sectionHeader"] {
+  border-bottom: 1px solid var(--border-secondary, #475569);
+}
+
+/* ── 3. Buttons & Action Elements Clarity ────────────────────────────────── */
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) button:not([class*="Primary"]):not([class*="btn-primary"]):not([class*="btnGreen"]):not([class*="btnOrange"]):not([class*="btnDanger"]):not([class*="btnPurple"]):not([class*="btnIndigo"]):not([class*="btn-danger"]):not([class*="btn-success"]),
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) .btn-secondary,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="btnSlate"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="btnOutline"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="actionBtn"],
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="filterBtn"]:not([class*="Active"]),
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="tabBtn"]:not([class*="Active"]) {
+  border: 1px solid var(--border-color, #cbd5e1);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) button:not([class*="Primary"]):not([class*="btn-primary"]):not([class*="btnGreen"]):not([class*="btnOrange"]):not([class*="btnDanger"]):not([class*="btnPurple"]):not([class*="btnIndigo"]):not([class*="btn-danger"]):not([class*="btn-success"]):hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) .btn-secondary:hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="btnSlate"]:hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="btnOutline"]:hover,
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) [class*="actionBtn"]:hover {
+  border-color: var(--border-hover, #94a3b8);
+}
+
+:is([data-theme="dark"], .dark) button:not([class*="Primary"]):not([class*="btn-primary"]):not([class*="btnGreen"]):not([class*="btnOrange"]):not([class*="btnDanger"]):not([class*="btnPurple"]):not([class*="btnIndigo"]):not([class*="btn-danger"]):not([class*="btn-success"]),
+:is([data-theme="dark"], .dark) .btn-secondary,
+:is([data-theme="dark"], .dark) [class*="btnSlate"],
+:is([data-theme="dark"], .dark) [class*="btnOutline"],
+:is([data-theme="dark"], .dark) [class*="actionBtn"],
+:is([data-theme="dark"], .dark) [class*="filterBtn"]:not([class*="Active"]),
+:is([data-theme="dark"], .dark) [class*="tabBtn"]:not([class*="Active"]) {
+  border: 1px solid var(--border-color, #334155);
+}
+
+:is([data-theme="dark"], .dark) button:not([class*="Primary"]):not([class*="btn-primary"]):not([class*="btnGreen"]):not([class*="btnOrange"]):not([class*="btnDanger"]):not([class*="btnPurple"]):not([class*="btnIndigo"]):not([class*="btn-danger"]):not([class*="btn-success"]):hover,
+:is([data-theme="dark"], .dark) .btn-secondary:hover,
+:is([data-theme="dark"], .dark) [class*="btnSlate"]:hover,
+:is([data-theme="dark"], .dark) [class*="btnOutline"]:hover,
+:is([data-theme="dark"], .dark) [class*="actionBtn"]:hover {
+  border-color: var(--border-hover, #64748b);
+}
+
+/* ── 4. Navigation Tabs & Filters Separation ─────────────────────────────── */
+[class*="tabsContainer"],
+[class*="tabsList"],
+[class*="tabsWrapper"],
+[class*="tabList"],
+[class*="filterTabs"] {
+  border-bottom: 1.5px solid var(--border-default, #d5dfea);
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[class*="tabsContainer"]::-webkit-scrollbar,
+[class*="tabsList"]::-webkit-scrollbar {
+  display: none;
+}
+
+:is([data-theme="dark"], .dark) [class*="tabsContainer"],
+:is([data-theme="dark"], .dark) [class*="tabsList"],
+:is([data-theme="dark"], .dark) [class*="tabsWrapper"],
+:is([data-theme="dark"], .dark) [class*="tabList"],
+:is([data-theme="dark"], .dark) [class*="filterTabs"] {
+  border-bottom-color: var(--border-default, #334155);
+}
+
+/* ── 5. Tables & Data Display Outlines ───────────────────────────────────── */
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) table th {
+  border-bottom: 1.5px solid var(--border-default, #d5dfea);
+  background-color: var(--table-header-bg, #f8fafc);
+  color: var(--text-secondary, #334155);
+  font-weight: 700;
+}
+
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) table td {
+  border-bottom: 1px solid var(--border-secondary, #e2e8f0);
+}
+
+:is([data-theme="light"], :root:not([data-theme="dark"]):not(.dark)) table tr:hover td {
+  background-color: var(--table-row-hover, #f1f5f9);
+}
+
+:is([data-theme="dark"], .dark) table th {
+  border-bottom: 1.5px solid var(--border-default, #334155);
+  background-color: var(--table-header-bg, #0d1527);
+  color: var(--text-secondary, #cbd5e1);
+  font-weight: 700;
+}
+
+:is([data-theme="dark"], .dark) table td {
+  border-bottom: 1px solid var(--border-subtle, #2d3b50);
+}
+
+:is([data-theme="dark"], .dark) table tr:hover td {
+  background-color: var(--table-row-hover, #152238);
+}
+
+/* ── 6. Pagination & Controls Visibility ─────────────────────────────────── */
+[class*="pagination"],
+[class*="paginationWrapper"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+}
+
+[class*="pagination"] button,
+[class*="pageBtn"] {
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-weight: 600;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+:is([data-theme="dark"], .dark) [class*="pagination"] button,
+:is([data-theme="dark"], .dark) [class*="pageBtn"] {
+  border-color: var(--border-color, #334155);
+}
+
+/* ── 7. Strict Global Horizontal Containment & Fluid Responsive Grids ────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root, [class*="layout"], [class*="main"], main {
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+@media (max-width: 768px) {
+  html, body, #root, [class*="layout"], [class*="main"], main {
+    overflow-x: hidden;
+  }
+
+  /* Universal Banner & Hero Responsiveness */
+  [class*="roleScopeBanner"],
+  [class*="bannerTop"],
+  [class*="heroCard"],
+  [class*="headerCard"],
+  [class*="commandCard"] {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  [class*="bannerLeft"],
+  [class*="bannerRight"],
+  [class*="roleScopeLeft"],
+  [class*="roleScopeRight"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex-wrap: wrap !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Universal Stats Capsule / Horizontal Stat Strips on Mobile */
+  [class*="queueStatsCapsule"],
+  [class*="statsCapsule"],
+  [class*="statCapsule"],
+  [class*="statStrip"],
+  [class*="lifecyclePills"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: space-around !important;
+    gap: 8px !important;
+    padding: 8px 10px !important;
+    box-sizing: border-box !important;
+  }
+
+  [class*="queueStatItem"],
+  [class*="statItem"]:not([class*="stepItem"]) {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    text-align: center !important;
+  }
+
+  [class*="queueStatDivider"],
+  [class*="statDivider"] {
+    display: none !important;
+  }
+
+  [class*="queueStatLabel"],
+  [class*="statLabel"] {
+    font-size: 0.65rem !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    text-align: center !important;
+  }
+
+  [class*="queueStatVal"],
+  [class*="statVal"] {
+    font-size: 1.05rem !important;
+  }
+
+  /* Universal Stepper Containers on Mobile */
+  [class*="stepperContainer"] {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+    width: 100% !important;
+    padding: 10px 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  [class*="statsGrid"],
+  [class*="metricsGrid"],
+  [class*="cardsGrid"],
+  [class*="kpiGrid"] {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  [class*="statCard"],
+  [class*="statsCard"],
+  [class*="kpiCard"],
+  [class*="metricCard"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  [class*="statsGrid"],
+  [class*="metricsGrid"],
+  [class*="cardsGrid"],
+  [class*="kpiGrid"] {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+    gap: 14px !important;
+  }
+}
+

@@ -305,7 +305,7 @@ export const getCeoDashboard = async (_req, res, next) => {
         totalDepartments: Number(raw.departments.total_departments || 0),
         totalStaff: Number(raw.users.total_staff || 0),
         totalDepartmentManagers: Number(raw.users.total_managers || 0),
-        totalGeneralManagers: Number(raw.users.total_admins || 0),
+        totalGeneralManagers: Number(raw.users.total_ceos || 0),
         totalAdmins: Number(raw.users.total_admins || 0),
         activeUsers: Number(raw.users.active_users || 0),
         inactiveUsers: Number(raw.users.inactive_users || 0),

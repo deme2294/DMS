@@ -66,6 +66,22 @@ export const ceoReview = async (req, res, next) => {
   }
 };
 
+export const announceExecutiveDecision = async (req, res, next) => {
+  try {
+    const meta = { ip: req.ip, browser: req.headers['user-agent'] };
+    const result = await operationalService.announceExecutiveDecision(
+      req.user,
+      req.params.id,
+      req.params.escalationId,
+      req.body,
+      meta
+    );
+    res.json({ success: true, data: result, message: 'Executive decision announced to tenant successfully' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const getEscalations = async (req, res, next) => {
   try {
     const escalations = await operationalService.getOperationalEscalations(req.user, req.params.id);

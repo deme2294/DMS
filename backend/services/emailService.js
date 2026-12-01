@@ -1844,3 +1844,49 @@ export const sendKnowledgeStatusEmail = async ({
     `),
   });
 };
+
+/**
+ * Multi-tier Operational Escalation & Leadership Decision Email
+ */
+export const sendOperationalEscalationEmail = async ({
+  email,
+  firstName,
+  ticket,
+  stageTitle,
+  stageMessage,
+  reason,
+  notes,
+  targetRole = 'tenant',
+}) => {
+  if (!email) return;
+  const ref = ticket?.reference_number || ticket?.referenceNumber || ticket?.id || '';
+  const portalPrefix = targetRole === 'admin' ? '/admin' : targetRole === 'manager' ? '/manager' : targetRole === 'staff' ? '/staff' : targetRole === 'ceo' ? '/ceo' : '/tenant';
+  const taskUrl = createPortalTaskUrl(`${portalPrefix}/tickets/${ref}`);
+
+  await sendMail({
+    to: email,
+    subject: `[Help Desk] ${stageTitle} – Incident #${ref}`,
+    text: `Hello ${firstName || 'User'},\n\n${stageMessage}\n\nIncident: #${ref} - ${ticket?.title || ''}\nPriority: ${ticket?.priority || 'Normal'}\n${reason ? `Reason: ${reason}\n` : ''}${notes ? `Notes: ${notes}\n` : ''}\nView Incident: ${taskUrl}`,
+    html: wrap(stageTitle, `
+      <div style="font-size: 14.5px; color: #1e293b; line-height: 1.6;">
+        <p style="margin-top:0;">Hello <strong>${firstName || 'User'}</strong>,</p>
+        <p>${stageMessage}</p>
+        <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-left: 4px solid #2563eb; border-radius: 8px; padding: 14px 18px; margin: 18px 0;">
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Reference:</strong> <strong style="color: #0f172a;">#${ref}</strong></div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Title:</strong> <strong style="color: #0f172a;">${ticket?.title || ''}</strong></div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Priority:</strong> <span style="text-transform: capitalize;">${ticket?.priority || 'Normal'}</span></div>
+          ${reason ? `<div style="margin-bottom: 6px;"><strong style="color: #64748b;">Escalation Reason:</strong> <span style="color: #b91c1c;">${reason}</span></div>` : ''}
+          ${notes ? `<div><strong style="color: #64748b;">Details / Directives:</strong><div style="margin-top:4px;color:#334155;white-space:pre-wrap;">${notes}</div></div>` : ''}
+        </div>
+        <div style="text-align: center; margin: 26px 0 14px 0;">
+          <a href="${taskUrl}" style="background: #2563eb; color: #ffffff; text-decoration: none; padding: 13px 30px; border-radius: 8px; font-weight: 700; font-size: 14px; display: inline-block;">
+            Open Incident in Portal →
+          </a>
+        </div>
+        <p style="text-align:center;font-size:11.5px;color:#6b7280;margin:6px 0 0 0;">
+          Direct link: <a href="${taskUrl}" style="color:#2563eb;word-break:break-all;">${taskUrl}</a>
+        </p>
+      </div>
+    `, ticket, targetRole),
+  }).catch((err) => console.error('[sendOperationalEscalationEmail] Error:', err.message));
+};

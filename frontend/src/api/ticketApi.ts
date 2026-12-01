@@ -266,6 +266,18 @@ export const reviewOperationalEscalationCeo = (
     payload
   );
 
+export const announceExecutiveDecision = (
+  id: string,
+  escalationId: string,
+  payload: {
+    announcementMessage?: string;
+  }
+) =>
+  api.post(
+    `/tickets/${encodeURIComponent(id)}/operational-escalation/${encodeURIComponent(escalationId)}/announce-executive-decision`,
+    payload
+  );
+
 export const fetchSlaEscalations = (id: string) =>
   api.get<{ success: boolean; data: any[] }>(`/tickets/${encodeURIComponent(id)}/sla-escalations`);
 

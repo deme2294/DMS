@@ -146,15 +146,13 @@ export const buildUserTicketScope = async (user, tableAlias = 't', paramPrefix =
         AND ${tableAlias}.status NOT LIKE '%.closed'
         AND ${tableAlias}.status NOT LIKE '%.completed'
         AND ${tableAlias}.status NOT LIKE '%.resolved'
-        AND ${tableAlias}.is_closed = 0
-        AND (${tableAlias}.is_deleted = 0 OR ${tableAlias}.is_deleted IS NULL)
         AND ${tableAlias}.merged_into IS NULL
-        AND ${tableAlias}.operational_escalation_status = 'pending_ceo'
+        AND ${tableAlias}.operational_escalation_status IN ('pending_ceo', 'executive_decided')
         AND EXISTS (
           SELECT 1 FROM ticket_operational_escalations toe
           WHERE toe.ticket_id = ${tableAlias}.id
             AND toe.destination = 'ceo'
-            AND toe.status = 'pending_ceo'
+            AND toe.status IN ('pending_ceo', 'executive_decided')
             AND (toe.admin_decision = 'escalate_to_ceo' OR toe.admin_id IS NOT NULL)
         )
       )`,
@@ -488,11 +486,12 @@ export const getOverdueTickets = async (user = null, limit = 50) => {
 export const getCeoDashboard = async () => {
   const [users] = await pool.query(`
     SELECT COUNT(*) AS total_users,
-           SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_users,
-           SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) AS inactive_users,
+           SUM(CASE WHEN u.status = 'active' THEN 1 ELSE 0 END) AS active_users,
+           SUM(CASE WHEN u.status = 'inactive' THEN 1 ELSE 0 END) AS inactive_users,
            SUM(CASE WHEN r.name = 'staff' THEN 1 ELSE 0 END) AS total_staff,
            SUM(CASE WHEN r.name = 'manager' THEN 1 ELSE 0 END) AS total_managers,
-           SUM(CASE WHEN r.name = 'admin' THEN 1 ELSE 0 END) AS total_admins
+           SUM(CASE WHEN r.name = 'admin' THEN 1 ELSE 0 END) AS total_admins,
+           SUM(CASE WHEN r.name IN ('ceo', 'general_manager') THEN 1 ELSE 0 END) AS total_ceos
     FROM users u
     JOIN roles r ON r.id = u.role_id
   `);
@@ -534,7 +533,21 @@ export const getCeoDashboard = async () => {
   const [knowledge] = await pool.query(`SELECT COUNT(*) AS total_articles FROM knowledge_base`);
   const [feedback] = await pool.query(`SELECT COUNT(*) AS total_feedback FROM feedback`);
   const [escalated] = await pool.query(`
-    SELECT COUNT(*) AS count FROM tickets WHERE status = 'escalated'
+    SELECT COUNT(*) AS count FROM tickets t
+    WHERE t.status NOT IN ('resolved', 'closed', 'completed', 'cancelled')
+      AND t.status NOT LIKE '%.cancelled'
+      AND t.status NOT LIKE '%.closed'
+      AND t.status NOT LIKE '%.completed'
+      AND t.status NOT LIKE '%.resolved'
+      AND t.merged_into IS NULL
+      AND t.operational_escalation_status = 'pending_ceo'
+      AND EXISTS (
+        SELECT 1 FROM ticket_operational_escalations toe
+        WHERE toe.ticket_id = t.id
+          AND toe.destination = 'ceo'
+          AND toe.status = 'pending_ceo'
+          AND (toe.admin_decision = 'escalate_to_ceo' OR toe.admin_id IS NOT NULL)
+      )
   `);
 
   return {

@@ -117,15 +117,13 @@ export const findAll = async ({
       AND t.status NOT LIKE '%.closed'
       AND t.status NOT LIKE '%.completed'
       AND t.status NOT LIKE '%.resolved'
-      AND t.is_closed = 0
-      AND (t.is_deleted = 0 OR t.is_deleted IS NULL)
       AND t.merged_into IS NULL
-      AND t.operational_escalation_status = 'pending_ceo'
+      AND t.operational_escalation_status IN ('pending_ceo', 'executive_decided')
       AND EXISTS (
         SELECT 1 FROM ticket_operational_escalations toe
         WHERE toe.ticket_id = t.id
           AND toe.destination = 'ceo'
-          AND toe.status = 'pending_ceo'
+          AND toe.status IN ('pending_ceo', 'executive_decided')
           AND (toe.admin_decision = 'escalate_to_ceo' OR toe.admin_id IS NOT NULL)
       )
     )`;

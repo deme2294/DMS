@@ -29,6 +29,7 @@ import {
   sendFeedbackResponseEmail,
   sendFeedbackDepartmentAssignedEmail,
   sendFeedbackStaffAssignedEmail,
+  sendOperationalEscalationEmail,
 } from './emailService.js';
 import { emitToUser, emitToTicket, broadcastTicketEvent } from './socketService.js';
 import * as ticketRepo from '../repository/ticketRepository.js';
@@ -2511,6 +2512,16 @@ export const notifyOperationalEscalationRequested = async (ticket, requestingUse
       ticketId: ticket.id,
       ticket,
       eventTime,
+      sendEmailFn: (u) => sendOperationalEscalationEmail({
+        email: u.email,
+        firstName: u.first_name,
+        ticket,
+        stageTitle: title,
+        stageMessage: message,
+        reason: escalationRecord.escalation_reason,
+        notes: escalationRecord.problem_description,
+        targetRole: u.role,
+      }),
     });
   }
 };
@@ -2523,8 +2534,23 @@ export const notifyOperationalEscalationReviewed = async (ticket, managerUser, d
   if (assignedUserId) {
     const title = 'Operational Escalation Update';
     const message = `Manager ${managerName} reviewed your escalation on Ticket ${ref}. Decision: ${decision}.${notes ? ` Guidance: ${truncate(notes, 80)}` : ''}`;
-    await notificationRepo.createNotification(assignedUserId, title, message, 'escalation', ticket.id).catch(() => {});
-    emitToUser(assignedUserId, 'notification', { title, message, type: 'escalation', ticketId: ticket.id });
+    await dispatchNotification({
+      userId: assignedUserId,
+      title,
+      message,
+      type: 'escalation',
+      ticketId: ticket.id,
+      ticket,
+      sendEmailFn: (u) => sendOperationalEscalationEmail({
+        email: u.email,
+        firstName: u.first_name,
+        ticket,
+        stageTitle: title,
+        stageMessage: message,
+        notes,
+        targetRole: 'staff',
+      }),
+    });
   }
 };
 
@@ -2533,15 +2559,31 @@ export const notifyOperationalEscalationToAdmin = async (ticket, managerUser, es
   const managerName = `${managerUser.first_name || ''} ${managerUser.last_name || ''}`.trim() || 'Department Manager';
 
   const [admins] = await pool.query(
-    `SELECT u.id FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'admin' AND u.status = 'active'`
+    `SELECT u.id, u.email, u.first_name FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'admin' AND u.status = 'active'`
   );
 
-  const title = 'Operational Escalation to Admin';
-  const message = `Manager ${managerName} escalated Ticket ${ref} to Admin for review/intervention. Reason: ${escalationRecord.escalation_reason || 'Assistance Needed'}.`;
+  const title = 'Operational Escalation Approved to Admin';
+  const message = `Department Manager ${managerName} approved escalation on Ticket #${ref} to Higher Authority (Admin). Department capacity exceeded. Review & intervention required.`;
 
   for (const admin of admins) {
-    await notificationRepo.createNotification(admin.id, title, message, 'escalation', ticket.id).catch(() => {});
-    emitToUser(admin.id, 'notification', { title, message, type: 'escalation', ticketId: ticket.id });
+    await dispatchNotification({
+      userId: admin.id,
+      title,
+      message,
+      type: 'escalation',
+      ticketId: ticket.id,
+      ticket,
+      sendEmailFn: (u) => sendOperationalEscalationEmail({
+        email: u.email,
+        firstName: u.first_name,
+        ticket,
+        stageTitle: title,
+        stageMessage: message,
+        reason: escalationRecord.escalation_reason,
+        notes: escalationRecord.problem_description,
+        targetRole: 'admin',
+      }),
+    });
   }
 };
 
@@ -2550,25 +2592,36 @@ export const notifyOperationalEscalationToCeo = async (ticket, adminUser, escala
   const adminName = `${adminUser.first_name || ''} ${adminUser.last_name || ''}`.trim() || 'Central Administration';
 
   const [ceos] = await pool.query(
-    `SELECT u.id, u.email FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'ceo' AND u.status = 'active'`
+    `SELECT u.id, u.email, u.first_name FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'ceo' AND u.status = 'active'`
   );
 
   const title = 'Executive Escalation: Higher Authority Action Required';
   const reasonText = notes || escalationRecord?.escalation_reason || 'Decision exceeds administrative authority or capacity';
-  const message = `Central Administration (${adminName}) escalated incident #${ref} to Higher Authority. The resolution exceeds administrative ability. Awaiting executive decision / directive notice.`;
+  const message = `Central Administration (${adminName}) routed incident #${ref} to Higher Authority (Executive Officer). Issue exceeds operational capacity. Awaiting binding executive decision.`;
 
   for (const ceo of ceos) {
-    await notificationRepo.createNotification(ceo.id, title, message, 'escalation', ticket.id).catch(() => {});
-    emitToUser(ceo.id, 'notification', {
+    await dispatchNotification({
+      userId: ceo.id,
       title,
       message,
       type: 'escalation',
       ticketId: ticket.id,
-      meta: {
+      ticket,
+      extraPayload: {
         escalationReason: reasonText,
         referenceNumber: ref,
         ticketTitle: ticket.title,
-      }
+      },
+      sendEmailFn: (u) => sendOperationalEscalationEmail({
+        email: u.email,
+        firstName: u.first_name,
+        ticket,
+        stageTitle: title,
+        stageMessage: message,
+        reason: reasonText,
+        notes,
+        targetRole: 'ceo',
+      }),
     });
   }
 };
@@ -2589,30 +2642,139 @@ export const notifyOperationalEscalationAdminDecision = async (ticket, adminUser
        WHERE ud.department_id = :deptId AND r.name = 'manager' AND u.status = 'active'`,
       { deptId }
     );
-    const mgrTitle = 'Admin Final Decision — Re-forwarded to Department';
-    const mgrMessage = `Admin ${adminName} issued decision (${decision}) on Ticket ${ref} and re-forwarded directives: "${truncate(finalIdea || notes || 'Approved for department resolution', 90)}".`;
+    const mgrTitle = 'Admin Decision & Directives for Department';
+    const mgrMessage = `Admin ${adminName} issued decision (${decision}) on Ticket ${ref}: "${truncate(finalIdea || notes || 'Approved for department resolution', 90)}".`;
     for (const m of managers) {
       if (m.id === adminUser.id) continue;
-      await notificationRepo.createNotification(m.id, mgrTitle, mgrMessage, 'escalation', ticket.id).catch(() => {});
-      emitToUser(m.id, 'notification', { title: mgrTitle, message: mgrMessage, type: 'escalation', ticketId: ticket.id });
+      await dispatchNotification({
+        userId: m.id,
+        title: mgrTitle,
+        message: mgrMessage,
+        type: 'escalation',
+        ticketId: ticket.id,
+        ticket,
+        sendEmailFn: (u) => sendOperationalEscalationEmail({
+          email: u.email,
+          firstName: u.first_name,
+          ticket,
+          stageTitle: mgrTitle,
+          stageMessage: mgrMessage,
+          notes: finalIdea || notes,
+          targetRole: 'manager',
+        }),
+      });
     }
   }
 
   // 2. Notify Assigned Staff
   if (ticket.assigned_to && ticket.assigned_to !== adminUser.id) {
-    const staffTitle = 'Admin Final Decision Issued';
+    const staffTitle = 'Admin Decision Issued on Ticket';
     const staffMessage = `Admin ${adminName} issued decision (${decision}) on Ticket ${ref}. Action directives: "${truncate(finalIdea || notes || 'Approved', 90)}".`;
-    await notificationRepo.createNotification(ticket.assigned_to, staffTitle, staffMessage, 'escalation', ticket.id).catch(() => {});
-    emitToUser(ticket.assigned_to, 'notification', { title: staffTitle, message: staffMessage, type: 'escalation', ticketId: ticket.id });
+    await dispatchNotification({
+      userId: ticket.assigned_to,
+      title: staffTitle,
+      message: staffMessage,
+      type: 'escalation',
+      ticketId: ticket.id,
+      ticket,
+      sendEmailFn: (u) => sendOperationalEscalationEmail({
+        email: u.email,
+        firstName: u.first_name,
+        ticket,
+        stageTitle: staffTitle,
+        stageMessage: staffMessage,
+        notes: finalIdea || notes,
+        targetRole: 'staff',
+      }),
+    });
   }
 
-  // 3. Notify Tenant (Ticket Creator) with final decision
+  // 3. Notify Tenant (Ticket Creator) with decision
   const creatorId = ticket.created_by || ticket.createdBy;
   if (creatorId && creatorId !== adminUser.id) {
-    const tenantTitle = 'Leadership Decision on Your Ticket';
-    const tenantMessage = `Administration has reviewed Ticket ${ref} and issued the final decision: "${truncate(tenantDecision || notes || 'Approved with resolution plan in progress', 90)}".`;
-    await notificationRepo.createNotification(creatorId, tenantTitle, tenantMessage, 'escalation', ticket.id).catch(() => {});
-    emitToUser(creatorId, 'notification', { title: tenantTitle, message: tenantMessage, type: 'escalation', ticketId: ticket.id });
+    const tenantTitle = 'Leadership Update on Your Ticket';
+    const tenantMessage = `Administration has reviewed Ticket ${ref} and issued directives: "${truncate(tenantDecision || notes || 'Action plan in progress', 90)}".`;
+    await dispatchNotification({
+      userId: creatorId,
+      title: tenantTitle,
+      message: tenantMessage,
+      type: 'escalation',
+      ticketId: ticket.id,
+      ticket,
+      sendEmailFn: (u) => sendOperationalEscalationEmail({
+        email: u.email,
+        firstName: u.first_name,
+        ticket,
+        stageTitle: tenantTitle,
+        stageMessage: tenantMessage,
+        notes: tenantDecision || notes,
+        targetRole: 'tenant',
+      }),
+    });
+  }
+};
+
+export const notifyExecutiveDecisionAnnounced = async (ticket, adminUser, announcementMessage) => {
+  const ref = ticket.reference_number || ticket.referenceNumber || ticket.id;
+  const adminName = `${adminUser.first_name || ''} ${adminUser.last_name || ''}`.trim() || 'Central Administration';
+
+  const title = 'Executive Decision Announced — Confirmation Needed';
+  const tenantMessage = `Administration (${adminName}) has officially announced the Executive Directorate end decision on Ticket #${ref}. Please inspect the resolution and confirm completion.`;
+
+  // 1. Notify Tenant
+  const creatorId = ticket.created_by || ticket.createdBy;
+  if (creatorId) {
+    await dispatchNotification({
+      userId: creatorId,
+      title,
+      message: tenantMessage,
+      type: 'ticket',
+      ticketId: ticket.id,
+      ticket,
+      sendEmailFn: (u) => sendOperationalEscalationEmail({
+        email: u.email,
+        firstName: u.first_name,
+        ticket,
+        stageTitle: title,
+        stageMessage: tenantMessage,
+        notes: announcementMessage,
+        targetRole: 'tenant',
+      }),
+    });
+  }
+
+  // 2. Notify Department Manager(s)
+  const deptId = ticket.department_id || ticket.current_department_id;
+  if (deptId) {
+    const [managers] = await pool.query(
+      `SELECT u.id FROM users u
+       JOIN user_departments ud ON ud.user_id = u.id
+       JOIN roles r ON r.id = u.role_id
+       WHERE ud.department_id = :deptId AND r.name = 'manager' AND u.status = 'active'`,
+      { deptId }
+    );
+    const mgrTitle = 'Executive Decision Announced on Incident';
+    const mgrMsg = `Executive Officer end decision on Ticket #${ref} was officially announced by ${adminName}. Incident routed to tenant for confirmation.`;
+    for (const m of managers) {
+      if (m.id === adminUser.id) continue;
+      await dispatchNotification({
+        userId: m.id,
+        title: mgrTitle,
+        message: mgrMsg,
+        type: 'escalation',
+        ticketId: ticket.id,
+        ticket,
+        sendEmailFn: (u) => sendOperationalEscalationEmail({
+          email: u.email,
+          firstName: u.first_name,
+          ticket,
+          stageTitle: mgrTitle,
+          stageMessage: mgrMsg,
+          notes: announcementMessage,
+          targetRole: 'manager',
+        }),
+      });
+    }
   }
 };
 
@@ -2632,6 +2794,15 @@ export const notifyCollaboratorAdded = async (ticket, collaboratorUserId, assign
     ticketId: ticket.id,
     ticket,
     eventTime,
+    sendEmailFn: (u) => sendOperationalEscalationEmail({
+      email: u.email,
+      firstName: u.first_name,
+      ticket,
+      stageTitle: title,
+      stageMessage: message,
+      notes,
+      targetRole: 'staff',
+    }),
   });
 };
 

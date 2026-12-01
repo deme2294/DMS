@@ -6,7 +6,7 @@
 :root {
   --mgr-bg: transparent;
   --mgr-card-bg: #ffffff;
-  --mgr-card-border: #e2e8f0;
+  --mgr-card-border: #d5dfea;
   --mgr-card-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
   --mgr-text-primary: #0f172a;
   --mgr-text-secondary: #334155;
@@ -23,13 +23,13 @@
 [data-theme="dark"] {
   --mgr-bg: transparent;
   --mgr-card-bg: #0f172a;
-  --mgr-card-border: #1e293b;
+  --mgr-card-border: #334155;
   --mgr-card-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
   --mgr-text-primary: #f8fafc;
   --mgr-text-secondary: #cbd5e1;
   --mgr-text-muted: #94a3b8;
   --mgr-subtle-bg: #1e293b;
-  --mgr-subtle-border: #334155;
+  --mgr-subtle-border: #475569;
   --mgr-banner-bg: linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #0ea5e9 100%);
   --mgr-banner-glow: rgba(14, 165, 233, 0.35);
   --mgr-table-header-bg: #131c31;
@@ -288,13 +288,14 @@
   position: relative;
   overflow: hidden;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
-  cursor: default;
+  cursor: pointer;
+  text-decoration: none;
 }
 
 .statCard:hover {
-  transform: translateY(-2.5px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
-  border-color: rgba(14, 165, 233, 0.4);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.14);
+  border-color: rgba(14, 165, 233, 0.55);
 }
 
 .statCardHeader {
@@ -404,11 +405,13 @@
   align-items: center;
   gap: 14px;
   border: 1px solid transparent;
-  transition: transform 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
 }
 
 .slaCard:hover {
-  transform: translateY(-1.5px);
+  transform: translateY(-2.5px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
 }
 
 .slaCardDanger {

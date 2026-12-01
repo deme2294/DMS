@@ -104,13 +104,12 @@ export default function CeoTicketList() {
 
       {/* CEO Executive Escalation Authority Banner */}
       <div className={styles.executiveListBanner}>
-        <div>
+        <div className={styles.executiveBannerText}>
           <strong>🏛️ Executive Escalation Mandate:</strong> Only incidents escalated to Higher Authority and approved by Central Administration or forwarded from Administration to the CEO appear in this queue. As Executive Officer, your role is to issue authoritative rulings and binding directives (notices) to direct resolution — operational staff and technician delegation remains with Admin and Managers.
         </div>
         <Link
           to="/ceo/notices/create"
-          className={styles.actionBtnDirective}
-          style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+          className={styles.executiveBannerBtn}
           title="Create and publish an executive directive notice"
         >
           <span>📢 Dispatch Executive Directive (Notice)</span>
@@ -118,8 +117,8 @@ export default function CeoTicketList() {
       </div>
 
       {/* Single Primary Metric: Escalated to Higher Authority */}
-      <div className={styles.statGrid} style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
-        <div className={`${styles.statCard} ${styles.statEscalated}`} style={{ maxWidth: '340px', width: '100%', cursor: 'default' }}>
+      <div className={styles.statGrid} style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
+        <div className={`${styles.statCard} ${styles.statEscalated}`} style={{ maxWidth: '340px', width: '100%', cursor: 'default', boxSizing: 'border-box' }}>
           <div className={styles.statValue}>{totalCount}</div>
           <div className={styles.statLabel}>Escalated to Higher Authority</div>
         </div>

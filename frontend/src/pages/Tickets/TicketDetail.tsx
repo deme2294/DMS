@@ -6,7 +6,7 @@ import ContactModal, { ContactTarget } from '../../components/ContactModal/Conta
 import { canNotifyTenant } from '../../utils/permissionUtils';
 import { toShortId } from '../../utils/idUtils';
 import {
-  requestOperationalEscalation, reviewOperationalEscalationManager, reviewOperationalEscalationAdmin,
+  requestOperationalEscalation, reviewOperationalEscalationManager, reviewOperationalEscalationAdmin, announceExecutiveDecision,
   addTicketCollaborators, removeTicketCollaborator, recordCollaboratorContribution,
   changeTicketStatus, fetchTicket, fetchTicketReplies, addTicketReply, fetchTicketTimeline,
   assignDepartment, assignStaff, reassignStaff, acceptAssignment, rejectAssignment,
@@ -293,7 +293,12 @@ export default function TicketDetail() {
   const [adminReviewModal, setAdminReviewModal] = useState(false);
   const [adminDecision, setAdminDecision] = useState<'approved' | 'guidance' | 'reassign' | 'resource_allocated' | 'rejected' | 'escalate_to_ceo'>('approved');
   const [adminReviewNotes, setAdminReviewNotes] = useState('');
+  const [adminReviewFile, setAdminReviewFile] = useState<File | null>(null);
   const [adminReviewSubmitting, setAdminReviewSubmitting] = useState(false);
+
+  const [announceExecModal, setAnnounceExecModal] = useState(false);
+  const [announceExecMessage, setAnnounceExecMessage] = useState('');
+  const [announceExecSubmitting, setAnnounceExecSubmitting] = useState(false);
 
   const [collaboratorModal, setCollaboratorModal] = useState(false);
   const [collaboratorUserIds, setCollaboratorUserIds] = useState<string[]>([]);
@@ -402,7 +407,7 @@ export default function TicketDetail() {
 
   useEffect(() => {
     if (deptModal || noteModal) fetchActiveDepartments().then((r) => setDepartments(r.data.data));
-    if (staffModal || mergeModal || attributionModal) {
+    if (staffModal || mergeModal || attributionModal || managerReviewModal) {
       const targetDeptId = toShortId(ticket?.departmentId) || undefined;
       fetchUsers({ role: 'staff', limit: 200, departmentId: targetDeptId }).then((r) => {
         const tid = ticket?.departmentId;
@@ -424,7 +429,7 @@ export default function TicketDetail() {
       setSelectedNoteDepts([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deptModal, staffModal, categoryModal, mergeModal, noteModal]);
+  }, [deptModal, staffModal, categoryModal, mergeModal, noteModal, managerReviewModal]);
 
   useEffect(() => {
     if (mergeModal && ticket?.id) {
@@ -648,22 +653,60 @@ export default function TicketDetail() {
 
     setAdminReviewSubmitting(true);
     try {
+      // If Admin attached a file, upload it as a ticket attachment
+      let attachedFileNotice = '';
+      if (adminReviewFile) {
+        try {
+          const formData = new FormData();
+          formData.append('files', adminReviewFile);
+          formData.append('comment', `Admin Escalation Review Attachment (${adminDecision === 'escalate_to_ceo' ? 'Escalated to CEO' : 'Admin Directive'}): ${adminReviewFile.name}`);
+          await uploadTicketAttachments(ticket.id, formData);
+          attachedFileNotice = `\n\n[Attached Reference File: ${adminReviewFile.name} (${(adminReviewFile.size / 1024).toFixed(1)} KB)]`;
+        } catch (uploadErr) {
+          console.warn('Failed to upload escalation attachment:', uploadErr);
+        }
+      }
+
+      const fullAdminNotes = (adminReviewNotes.trim() + attachedFileNotice).trim();
+
       await reviewOperationalEscalationAdmin(ticket.id, activeEsc.id, {
         decision: adminDecision,
-        notes: adminReviewNotes.trim(),
+        notes: fullAdminNotes,
       });
       flash(
         adminDecision === 'escalate_to_ceo'
-          ? '✓ Escalated to Higher Authority (CEO). Executive announcement dispatched to CEO oversight!'
+          ? '✓ Escalated to Higher Authority (CEO). Supporting files and executive announcement dispatched to CEO oversight!'
           : '✓ Admin decision recorded. Ticket returned to team for execution!'
       );
       setAdminReviewModal(false);
       setAdminReviewNotes('');
+      setAdminReviewFile(null);
       loadTicket();
     } catch (e: any) {
       flash(e?.response?.data?.message || e.message || 'Failed to record admin decision', true);
     } finally {
       setAdminReviewSubmitting(false);
+    }
+  };
+
+  const handleAnnounceExecutiveDecisionSubmit = async () => {
+    if (!ticket || !ticket.operationalEscalations?.length) return;
+    const activeEsc = ticket.operationalEscalations[0];
+    if (!activeEsc) return;
+
+    setAnnounceExecSubmitting(true);
+    try {
+      await announceExecutiveDecision(ticket.id, activeEsc.id, {
+        announcementMessage: announceExecMessage.trim(),
+      });
+      flash('✓ Executive decision announced to tenant successfully! Ticket routed for tenant confirmation.');
+      setAnnounceExecModal(false);
+      setAnnounceExecMessage('');
+      loadTicket();
+    } catch (e: any) {
+      flash(e?.response?.data?.message || e.message || 'Failed to announce executive decision', true);
+    } finally {
+      setAnnounceExecSubmitting(false);
     }
   };
 
@@ -1812,7 +1855,7 @@ export default function TicketDetail() {
                             Change Category
                           </button>
                         )}
-                        {role === 'manager' && ticket.operationalEscalationStatus === 'pending_manager' && (
+                        {role === 'manager' && (ticket.operationalEscalationStatus === 'pending_manager' || ticket.operationalEscalationStatus === 'collaborative') && (
                           <button
                             className={styles.btnOrange}
                             onClick={() => {
@@ -1822,10 +1865,10 @@ export default function TicketDetail() {
                               setManagerNewAssigneeId('');
                               setManagerReviewModal(true);
                             }}
-                            title="Review Staff Escalation & Approve or Add Collaborator"
+                            title="Review Staff Escalation & Approve for Higher Level or Add Collaborator"
                           >
                             <ArrowTrendingUpIcon className={styles.btnIcon} />
-                            Review Staff Escalation
+                            {ticket.operationalEscalationStatus === 'collaborative' ? 'Manage Escalation / Approve Higher' : 'Review Staff Escalation'}
                           </button>
                         )}
                         {(isAdminRole || role === 'manager') && (
@@ -2017,13 +2060,15 @@ export default function TicketDetail() {
           const activeEsc = (ticket.operationalEscalations || [])[0];
           if (!activeEsc && (!ticket.operationalEscalationStatus || ticket.operationalEscalationStatus === 'none')) return null;
 
+          const isExecutiveDecided = ticket.operationalEscalationStatus === 'executive_decided' || activeEsc?.status === 'executive_decided';
           const isResolved = activeEsc?.status === 'resolved' || ticket.operationalEscalationStatus === 'resolved' || ticket.status === 'resolved' || ticket.status === 'completed';
           const isPendingMgr = ticket.operationalEscalationStatus === 'pending_manager' || activeEsc?.status === 'pending_manager';
           const isPendingAdm = ticket.operationalEscalationStatus === 'pending_admin' || activeEsc?.status === 'pending_admin';
           const isPendingCeo = ticket.operationalEscalationStatus === 'pending_ceo' || activeEsc?.status === 'pending_ceo';
-          const canManagerReview = (role === 'manager' || role === 'admin') && isPendingMgr;
+          const canManagerReview = (role === 'manager' || role === 'admin') && (isPendingMgr || ticket.operationalEscalationStatus === 'collaborative');
           const canAdminReview = (role === 'admin' || role === 'ceo') && isPendingAdm;
           const canCeoReview = (role === 'ceo' || role === 'admin') && isPendingCeo;
+          const canAdminAnnounceExec = (role === 'admin' || role === 'ceo') && isExecutiveDecided;
 
           return (
             <div className={`${styles.opEscalationBanner} ${isResolved ? styles.opEscalationBannerResolved : ''}`}>
@@ -2032,6 +2077,10 @@ export default function TicketDetail() {
                   {isResolved ? (
                     <>
                       <span>🏛️</span> Official Leadership Decision & Higher Authority Directives
+                    </>
+                  ) : isExecutiveDecided ? (
+                    <>
+                      <span>👑</span> Executive Officer End Decision Rendered (Awaiting Admin Announcement)
                     </>
                   ) : isPendingCeo ? (
                     <>
@@ -2046,16 +2095,39 @@ export default function TicketDetail() {
                       <span>🚨</span> Operational Problem Escalation Active
                     </>
                   )}
-                  <span className={styles['opBadge_' + (isResolved ? 'resolved' : (activeEsc?.status || ticket.operationalEscalationStatus))]}>
+                  <span className={styles['opBadge_' + (isResolved ? 'resolved' : isExecutiveDecided ? 'resolved' : (activeEsc?.status || ticket.operationalEscalationStatus))]}>
                     {isResolved ? '✓ Decision Delivered & Resolved' :
-                      isPendingCeo ? 'Awaiting Higher Authority (CEO) Directives' :
-                        isPendingAdm ? 'Awaiting Administrative Intervention' :
-                          isPendingMgr ? 'Awaiting Department Manager' :
-                            ticket.operationalEscalationStatus === 'guidance_provided' ? 'Guidance Provided by Manager' :
-                              ticket.operationalEscalationStatus === 'collaborative' ? 'Under Collaborative Resolution' : 'Resolved'}
+                      isExecutiveDecided ? '👑 Executive Ruling Issued — Awaiting Announcement' :
+                        isPendingCeo ? 'Awaiting Higher Authority (CEO) Directives' :
+                          isPendingAdm ? 'Awaiting Administrative Intervention' :
+                            isPendingMgr ? 'Awaiting Department Manager' :
+                              ticket.operationalEscalationStatus === 'guidance_provided' ? 'Guidance Provided by Manager' :
+                                ticket.operationalEscalationStatus === 'collaborative' ? 'Under Collaborative Resolution' : 'Resolved'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {canAdminAnnounceExec && (
+                    <button
+                      type="button"
+                      className={styles.btnOperationalReview}
+                      style={{
+                        background: 'linear-gradient(135deg, #10b981, #059669)',
+                        color: '#ffffff',
+                        border: 'none',
+                        fontWeight: 700,
+                      }}
+                      onClick={() => {
+                        setAnnounceExecMessage(
+                          activeEsc?.admin_notes
+                            ? `Executive Ruling & Directives: ${activeEsc.admin_notes.replace(/\[Executive Statement for Tenant\]:\s*/g, '')}`
+                            : 'The Executive Directorate has rendered an authoritative binding decision on this incident.'
+                        );
+                        setAnnounceExecModal(true);
+                      }}
+                    >
+                      📢 Announce Executive Decision to Tenant
+                    </button>
+                  )}
                   {canManagerReview && (
                     <button
                       type="button"
@@ -2094,9 +2166,14 @@ export default function TicketDetail() {
                         border: 'none',
                         display: 'inline-flex',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: '6px',
                         textDecoration: 'none',
                         fontWeight: 700,
+                        whiteSpace: 'normal',
+                        textAlign: 'center',
+                        boxSizing: 'border-box',
+                        maxWidth: '100%',
                       }}
                       title="Create binding executive directive notice for Administration or Department"
                     >
@@ -2200,13 +2277,12 @@ export default function TicketDetail() {
 
                           {/* Level 2: Manager Review */}
                           <div
-                            className={`${styles.opLevelStepCard} ${
-                              currentLevel === 1
-                                ? styles.opLevelStepCardActive
-                                : currentLevel > 1
-                                  ? styles.opLevelStepCardCompleted
-                                  : styles.opLevelStepCardPending
-                            }`}
+                            className={`${styles.opLevelStepCard} ${currentLevel === 1
+                              ? styles.opLevelStepCardActive
+                              : currentLevel > 1
+                                ? styles.opLevelStepCardCompleted
+                                : styles.opLevelStepCardPending
+                              }`}
                           >
                             <div className={styles.opLevelStepTop}>
                               <span className={styles.opLevelStepNum}>Level 2</span>
@@ -2236,13 +2312,12 @@ export default function TicketDetail() {
 
                           {/* Level 3: Central Admin Review & Forwarding */}
                           <div
-                            className={`${styles.opLevelStepCard} ${
-                              currentLevel === 2
-                                ? styles.opLevelStepCardActive
-                                : currentLevel > 2
-                                  ? styles.opLevelStepCardCompleted
-                                  : styles.opLevelStepCardPending
-                            }`}
+                            className={`${styles.opLevelStepCard} ${currentLevel === 2
+                              ? styles.opLevelStepCardActive
+                              : currentLevel > 2
+                                ? styles.opLevelStepCardCompleted
+                                : styles.opLevelStepCardPending
+                              }`}
                           >
                             <div className={styles.opLevelStepTop}>
                               <span className={styles.opLevelStepNum}>Level 3</span>
@@ -2278,13 +2353,12 @@ export default function TicketDetail() {
 
                           {/* Level 4: Higher Authority (CEO) Directives */}
                           <div
-                            className={`${styles.opLevelStepCard} ${
-                              currentLevel === 3
-                                ? styles.opLevelStepCardActive
-                                : currentLevel === 4
-                                  ? styles.opLevelStepCardCompleted
-                                  : styles.opLevelStepCardPending
-                            }`}
+                            className={`${styles.opLevelStepCard} ${currentLevel === 3
+                              ? styles.opLevelStepCardActive
+                              : currentLevel === 4
+                                ? styles.opLevelStepCardCompleted
+                                : styles.opLevelStepCardPending
+                              }`}
                           >
                             <div className={styles.opLevelStepTop}>
                               <span className={styles.opLevelStepNum}>Level 4</span>
@@ -2347,21 +2421,18 @@ export default function TicketDetail() {
           );
         })()}
 
-        {/* Team Collaboration Work Group Card */}
-        {((ticket.collaborators && ticket.collaborators.length > 0) || role === 'manager' || role === 'admin' || (role === 'staff' && ticket.assignedTo === user?.id)) && (
+        {/* Active Collaborators Card (Shown only when collaborators have been assigned by Department Manager) */}
+        {Boolean(ticket.collaborators && ticket.collaborators.length > 0) && (
           <div className={styles.collaboratorsCard}>
             <div className={styles.collaboratorsCardHeader}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '1.2rem' }}>👥</span>
                 <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
-                  Team Collaboration & Joint Resolution
+                  Active Department Collaborators ({ticket.collaborators?.length || 0})
                 </h3>
-                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                  ({ticket.collaborators?.length || 0} active collaborator{ticket.collaborators?.length === 1 ? '' : 's'})
-                </span>
               </div>
               <div style={{ display: 'flex', gap: '8px' }}>
-                {(role === 'manager' || role === 'admin' || (role === 'staff' && ticket.assignedTo === user?.id)) && (
+                {role === 'manager' && (
                   <button
                     type="button"
                     className={styles.btnSlate}
@@ -2373,7 +2444,7 @@ export default function TicketDetail() {
                       setCollaboratorModal(true);
                     }}
                   >
-                    + Add Staff Collaborator
+                    + Add Collaborator
                   </button>
                 )}
                 {(role === 'staff' || role === 'manager' || role === 'admin') && (
@@ -2393,67 +2464,61 @@ export default function TicketDetail() {
               </div>
             </div>
 
-            {ticket.collaborators && ticket.collaborators.length > 0 ? (
-              <div className={styles.collaboratorsList}>
-                {ticket.collaborators.map((c) => (
-                  <div key={c.id} className={styles.collaboratorItem}>
-                    <div>
-                      <div className={styles.collaboratorInfo}>
-                        <div className={styles.collaboratorAvatar}>
-                          {(c.first_name || 'U')[0].toUpperCase()}
-                        </div>
-                        <div>
-                          <strong>{c.first_name} {c.last_name}</strong>
-                          <span style={{ fontSize: '0.8rem', color: '#64748b', marginLeft: '6px' }}>({c.email})</span>
-                          <span className={styles.collaboratorRoleChip}>{c.role || 'Collaborator'}</span>
-                          {c.department_name && (
-                            <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '6px' }}>• {c.department_name}</span>
-                          )}
-                        </div>
+            <div className={styles.collaboratorsList}>
+              {(ticket.collaborators || []).map((c) => (
+                <div key={c.id} className={styles.collaboratorItem}>
+                  <div>
+                    <div className={styles.collaboratorInfo}>
+                      <div className={styles.collaboratorAvatar}>
+                        {(c.first_name || 'U')[0].toUpperCase()}
                       </div>
-                      {c.notes && (
-                        <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '6px', marginLeft: '46px' }}>
-                          Assignment Note: {c.notes}
-                        </div>
-                      )}
-                      {(c.contribution_notes || c.in_person_notes) && (
-                        <div className={styles.collaboratorNotesBox} style={{ marginLeft: '46px' }}>
-                          {c.contribution_notes && (
-                            <div style={{ marginBottom: c.in_person_notes ? '4px' : '0' }}>
-                              <strong>Technical Contribution:</strong> {c.contribution_notes}
-                            </div>
-                          )}
-                          {c.in_person_notes && (
-                            <div style={{ color: '#0e7490' }}>
-                              <strong>In-Person / Offline Work:</strong> {c.in_person_notes}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      <div>
+                        <strong>{c.first_name} {c.last_name}</strong>
+                        <span style={{ fontSize: '0.8rem', color: '#64748b', marginLeft: '6px' }}>({c.email})</span>
+                        <span className={styles.collaboratorRoleChip}>{c.role || 'Collaborator'}</span>
+                        {c.department_name && (
+                          <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '6px' }}>• {c.department_name}</span>
+                        )}
+                      </div>
                     </div>
-
-                    {(role === 'manager' || role === 'admin' || (role === 'staff' && ticket.assignedTo === user?.id)) && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (window.confirm(`Remove ${c.first_name} ${c.last_name} from ticket collaborators?`)) {
-                            await removeTicketCollaborator(ticket.id, c.user_id).catch(() => { });
-                            loadTicket();
-                          }
-                        }}
-                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.78rem' }}
-                      >
-                        Remove
-                      </button>
+                    {c.notes && (
+                      <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '6px', marginLeft: '46px' }}>
+                        Assignment Note: {c.notes}
+                      </div>
+                    )}
+                    {(c.contribution_notes || c.in_person_notes) && (
+                      <div className={styles.collaboratorNotesBox} style={{ marginLeft: '46px' }}>
+                        {c.contribution_notes && (
+                          <div style={{ marginBottom: c.in_person_notes ? '4px' : '0' }}>
+                            <strong>Technical Contribution:</strong> {c.contribution_notes}
+                          </div>
+                        )}
+                        {c.in_person_notes && (
+                          <div style={{ color: '#0e7490' }}>
+                            <strong>In-Person / Offline Work:</strong> {c.in_person_notes}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p style={{ fontSize: '0.85rem', color: '#64748b', margin: 0 }}>
-                No additional staff collaborators have been assigned yet. Managers and assigned staff can involve colleagues for multi-discipline resolution.
-              </p>
-            )}
+
+                  {role === 'manager' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (window.confirm(`Remove ${c.first_name} ${c.last_name} from ticket collaborators?`)) {
+                          await removeTicketCollaborator(ticket.id, c.user_id).catch(() => { });
+                          loadTicket();
+                        }
+                      }}
+                      style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.78rem' }}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -2465,7 +2530,9 @@ export default function TicketDetail() {
             </h3>
             <p>
               {role === 'manager'
-                ? `Staff member ${ticket.assignedToName || 'assigned staff'} has resolved the issue and submitted it for your department approval. Please review the work and either approve it to forward to Admin verification, or request rework.`
+                ? ((ticket.routingType || (ticket as any).routing_type || 'general') === 'direct'
+                  ? `Staff member ${ticket.assignedToName || 'assigned staff'} has resolved the issue and submitted it for your department approval. Because this is a direct-routing category, your approval will route it directly to the tenant for confirmation.`
+                  : `Staff member ${ticket.assignedToName || 'assigned staff'} has resolved the issue and submitted it for your department approval. Because this is a general-routing category, your approval will forward it to Central Administration for verification.`)
                 : role === 'staff'
                   ? 'You have submitted this ticket for resolution. It is currently under review by your Department Manager.'
                   : 'Staff has resolved this ticket. Awaiting review and approval by the Department Manager.'}
@@ -2474,9 +2541,17 @@ export default function TicketDetail() {
               <div className={styles.btnRow} style={{ marginTop: '12px' }}>
                 <button
                   className={styles.btnSuccess}
-                  onClick={() => call(() => markResolved(ticket.id, notes || 'Department Manager approved resolution'), 'Resolution approved! Forwarded to Admin for verification.')}
+                  onClick={() => call(
+                    () => markResolved(ticket.id, notes || 'Department Manager approved resolution'),
+                    (ticket.routingType || (ticket as any).routing_type || 'general') === 'direct'
+                      ? 'Resolution approved! Routed directly to tenant for confirmation.'
+                      : 'Resolution approved! Forwarded to Admin for verification.'
+                  )}
                 >
-                  ✅ Approve Resolution (Send to Admin)
+
+                  {(ticket.routingType || (ticket as any).routing_type || 'general') === 'direct'
+                    ? '✅ Approve Resolution (Direct to Tenant)'
+                    : '✅ Approve Resolution (Send to Admin)'}
                 </button>
                 <button
                   className={styles.btnReject}
@@ -2675,7 +2750,7 @@ export default function TicketDetail() {
                   }
 
                   return (
-                    <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
+                    <div style={{ display: 'flex', gap: '12px', marginTop: '10px', flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         className={styles.btnApprove}
@@ -3728,42 +3803,42 @@ export default function TicketDetail() {
               {mergeCandidates
                 .filter((cand) => (cand.category || '').toLowerCase().trim() === (ticket.category || '').toLowerCase().trim())
                 .map((cand) => {
-                const isSelected = selectedMergeTickets.some((t) => t.id === cand.id);
-                const isSameTenant = ticket.tenantId && cand.tenantId === ticket.tenantId;
+                  const isSelected = selectedMergeTickets.some((t) => t.id === cand.id);
+                  const isSameTenant = ticket.tenantId && cand.tenantId === ticket.tenantId;
 
-                return (
-                  <div
-                    key={cand.id}
-                    className={`${styles.mergeCandidateCard} ${isSelected ? styles.mergeCandidateCardSelected : ''}`}
-                    onClick={() => toggleMergeCandidate(cand)}
-                  >
-                    <input
-                      type="checkbox"
-                      className={styles.mergeCheckbox}
-                      checked={isSelected}
-                      onChange={() => { }}
-                    />
-                    <div className={styles.mergeCandidateMain}>
-                      <div className={styles.mergeCandidateHeader}>
-                        <span className={styles.mergeCandidateRef}>{cand.referenceNumber || cand.id.slice(0, 8)}</span>
-                        {isSameTenant && (
-                          <span className={styles.mergeSameTenantBadge}>Same Tenant</span>
-                        )}
-                        <span className={styles.mergeCandidateTitle} title={cand.title}>
-                          {cand.title}
-                        </span>
-                      </div>
-                      <div className={styles.mergeCandidateMeta}>
-                        <span>Tenant: {cand.tenantName || 'N/A'}</span>
-                        <span>•</span>
-                        <span>Status: {getStatusLabel(cand.status)}</span>
-                        <span>•</span>
-                        <span>{cand.createdAt ? new Date(cand.createdAt).toLocaleDateString() : 'N/A'}</span>
+                  return (
+                    <div
+                      key={cand.id}
+                      className={`${styles.mergeCandidateCard} ${isSelected ? styles.mergeCandidateCardSelected : ''}`}
+                      onClick={() => toggleMergeCandidate(cand)}
+                    >
+                      <input
+                        type="checkbox"
+                        className={styles.mergeCheckbox}
+                        checked={isSelected}
+                        onChange={() => { }}
+                      />
+                      <div className={styles.mergeCandidateMain}>
+                        <div className={styles.mergeCandidateHeader}>
+                          <span className={styles.mergeCandidateRef}>{cand.referenceNumber || cand.id.slice(0, 8)}</span>
+                          {isSameTenant && (
+                            <span className={styles.mergeSameTenantBadge}>Same Tenant</span>
+                          )}
+                          <span className={styles.mergeCandidateTitle} title={cand.title}>
+                            {cand.title}
+                          </span>
+                        </div>
+                        <div className={styles.mergeCandidateMeta}>
+                          <span>Tenant: {cand.tenantName || 'N/A'}</span>
+                          <span>•</span>
+                          <span>Status: {getStatusLabel(cand.status)}</span>
+                          <span>•</span>
+                          <span>{cand.createdAt ? new Date(cand.createdAt).toLocaleDateString() : 'N/A'}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
           )}
 
@@ -4598,24 +4673,51 @@ export default function TicketDetail() {
               </div>
 
               {managerDecision === 'collaborate' && (
-                <div style={{ marginBottom: '14px', padding: '10px 12px', background: 'rgba(16, 185, 129, 0.08)', borderRadius: 8, border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+                <div style={{ marginBottom: '14px', padding: '12px', background: 'rgba(16, 185, 129, 0.08)', borderRadius: 8, border: '1px solid rgba(16, 185, 129, 0.25)' }}>
                   <div style={{ fontSize: '0.84rem', color: '#059669', marginBottom: 8 }}>
-                    👥 <strong>Department Level Resolution:</strong> Assign additional staff to collaborate on this ticket. The ticket will return to <em>In Progress</em> within your department team.
+                    👥 <strong>Department Level Collaboration:</strong> Assign one or multiple staff members from your department to collaborate and resolve this ticket internally.
                   </div>
                   <label className={styles.modalLabel} style={{ fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Select Staff Collaborator(s) *
+                    Select Staff Collaborator(s) * {managerCollaboratorIds.length > 0 && `(${managerCollaboratorIds.length} selected)`}
                   </label>
-                  <select
-                    value={managerCollaboratorIds[0] || ''}
-                    onChange={(e) => setManagerCollaboratorIds(e.target.value ? [e.target.value] : [])}
-                    className={styles.replyFormSelect}
-                    style={{ width: '100%', borderRadius: 8, padding: '10px' }}
-                  >
-                    <option value="">Choose department staff member…</option>
-                    {staffUsers.map((s) => (
-                      <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>
-                    ))}
-                  </select>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 160, overflowY: 'auto', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 8, padding: 8 }}>
+                    {staffUsers.length === 0 ? (
+                      <div style={{ fontSize: '0.82rem', color: '#64748b', padding: '6px' }}>No additional department staff available.</div>
+                    ) : (
+                      staffUsers.map((s) => {
+                        const checked = managerCollaboratorIds.includes(s.id);
+                        return (
+                          <label
+                            key={s.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '4px 6px',
+                              borderRadius: 4,
+                              background: checked ? 'rgba(16, 185, 129, 0.12)' : 'transparent',
+                              cursor: 'pointer',
+                              fontSize: '0.85rem',
+                              color: '#1e293b'
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setManagerCollaboratorIds(prev => [...prev, s.id]);
+                                } else {
+                                  setManagerCollaboratorIds(prev => prev.filter(id => id !== s.id));
+                                }
+                              }}
+                            />
+                            <span>{s.firstName} {s.lastName}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -4758,6 +4860,46 @@ export default function TicketDetail() {
           />
         </div>
 
+        {/* Supporting File / Document Upload */}
+        <div className={styles.modalField} style={{ marginBottom: '18px' }}>
+          <label className={styles.modalLabel} style={{ fontWeight: 600, display: 'block', marginBottom: '6px' }}>
+            📎 Attach Supporting File / Document (Optional)
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <input
+              type="file"
+              id="adminReviewFileInput"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+                setAdminReviewFile(file);
+              }}
+            />
+            <label
+              htmlFor="adminReviewFileInput"
+              className={styles.btnSlate}
+              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, margin: 0, padding: '7px 14px' }}
+            >
+              📁 Choose File…
+            </label>
+            {adminReviewFile ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', color: '#0284c7', background: 'rgba(2, 132, 199, 0.08)', padding: '6px 12px', borderRadius: 6 }}>
+                <span>📄 {adminReviewFile.name} ({(adminReviewFile.size / 1024).toFixed(1)} KB)</span>
+                <button
+                  type="button"
+                  onClick={() => setAdminReviewFile(null)}
+                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontWeight: 700, padding: 0, fontSize: '1rem', lineHeight: 1 }}
+                  title="Remove file"
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>Upload technical reports, budget receipts, or case dossiers.</span>
+            )}
+          </div>
+        </div>
+
         <div className={styles.modalFooterActions}>
           <button
             type="button"
@@ -4782,7 +4924,56 @@ export default function TicketDetail() {
         </div>
       </Modal>
 
-      {/* Add Staff Collaborator Modal */}
+      {/* Admin Announce Executive Officer End Decision to Tenant Modal */}
+      <Modal
+        open={announceExecModal}
+        title="📢 Announce Executive Officer Decision to Tenant"
+        onClose={() => {
+          if (!announceExecSubmitting) {
+            setAnnounceExecModal(false);
+            setAnnounceExecMessage('');
+          }
+        }}
+        maxWidth="620px"
+      >
+        <p style={{ fontSize: '0.9rem', color: '#64748b', marginBottom: '14px', lineHeight: 1.5 }}>
+          As Administrator, officially announce the binding decision rendered by the Executive Officer (Higher Authority) to the tenant and route the incident for tenant confirmation.
+        </p>
+
+        <div className={styles.modalField} style={{ marginBottom: '16px' }}>
+          <label className={styles.modalLabel} style={{ fontWeight: 700, display: 'block', marginBottom: '6px' }}>
+            Official Announcement Message for Tenant *
+          </label>
+          <textarea
+            rows={5}
+            className={styles.replyFormTextarea}
+            value={announceExecMessage}
+            onChange={(e) => setAnnounceExecMessage(e.target.value)}
+            placeholder="Review or customize the executive decision statement to be announced to the tenant..."
+            required
+            style={{ width: '100%', borderRadius: 8, padding: '10px' }}
+          />
+        </div>
+
+        <div className={styles.modalFooterActions}>
+          <button
+            type="button"
+            className={styles.btnSlate}
+            onClick={() => setAnnounceExecModal(false)}
+            disabled={announceExecSubmitting}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.btnEmerald}
+            disabled={announceExecSubmitting || !announceExecMessage.trim()}
+            onClick={handleAnnounceExecutiveDecisionSubmit}
+          >
+            {announceExecSubmitting ? 'Announcing…' : '📢 Announce to Tenant & Route for Confirmation'}
+          </button>
+        </div>
+      </Modal>
       <Modal open={collaboratorModal} title="👥 Add Department Staff Collaborators" onClose={() => setCollaboratorModal(false)}>
         <p style={{ fontSize: '1rem', color: 'var(--text-muted, #64748b)', marginBottom: '16px', lineHeight: 1.6 }}>
           Add staff members from the department as collaborators to work jointly on fixing this ticket.

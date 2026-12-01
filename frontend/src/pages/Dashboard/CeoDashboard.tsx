@@ -327,7 +327,7 @@ export default function CeoDashboard() {
   const loadData = async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const [d, dep, stf, ten, sys, ch, ts] = await Promise.all([
+      const [dRes, depRes, stfRes, tenRes, sysRes, chRes, tsRes] = await Promise.allSettled([
         fetchCeoDashboard(),
         fetchCeoDepartmentPerformance(),
         fetchCeoStaffPerformance(),
@@ -336,13 +336,28 @@ export default function CeoDashboard() {
         fetchTicketCharts(),
         fetchTicketStats(),
       ]);
-      setStats(d.data.data.stats);
-      setDeptPerf(dep.data.data);
-      setStaffPerf(stf.data.data);
-      setTenantStats(ten.data.data);
-      setSystemStats(sys.data.data);
-      setCharts(ch.data.data);
-      setTicketStats(ts.data.data);
+
+      if (dRes.status === 'fulfilled' && dRes.value?.data?.data?.stats) {
+        setStats(dRes.value.data.data.stats);
+      }
+      if (depRes.status === 'fulfilled' && depRes.value?.data?.data) {
+        setDeptPerf(depRes.value.data.data);
+      }
+      if (stfRes.status === 'fulfilled' && stfRes.value?.data?.data) {
+        setStaffPerf(stfRes.value.data.data);
+      }
+      if (tenRes.status === 'fulfilled' && tenRes.value?.data?.data) {
+        setTenantStats(tenRes.value.data.data);
+      }
+      if (sysRes.status === 'fulfilled' && sysRes.value?.data?.data) {
+        setSystemStats(sysRes.value.data.data);
+      }
+      if (chRes.status === 'fulfilled' && chRes.value?.data?.data) {
+        setCharts(chRes.value.data.data);
+      }
+      if (tsRes.status === 'fulfilled' && tsRes.value?.data?.data) {
+        setTicketStats(tsRes.value.data.data);
+      }
       setLastUpdated(new Date().toLocaleTimeString());
     } catch (err) {
       console.error('Failed to load CEO executive dashboard:', err);
@@ -590,7 +605,10 @@ export default function CeoDashboard() {
         <div className={styles.summaryGrid}>
           {visibleCards.map((c) => {
             const Icon = c.icon;
-            const val = stats ? stats[c.key] : '—';
+            const rawVal = stats ? stats[c.key] : undefined;
+            const val = rawVal !== undefined && rawVal !== null
+              ? Number(rawVal).toLocaleString()
+              : (loading ? '…' : 0);
             const catLabel =
               c.category === 'tickets' ? 'Tickets' : c.category === 'org' ? 'Workforce' : 'Engagement';
             return (

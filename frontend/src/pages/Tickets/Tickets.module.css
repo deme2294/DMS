@@ -23,8 +23,9 @@
 
   --tk-card-bg: #ffffff;
   --tk-card-hover: #f8fafc;
-  --tk-border-light: #e2e8f0;
-  --tk-border-subtle: #f1f5f9;
+  --tk-border: #d5dfea;
+  --tk-border-light: #d5dfea;
+  --tk-border-subtle: #e2e8f0;
 
   --tk-text-main: #0f172a;
   --tk-text-muted: #64748b;
@@ -61,8 +62,9 @@
 
   --tk-card-bg: #151b28;
   --tk-card-hover: #1c2436;
-  --tk-border-light: #252e3e;
-  --tk-border-subtle: #1e2638;
+  --tk-border: #334155;
+  --tk-border-light: #334155;
+  --tk-border-subtle: #2d3b50;
 
   --tk-text-main: #f8fafc;
   --tk-text-muted: #94a3b8;
@@ -132,6 +134,10 @@
   align-items: center;
   justify-content: space-between;
   box-shadow: var(--tk-shadow-sm);
+  flex-wrap: wrap;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 :global([data-theme="dark"]) .filterBannerToast {
@@ -184,6 +190,9 @@
   gap: 16px;
   animation: slideInToast 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 :global([data-theme="dark"]) .assignmentSuccessAlert {
@@ -4561,22 +4570,25 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.94rem;
+  font-size: 0.88rem;
   color: #1d4ed8 !important;
   text-decoration: none;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 6px;
   background: #eff6ff !important;
   border: 1px solid #bfdbfe !important;
   transition: all 0.2s ease;
   white-space: nowrap;
-  max-width: 260px;
+  max-width: 100%;
+  width: fit-content;
   cursor: pointer;
   font-family: inherit;
   line-height: normal;
   text-align: left;
   outline: none;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tenantEmailLink .contactIconSmall,
@@ -4623,20 +4635,23 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.94rem;
+  font-size: 0.88rem;
   color: #1e293b !important;
   text-decoration: none;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 6px;
   background: #f1f5f9 !important;
   border: 1px solid #cbd5e1 !important;
   white-space: nowrap;
-  max-width: 260px;
+  max-width: 100%;
+  width: fit-content;
   cursor: default;
   font-family: inherit;
   line-height: normal;
   text-align: left;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tenantEmailReadOnly .contactIconSmall {
@@ -4667,20 +4682,24 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.94rem;
+  font-size: 0.88rem;
   color: #047857 !important;
   text-decoration: none;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 6px;
   background: #ecfdf5 !important;
   border: 1px solid #a7f3d0 !important;
   transition: all 0.2s ease;
   white-space: nowrap;
+  max-width: 100%;
+  width: fit-content;
   font-family: inherit;
   line-height: normal;
   text-align: left;
   outline: none;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tenantPhoneLink:hover,
@@ -4703,18 +4722,21 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.94rem;
+  font-size: 0.88rem;
   color: #1e293b !important;
   text-decoration: none;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 6px;
   background: #f1f5f9 !important;
   border: 1px solid #cbd5e1 !important;
   white-space: nowrap;
-  max-width: 260px;
+  max-width: 100%;
+  width: fit-content;
   cursor: default;
   font-family: inherit;
+  overflow: hidden;
+  box-sizing: border-box;
   line-height: normal;
   text-align: left;
 }
@@ -5634,6 +5656,10 @@
   gap: 12px;
   line-height: 1.5;
   box-shadow: 0 1px 3px rgba(16, 185, 129, 0.06);
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  max-width: 100%;
+  word-break: break-word;
 }
 
 .deptWarnBanner {
@@ -5649,6 +5675,10 @@
   gap: 12px;
   line-height: 1.5;
   box-shadow: 0 1px 3px rgba(245, 158, 11, 0.06);
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  max-width: 100%;
+  word-break: break-word;
 }
 
 .bannerIcon {
@@ -6560,6 +6590,45 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
+
+  .filterBannerToast {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .filterBannerToast button {
+    width: 100% !important;
+    text-align: center !important;
+    padding: 8px 14px !important;
+  }
+
+  .assignmentSuccessAlert {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+
+  .createdAlertHeader {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .createdAlertActions button,
+  .createdAlertActions a {
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+
+  .btnOperationalReview,
+  .btnOperationalEscalate {
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+    white-space: normal !important;
+  }
 }
 
 /* ── Mobile Devices (max-width: 480px) ── */
@@ -6715,6 +6784,9 @@
   padding-bottom: 18px;
   border-bottom: 1px solid rgba(16, 185, 129, 0.25);
   margin-bottom: 20px;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 .createdAlertHeaderLeft {
@@ -7799,6 +7871,8 @@
   border: none;
   cursor: pointer;
   transition: background 0.2s ease;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 .btnOperationalReview:hover {
   background: #7e22ce;

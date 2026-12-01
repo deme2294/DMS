@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
-  Bars3Icon,
   ShieldCheckIcon,
   BuildingOffice2Icon,
   UserGroupIcon,
@@ -121,6 +120,14 @@ export default function AdminLayout() {
     return localStorage.getItem('dms_sidebar_collapsed') === 'true';
   });
 
+  const toggleCollapse = () => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('dms_sidebar_collapsed', String(next));
+      return next;
+    });
+  };
+
   const currentSectionTitle = useMemo(() => {
     if (ROUTE_TITLES[location.pathname]) {
       return ROUTE_TITLES[location.pathname];
@@ -167,14 +174,6 @@ export default function AdminLayout() {
 
   const isChatPage = location.pathname.endsWith('/chat');
 
-  const toggleCollapse = () => {
-    setIsCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem('dms_sidebar_collapsed', String(next));
-      return next;
-    });
-  };
-
   return (
     <div className={styles.layout}>
       <Sidebar
@@ -188,22 +187,6 @@ export default function AdminLayout() {
         <header className={styles.topBar}>
           <div className={styles.topBarMainRow}>
             <div className={styles.topBarLeft}>
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.innerWidth <= 1023) {
-                    setMobileSidebarOpen((prev) => !prev);
-                  } else {
-                    toggleCollapse();
-                  }
-                }}
-                className={styles.hamburgerBtn}
-                aria-label={mobileSidebarOpen ? "Close navigation drawer" : "Toggle navigation drawer"}
-                aria-expanded={mobileSidebarOpen}
-                title={isCollapsed ? 'Expand navigation' : 'Toggle navigation'}
-              >
-                <Bars3Icon className={styles.hamburgerIcon} />
-              </button>
               <button
                 type="button"
                 onClick={() => navigate(-1)}

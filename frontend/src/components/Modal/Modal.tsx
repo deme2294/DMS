@@ -8,13 +8,15 @@ type Props = {
   footer?: React.ReactNode;
   maxWidth?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+  className?: string;
+  headerExtra?: React.ReactNode;
 };
 
 const SIZE_MAP: Record<string, string> = {
   sm: '480px',
   md: '680px',
   lg: '860px',
-  xl: '1040px',
+  xl: 'min(1100px, calc(100vw - 32px))',
   full: '96vw',
 };
 
@@ -26,6 +28,8 @@ export default function Modal({
   footer,
   maxWidth,
   size,
+  className,
+  headerExtra,
 }: Props) {
   if (!open) return null;
 
@@ -34,12 +38,15 @@ export default function Modal({
   return (
     <div className={styles.backdrop} onClick={onClose}>
       <div
-        className={styles.modal}
+        className={`${styles.modal} ${className || ''}`}
         style={{ maxWidth: resolvedMaxWidth }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.header}>
-          <h2>{title}</h2>
+          <div className={styles.headerTitleWrap}>
+            <h2>{title}</h2>
+            {headerExtra && <div className={styles.headerExtra}>{headerExtra}</div>}
+          </div>
           <button type="button" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className={styles.body}>

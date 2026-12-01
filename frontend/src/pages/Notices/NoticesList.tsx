@@ -565,89 +565,99 @@ export default function NoticesList() {
           open={!!viewingNotice}
           title="Notice Details"
           onClose={() => setViewingNotice(null)}
-          maxWidth="640px"
+          size="xl"
+          maxWidth="min(1100px, calc(100vw - 32px))"
+          className={styles.noticeDetailModal}
+          headerExtra={
+            <div className={styles.detailHeaderBadges}>
+              {renderPriorityBadge(viewingNotice.priority)}
+              {renderStatusBadge(viewingNotice.status)}
+            </div>
+          }
           footer={
             <div className={styles.modalFooterActions}>
-              <button
-                type="button"
-                className={styles.modalBtnSecondary}
-                onClick={() => setViewingNotice(null)}
-              >
-                Close
-              </button>
-              {canManageNotice(viewingNotice) && (
-                <>
-                  {(viewingNotice.status === 'draft' || viewingNotice.status === 'archived') && (
+              <div className={styles.modalFooterLeft}>
+                <button
+                  type="button"
+                  className={styles.modalBtnSecondary}
+                  onClick={() => setViewingNotice(null)}
+                >
+                  Close
+                </button>
+              </div>
+              <div className={styles.modalFooterRight}>
+                {canManageNotice(viewingNotice) && (
+                  <>
+                    {(viewingNotice.status === 'draft' || viewingNotice.status === 'archived') && (
+                      <button
+                        type="button"
+                        className={`${styles.actionBtn} ${styles.actionBtnPublish}`}
+                        onClick={() => {
+                          const target = viewingNotice;
+                          handlePublish(target);
+                        }}
+                      >
+                        <PaperAirplaneIcon className={styles.actionIcon} />
+                        <span>Publish Notice</span>
+                      </button>
+                    )}
+                    {viewingNotice.status === 'published' && (
+                      <button
+                        type="button"
+                        className={`${styles.actionBtn} ${styles.actionBtnDraft}`}
+                        onClick={() => {
+                          const target = viewingNotice;
+                          handleToggleStatus(target);
+                        }}
+                      >
+                        <ArrowPathIcon className={styles.actionIcon} />
+                        <span>Move to Draft</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className={`${styles.actionBtn} ${styles.actionBtnPublish}`}
+                      className={`${styles.actionBtn} ${styles.actionBtnEdit}`}
                       onClick={() => {
-                        const target = viewingNotice;
-                        handlePublish(target);
+                        navigate(`/admin/notices/${toShortNoticeId(viewingNotice)}/edit`);
                       }}
                     >
-                      <PaperAirplaneIcon className={styles.actionIcon} />
-                      <span>Publish Notice</span>
+                      <PencilSquareIcon className={styles.actionIcon} />
+                      <span>Edit Notice</span>
                     </button>
-                  )}
-                  {viewingNotice.status === 'published' && (
                     <button
                       type="button"
-                      className={`${styles.actionBtn} ${styles.actionBtnDraft}`}
+                      className={`${styles.actionBtn} ${styles.actionBtnDelete}`}
                       onClick={() => {
                         const target = viewingNotice;
-                        handleToggleStatus(target);
+                        setViewingNotice(null);
+                        setDeleteNoticeTarget(target);
                       }}
                     >
-                      <ArrowPathIcon className={styles.actionIcon} />
-                      <span>Move to Draft</span>
+                      <TrashIcon className={styles.actionIcon} />
+                      <span>Delete</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className={`${styles.actionBtn} ${styles.actionBtnEdit}`}
-                    onClick={() => {
-                      navigate(`/admin/notices/${toShortNoticeId(viewingNotice)}/edit`);
-                    }}
-                  >
-                    <PencilSquareIcon className={styles.actionIcon} />
-                    <span>Edit Notice</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.actionBtn} ${styles.actionBtnDelete}`}
-                    onClick={() => {
-                      const target = viewingNotice;
-                      setViewingNotice(null);
-                      setDeleteNoticeTarget(target);
-                    }}
-                  >
-                    <TrashIcon className={styles.actionIcon} />
-                    <span>Delete</span>
-                  </button>
-                </>
-              )}
-              {!isAdmin &&
-                viewingNotice.status === 'published' &&
-                !acknowledgedIds.has(viewingNotice.id) && (
-                  <button
-                    type="button"
-                    className={`${styles.actionBtn} ${styles.actionBtnAcknowledge}`}
-                    onClick={() => {
-                      handleAcknowledge(viewingNotice);
-                    }}
-                  >
-                    <CheckCircleIcon className={styles.actionIcon} />
-                    <span>Acknowledge Notice</span>
-                  </button>
+                  </>
                 )}
+                {!isAdmin &&
+                  viewingNotice.status === 'published' &&
+                  !acknowledgedIds.has(viewingNotice.id) && (
+                    <button
+                      type="button"
+                      className={`${styles.actionBtn} ${styles.actionBtnAcknowledge}`}
+                      onClick={() => {
+                        handleAcknowledge(viewingNotice);
+                      }}
+                    >
+                      <CheckCircleIcon className={styles.actionIcon} />
+                      <span>Acknowledge Notice</span>
+                    </button>
+                  )}
+              </div>
             </div>
           }
         >
           <div className={styles.detailContainer}>
             <div className={styles.detailHeaderBadges}>
-              {renderPriorityBadge(viewingNotice.priority)}
-              {renderStatusBadge(viewingNotice.status)}
               <span className={styles.categoryPill}>
                 <UserGroupIcon className={styles.categoryIcon} />
                 <span>
@@ -668,11 +678,13 @@ export default function NoticesList() {
             <h3 className={styles.detailNoticeTitle}>{viewingNotice.title}</h3>
 
             <div className={styles.detailMetaGrid}>
-              <div className={styles.detailMetaCard}>
-                <span className={styles.detailMetaLabel}>
-                  <UserCircleIcon className={styles.metaIcon} />
-                  Author
-                </span>
+              <div className={`${styles.detailMetaCard} ${styles.metaCardAuthor}`}>
+                <div className={styles.metaCardTop}>
+                  <div className={`${styles.metaIconBox} ${styles.metaIconAuthor}`}>
+                    <UserCircleIcon className={styles.metaIcon} />
+                  </div>
+                  <span className={styles.detailMetaLabel}>Author</span>
+                </div>
                 <span className={styles.detailMetaValue}>
                   {(viewingNotice as any).creator_first_name
                     ? `${(viewingNotice as any).creator_first_name} ${
@@ -683,11 +695,13 @@ export default function NoticesList() {
                 </span>
               </div>
 
-              <div className={styles.detailMetaCard}>
-                <span className={styles.detailMetaLabel}>
-                  <CalendarDaysIcon className={styles.metaIcon} />
-                  Created Date
-                </span>
+              <div className={`${styles.detailMetaCard} ${styles.metaCardDate}`}>
+                <div className={styles.metaCardTop}>
+                  <div className={`${styles.metaIconBox} ${styles.metaIconDate}`}>
+                    <CalendarDaysIcon className={styles.metaIcon} />
+                  </div>
+                  <span className={styles.detailMetaLabel}>Created Date</span>
+                </div>
                 <span className={styles.detailMetaValue}>
                   {viewingNotice.createdAt || viewingNotice.created_at
                     ? new Date((viewingNotice.createdAt || viewingNotice.created_at)!).toLocaleDateString([], {
@@ -700,11 +714,13 @@ export default function NoticesList() {
               </div>
 
               {(viewingNotice.publishedAt || viewingNotice.published_at || viewingNotice.status === 'published') && (
-                <div className={styles.detailMetaCard}>
-                  <span className={styles.detailMetaLabel}>
-                    <PaperAirplaneIcon className={styles.metaIcon} />
-                    Published Time
-                  </span>
+                <div className={`${styles.detailMetaCard} ${styles.metaCardPublished}`}>
+                  <div className={styles.metaCardTop}>
+                    <div className={`${styles.metaIconBox} ${styles.metaIconPublished}`}>
+                      <PaperAirplaneIcon className={styles.metaIcon} />
+                    </div>
+                    <span className={styles.detailMetaLabel}>Published Time</span>
+                  </div>
                   <span className={styles.detailMetaValue}>
                     {viewingNotice.publishedAt || viewingNotice.published_at
                       ? new Date((viewingNotice.publishedAt || viewingNotice.published_at)!).toLocaleString([], {
@@ -727,24 +743,32 @@ export default function NoticesList() {
                 </div>
               )}
 
-              <div className={styles.detailMetaCard}>
-                <span className={styles.detailMetaLabel}>
-                  <ClockIcon className={styles.metaIcon} />
-                  Expires
-                </span>
+              <div className={`${styles.detailMetaCard} ${styles.metaCardExpires}`}>
+                <div className={styles.metaCardTop}>
+                  <div className={`${styles.metaIconBox} ${styles.metaIconExpires}`}>
+                    <ClockIcon className={styles.metaIcon} />
+                  </div>
+                  <span className={styles.detailMetaLabel}>Expiration Date</span>
+                </div>
                 <span className={styles.detailMetaValue}>
                   {viewingNotice.expiresAt || viewingNotice.expires_at
-                    ? new Date((viewingNotice.expiresAt || viewingNotice.expires_at)!).toLocaleDateString()
+                    ? new Date((viewingNotice.expiresAt || viewingNotice.expires_at)!).toLocaleDateString([], {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })
                     : 'Never'}
                 </span>
               </div>
 
               {((viewingNotice as any).department_name || viewingNotice.departmentName) && (
-                <div className={styles.detailMetaCard}>
-                  <span className={styles.detailMetaLabel}>
-                    <BuildingOffice2Icon className={styles.metaIcon} />
-                    Department
-                  </span>
+                <div className={`${styles.detailMetaCard} ${styles.metaCardDept}`}>
+                  <div className={styles.metaCardTop}>
+                    <div className={`${styles.metaIconBox} ${styles.metaIconDept}`}>
+                      <BuildingOffice2Icon className={styles.metaIcon} />
+                    </div>
+                    <span className={styles.detailMetaLabel}>Department</span>
+                  </div>
                   <span className={styles.detailMetaValue}>
                     {(viewingNotice as any).department_name || viewingNotice.departmentName}
                   </span>
@@ -752,11 +776,13 @@ export default function NoticesList() {
               )}
 
               {viewingNotice.recipientCounts && (
-                <div className={styles.detailMetaCard}>
-                  <span className={styles.detailMetaLabel}>
-                    <CheckBadgeIcon className={styles.metaIcon} />
-                    Acknowledgements
-                  </span>
+                <div className={`${styles.detailMetaCard} ${styles.metaCardAck}`}>
+                  <div className={styles.metaCardTop}>
+                    <div className={`${styles.metaIconBox} ${styles.metaIconAck}`}>
+                      <CheckBadgeIcon className={styles.metaIcon} />
+                    </div>
+                    <span className={styles.detailMetaLabel}>Acknowledgements</span>
+                  </div>
                   <span className={styles.detailMetaValue}>
                     {viewingNotice.recipientCounts.acknowledged} /{' '}
                     {viewingNotice.recipientCounts.total}
@@ -772,10 +798,21 @@ export default function NoticesList() {
             </div>
 
             <div className={styles.detailContentCard}>
-              <h4 className={styles.detailContentTitle}>Notice Content</h4>
-              <p className={styles.detailContentText}>
-                {viewingNotice.description || 'No description provided.'}
-              </p>
+              <div className={styles.detailContentHeader}>
+                <div className={styles.contentSectionIconBox}>
+                  <DocumentTextIcon className={styles.contentSectionIcon} />
+                </div>
+                <h4 className={styles.detailContentTitle}>Notice Content</h4>
+              </div>
+              <div className={styles.detailContentBody}>
+                {(viewingNotice.description || 'No description provided.')
+                  .split(/\n{2,}/)
+                  .map((paragraph, pIdx) => (
+                    <p key={pIdx} className={styles.detailContentText}>
+                      {paragraph}
+                    </p>
+                  ))}
+              </div>
             </div>
 
             {(viewingNotice.attachment || viewingNotice.image) && (
@@ -793,7 +830,7 @@ export default function NoticesList() {
                   className={styles.detailAttachmentBtn}
                 >
                   <ArrowDownTrayIcon className={styles.actionIcon} />
-                  <span>Download</span>
+                  <span>Download Attachment</span>
                 </a>
               </div>
             )}

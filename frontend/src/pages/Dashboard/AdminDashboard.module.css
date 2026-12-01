@@ -6,7 +6,7 @@
 :root {
   --dash-bg: transparent;
   --dash-card-bg: #ffffff;
-  --dash-card-border: #e2e8f0;
+  --dash-card-border: #d5dfea;
   --dash-card-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
   --dash-card-hover-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
   --dash-text-primary: #0f172a;
@@ -15,29 +15,29 @@
   --dash-subtle-bg: #f8fafc;
   --dash-subtle-border: #cbd5e1;
   --dash-track-bg: #f1f5f9;
-  --dash-track-border: #e2e8f0;
+  --dash-track-border: #d5dfea;
   --dash-table-header: #f8fafc;
   --dash-table-hover: #f1f5f9;
-  --dash-table-border: #f1f5f9;
+  --dash-table-border: #e2e8f0;
 }
 
 :global([data-theme="dark"]),
 [data-theme="dark"] {
   --dash-bg: transparent;
   --dash-card-bg: #151b28;
-  --dash-card-border: #252e3e;
+  --dash-card-border: #334155;
   --dash-card-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
   --dash-card-hover-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
   --dash-text-primary: #f8fafc;
   --dash-text-secondary: #cbd5e1;
   --dash-text-muted: #94a3b8;
   --dash-subtle-bg: #0f1420;
-  --dash-subtle-border: #27344b;
+  --dash-subtle-border: #475569;
   --dash-track-bg: #0f1420;
-  --dash-track-border: #1e2638;
+  --dash-track-border: #334155;
   --dash-table-header: #101522;
   --dash-table-hover: #192234;
-  --dash-table-border: #1e293b;
+  --dash-table-border: #2d3b50;
 }
 
 .dashboard {

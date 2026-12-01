@@ -57,19 +57,17 @@ export const canAccessTicket = async (user, ticket) => {
       ticket.status?.endsWith('.cancelled') ||
       ticket.status?.endsWith('.closed') ||
       ticket.status?.endsWith('.resolved') ||
-      ticket.status?.endsWith('.completed') ||
-      ticket.is_closed === 1 ||
-      ticket.is_deleted === 1;
+      ticket.status?.endsWith('.completed');
     if (isFinished || ticket.merged_into) return false;
 
-    if (ticket.operational_escalation_status !== 'pending_ceo') return false;
+    if (!['pending_ceo', 'executive_decided'].includes(ticket.operational_escalation_status)) return false;
 
     try {
       const [opMatch] = await pool.query(
         `SELECT 1 FROM ticket_operational_escalations
          WHERE ticket_id = ?
            AND destination = 'ceo'
-           AND status = 'pending_ceo'
+           AND status IN ('pending_ceo', 'executive_decided', 'resolved')
            AND (admin_decision = 'escalate_to_ceo' OR admin_id IS NOT NULL)
          LIMIT 1`,
         [ticket.id]
@@ -729,7 +727,7 @@ export const changeStatus = async (user, id, { status, notes }, meta = {}) => {
     if (user.role === 'staff') {
       targetStatus = 'under_review';
     } else if (user.role === 'manager') {
-      targetStatus = 'pending_approval';
+      targetStatus = ticket.routing_type === 'direct' ? 'waiting_tenant' : 'pending_approval';
     } else if (user.role === 'admin' || user.role === 'ceo') {
       targetStatus = 'waiting_tenant';
     }
@@ -2301,21 +2299,48 @@ export const approveResolution = async (user, id, notes, meta = {}, feedbackData
     );
   }
 
-  // Tier 2: Department Manager approves staff's resolution (under_review -> pending_approval)
+  // Tier 2: Department Manager approves staff's resolution (under_review -> direct: waiting_tenant | general: pending_approval)
   if (user.role === 'manager') {
-    if (ticket.status !== 'under_review') {
+    if (!['under_review', 'in_progress', 'assigned', 'collaborative', 'in_person_resolution', 'escalated'].includes(ticket.status)) {
       throw Object.assign(
-        new Error(`Department Manager can only approve tickets currently 'under_review'. Current status is '${ticket.status}'.`),
+        new Error(`Department Manager can only approve tickets currently under review, in progress, or escalated in department. Current status is '${ticket.status}'.`),
         { statusCode: 400 }
       );
     }
-    const targetStatus = 'pending_approval';
-    await ticketRepo.update(id, { status: targetStatus });
-    await logStatus(id, ticket.status, targetStatus, user, notes || 'Department Manager approved resolution; submitted for Admin verification', meta);
+    const isDirect = ticket.routing_type === 'direct';
+    const targetStatus = isDirect ? 'waiting_tenant' : 'pending_approval';
+    const updateFields = {
+      status: targetStatus,
+      operational_escalation_status: 'resolved',
+    };
+    if (isDirect) {
+      updateFields.resolved_at = now;
+      updateFields.tenant_confirmation_status = 'pending';
+    }
+    await ticketRepo.update(id, updateFields);
+    await pool.query(
+      `UPDATE ticket_operational_escalations
+       SET status = 'resolved'
+       WHERE ticket_id = :ticketId AND status IN ('pending_manager', 'collaborative', 'in_person_resolution', 'guidance_provided')`,
+      { ticketId: ticket.id }
+    ).catch(() => {});
+
+    await logStatus(
+      id,
+      ticket.status,
+      targetStatus,
+      user,
+      notes || (isDirect ? 'Department Manager approved resolution; routed directly to tenant for confirmation' : 'Department Manager approved resolution; submitted for Admin verification'),
+      meta
+    );
 
     const updated = await getTicket(user, id);
-    await notificationService.notifyManagerApprovedResolution(updated, user.id, notes);
-    auditService.logAction(user.id, 'manager_approve_resolution', 'ticket', id, meta?.ip, { notes, targetStatus }, { role: user.role, browser: meta?.browser }).catch(() => { });
+    if (isDirect) {
+      await notificationService.notifyTicketResolved(updated);
+    } else {
+      await notificationService.notifyManagerApprovedResolution(updated, user.id, notes);
+    }
+    auditService.logAction(user.id, 'manager_approve_resolution', 'ticket', id, meta?.ip, { notes, targetStatus, isDirect, routingType: ticket.routing_type }, { role: user.role, browser: meta?.browser }).catch(() => { });
     return updated;
   }
 
@@ -2487,21 +2512,48 @@ export const markResolved = async (user, id, notes, meta = {}) => {
     return updated;
   }
 
-  // Tier 2: Department Manager approves / resolves -> transitions to pending_approval (Admin Verification Pending)
+  // Tier 2: Department Manager approves / resolves -> transitions to pending_approval (Admin Verification Pending) or waiting_tenant (Direct Routing)
   if (user.role === 'manager') {
-    if (!['under_review', 'in_progress', 'assigned'].includes(ticket.status)) {
+    if (!['under_review', 'in_progress', 'assigned', 'collaborative', 'in_person_resolution', 'escalated'].includes(ticket.status)) {
       throw Object.assign(
-        new Error(`Cannot approve resolution from status '${ticket.status}'. Ticket must be under review or in progress.`),
+        new Error(`Cannot approve resolution from status '${ticket.status}'. Ticket must be under review, in progress, or escalated in department.`),
         { statusCode: 400 }
       );
     }
-    const targetStatus = 'pending_approval';
-    await ticketRepo.update(id, { status: targetStatus });
-    await logStatus(id, ticket.status, targetStatus, user, notes || 'Department Manager approved resolution; submitted for Admin verification', meta);
+    const isDirect = ticket.routing_type === 'direct';
+    const targetStatus = isDirect ? 'waiting_tenant' : 'pending_approval';
+    const updateFields = {
+      status: targetStatus,
+      operational_escalation_status: 'resolved',
+    };
+    if (isDirect) {
+      updateFields.resolved_at = now;
+      updateFields.tenant_confirmation_status = 'pending';
+    }
+    await ticketRepo.update(id, updateFields);
+    await pool.query(
+      `UPDATE ticket_operational_escalations
+       SET status = 'resolved'
+       WHERE ticket_id = :ticketId AND status IN ('pending_manager', 'collaborative', 'in_person_resolution', 'guidance_provided')`,
+      { ticketId: ticket.id }
+    ).catch(() => {});
+
+    await logStatus(
+      id,
+      ticket.status,
+      targetStatus,
+      user,
+      notes || (isDirect ? 'Department Manager marked resolved; routed directly to tenant for confirmation' : 'Department Manager approved resolution; submitted for Admin verification'),
+      meta
+    );
 
     const updated = await getTicket(user, id);
-    await notificationService.notifyManagerApprovedResolution(updated, user.id, notes);
-    auditService.logAction(user.id, 'manager_resolve_approved', 'ticket', id, meta?.ip, { targetStatus, notes }, { role: user.role, browser: meta?.browser }).catch(() => { });
+    if (isDirect) {
+      await notificationService.notifyTicketResolved(updated);
+    } else {
+      await notificationService.notifyManagerApprovedResolution(updated, user.id, notes);
+    }
+    auditService.logAction(user.id, 'manager_resolve_approved', 'ticket', id, meta?.ip, { targetStatus, notes, isDirect, routingType: ticket.routing_type }, { role: user.role, browser: meta?.browser }).catch(() => { });
     return updated;
   }
 

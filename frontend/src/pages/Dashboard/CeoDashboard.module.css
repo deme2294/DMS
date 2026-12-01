@@ -6,7 +6,7 @@
 :root {
   --ceo-bg: transparent;
   --ceo-card-bg: #ffffff;
-  --ceo-card-border: #e2e8f0;
+  --ceo-card-border: #d5dfea;
   --ceo-card-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
   --ceo-card-hover-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
   --ceo-text-primary: #0f172a;
@@ -16,7 +16,7 @@
   --ceo-subtle-border: #cbd5e1;
   --ceo-table-header: #f8fafc;
   --ceo-table-hover: #f1f5f9;
-  --ceo-table-border: #e2e8f0;
+  --ceo-table-border: #d5dfea;
   --ceo-track-bg: #e2e8f0;
   --ceo-track-border: #cbd5e1;
   --ceo-tab-bg: #f1f5f9;
@@ -29,17 +29,17 @@
 [data-theme="dark"] {
   --ceo-bg: transparent;
   --ceo-card-bg: linear-gradient(180deg, #161e2e 0%, #121824 100%);
-  --ceo-card-border: #233044;
+  --ceo-card-border: #334155;
   --ceo-card-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
   --ceo-card-hover-shadow: 0 14px 38px rgba(0, 0, 0, 0.65);
   --ceo-text-primary: #f8fafc;
   --ceo-text-secondary: #cbd5e1;
   --ceo-text-muted: #94a3b8;
   --ceo-subtle-bg: #0f1420;
-  --ceo-subtle-border: #26334a;
+  --ceo-subtle-border: #475569;
   --ceo-table-header: #0e1321;
   --ceo-table-hover: #172134;
-  --ceo-table-border: #1e293b;
+  --ceo-table-border: #2d3b50;
   --ceo-track-bg: rgba(255, 255, 255, 0.08);
   --ceo-track-border: rgba(255, 255, 255, 0.06);
   --ceo-tab-bg: #0c101b;

@@ -48,7 +48,7 @@ export default function ManagerDashboard() {
 
     fetchManagerSlaDashboard()
       .then((r) => setSlaData(r.data.data))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   if (loading) {
@@ -85,6 +85,7 @@ export default function ManagerDashboard() {
       sub: 'Total department workload',
       Icon: TicketIcon,
       gradient: 'linear-gradient(135deg, #0284c7, #2563eb)',
+      link: '/manager/tickets',
     },
     {
       label: 'Open Tickets',
@@ -92,6 +93,7 @@ export default function ManagerDashboard() {
       sub: 'Awaiting triage or assignment',
       Icon: InboxIcon,
       gradient: 'linear-gradient(135deg, #f59e0b, #d97706)',
+      link: '/manager/tickets?status=open',
     },
     {
       label: 'In Progress',
@@ -99,6 +101,7 @@ export default function ManagerDashboard() {
       sub: 'Active staff resolution',
       Icon: BoltIcon,
       gradient: 'linear-gradient(135deg, #ea580c, #c2410c)',
+      link: '/manager/tickets?status=in_progress',
     },
     {
       label: 'Resolved Tickets',
@@ -106,6 +109,7 @@ export default function ManagerDashboard() {
       sub: 'Successfully resolved',
       Icon: CheckCircleIcon,
       gradient: 'linear-gradient(135deg, #059669, #10b981)',
+      link: '/manager/tickets?status=resolved',
     },
   ];
 
@@ -167,8 +171,8 @@ export default function ManagerDashboard() {
 
       {/* ── 4 Primary Metric Stat Cards ── */}
       <div className={styles.statsGrid}>
-        {statCards.map(({ label, value, sub, Icon, gradient }) => (
-          <div key={label} className={styles.statCard}>
+        {statCards.map(({ label, value, sub, Icon, gradient, link }) => (
+          <Link key={label} to={link} className={styles.statCard} style={{ textDecoration: 'none', color: 'inherit' }}>
             <div className={styles.statCardHeader}>
               <div className={styles.statIconCapsule} style={{ background: gradient }}>
                 <Icon className={styles.statIconSvg} />
@@ -177,7 +181,7 @@ export default function ManagerDashboard() {
             <div className={styles.statValue}>{value}</div>
             <div className={styles.statLabel}>{label}</div>
             <div className={styles.statSubtitle}>{sub}</div>
-          </div>
+          </Link>
         ))}
       </div>
 
@@ -195,7 +199,7 @@ export default function ManagerDashboard() {
           </div>
 
           <div className={styles.slaGrid}>
-            <div className={`${styles.slaCard} ${styles.slaCardDanger}`}>
+            <Link to="/manager/tickets?priority=urgent" className={`${styles.slaCard} ${styles.slaCardDanger}`} style={{ textDecoration: 'none', color: 'inherit' }}>
               <div className={styles.slaIconBox} style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#dc2626' }}>
                 <ExclamationTriangleIcon style={{ width: 22, height: 22 }} />
               </div>
@@ -205,9 +209,9 @@ export default function ManagerDashboard() {
                 </div>
                 <div className={styles.slaLabel} style={{ color: '#b91c1c' }}>Overdue Tickets</div>
               </div>
-            </div>
+            </Link>
 
-            <div className={`${styles.slaCard} ${styles.slaCardWarning}`}>
+            <Link to="/manager/tickets?priority=high" className={`${styles.slaCard} ${styles.slaCardWarning}`} style={{ textDecoration: 'none', color: 'inherit' }}>
               <div className={styles.slaIconBox} style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#d97706' }}>
                 <ClockIcon style={{ width: 22, height: 22 }} />
               </div>
@@ -217,7 +221,7 @@ export default function ManagerDashboard() {
                 </div>
                 <div className={styles.slaLabel} style={{ color: '#b45309' }}>Near Deadline</div>
               </div>
-            </div>
+            </Link>
 
             <div className={`${styles.slaCard} ${styles.slaCardInfo}`}>
               <div className={styles.slaIconBox} style={{ background: 'rgba(14, 165, 233, 0.15)', color: '#0284c7' }}>
@@ -233,7 +237,7 @@ export default function ManagerDashboard() {
               </div>
             </div>
 
-            <div className={`${styles.slaCard} ${styles.slaCardSuccess}`}>
+            <Link to="/manager/matrix" className={`${styles.slaCard} ${styles.slaCardSuccess}`} style={{ textDecoration: 'none', color: 'inherit' }}>
               <div className={styles.slaIconBox} style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#059669' }}>
                 <UserGroupIcon style={{ width: 22, height: 22 }} />
               </div>
@@ -243,7 +247,7 @@ export default function ManagerDashboard() {
                 </div>
                 <div className={styles.slaLabel} style={{ color: '#047857' }}>Team Members Tracked</div>
               </div>
-            </div>
+            </Link>
           </div>
         </div>
       )}

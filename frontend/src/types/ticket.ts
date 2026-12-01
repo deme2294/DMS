@@ -37,6 +37,7 @@ export type OperationalEscalationStatus =
   | 'pending_manager'
   | 'pending_admin'
   | 'pending_ceo'
+  | 'executive_decided'
   | 'guidance_provided'
   | 'reassigned'
   | 'collaborative'

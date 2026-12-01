@@ -185,6 +185,7 @@
 .queueStatsCapsule {
   display: flex;
   align-items: center;
+  justify-content: space-around;
   gap: 12px;
   background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(12px);
@@ -192,12 +193,16 @@
   border: 1px solid rgba(255, 255, 255, 0.15);
   padding: 8px 16px;
   border-radius: 12px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .queueStatItem {
   display: flex;
   flex-direction: column;
   align-items: center;
+  flex: 1 1 auto;
+  min-width: 60px;
 }
 
 .queueStatVal {
@@ -214,12 +219,14 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-top: 2px;
+  white-space: nowrap;
 }
 
 .queueStatDivider {
   width: 1px;
   height: 24px;
   background: rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
 }
 
 /* ── Interactive Workflow Stepper ── */
@@ -235,11 +242,90 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 @media (max-width: 860px) {
+  .bannerTop {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .bannerLeft {
+    max-width: 100%;
+    align-items: flex-start;
+  }
+
+  .bannerRight {
+    width: 100%;
+  }
+
+  .queueStatsCapsule {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-evenly;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
   .stepperContainer {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .roleScopeBanner {
+    padding: 16px 14px;
+    border-radius: 14px;
+  }
+
+  .bannerIconCard {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+  }
+
+  .bannerTitle {
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+
+  .bannerDesc {
+    font-size: 0.78rem;
+  }
+
+  .queueStatsCapsule {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .queueStatDivider {
+    display: none;
+  }
+
+  .queueStatItem {
+    min-width: 0;
+    text-align: center;
+  }
+
+  .queueStatVal {
+    font-size: 1rem;
+  }
+
+  .queueStatLabel {
+    font-size: 0.6rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stepperContainer {
+    grid-template-columns: 1fr;
+    padding: 10px 12px;
   }
 }
 

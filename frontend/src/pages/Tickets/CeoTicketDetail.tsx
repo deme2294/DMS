@@ -1783,7 +1783,7 @@ export default function CeoTicketDetail() {
                   </div>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
+              <div style={{ display: 'flex', gap: '12px', marginTop: '10px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className={styles.btnApprove}
@@ -2408,7 +2408,7 @@ export default function CeoTicketDetail() {
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
             <button
               type="button"
               className={styles.modalCancelBtn}

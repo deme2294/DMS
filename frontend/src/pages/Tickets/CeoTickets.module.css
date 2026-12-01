@@ -3943,7 +3943,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 20px;
+  padding: 16px 20px;
   border-radius: 12px;
   margin-bottom: 20px;
   background: linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, rgba(245, 158, 11, 0.08) 100%);
@@ -3953,6 +3953,9 @@
   font-size: 0.88rem;
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(239, 68, 68, 0.08);
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 :global([data-theme="dark"]) .executiveListBanner,
@@ -3962,6 +3965,50 @@
   border-left-color: #f87171 !important;
   color: #fca5a5 !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+}
+
+.executiveBannerText {
+  flex: 1 1 280px;
+  line-height: 1.55;
+  color: inherit;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.executiveBannerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid #38bdf8 !important;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3) !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.executiveBannerBtn:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%) !important;
+  border-color: #7dd3fc !important;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.45) !important;
+  transform: translateY(-1px);
+}
+
+:global([data-theme="dark"]) .executiveBannerBtn,
+[data-theme="dark"] .executiveBannerBtn {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+  color: #ffffff !important;
+  border-color: #38bdf8 !important;
 }
 
 .pagination {
@@ -4837,12 +4884,15 @@
   border: 1px solid #bfdbfe !important;
   transition: all 0.2s ease;
   white-space: nowrap;
-  max-width: 240px;
+  max-width: 100%;
+  width: fit-content;
   cursor: pointer;
   font-family: inherit;
   line-height: normal;
   text-align: left;
   outline: none;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tenantEmailLink .contactIconSmall,
@@ -4898,11 +4948,14 @@
   background: #f1f5f9 !important;
   border: 1px solid #cbd5e1 !important;
   white-space: nowrap;
-  max-width: 240px;
+  max-width: 100%;
+  width: fit-content;
   cursor: default;
   font-family: inherit;
   line-height: normal;
   text-align: left;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tenantEmailReadOnly .contactIconSmall {
@@ -4943,10 +4996,14 @@
   border: 1px solid #a7f3d0 !important;
   transition: all 0.2s ease;
   white-space: nowrap;
+  max-width: 100%;
+  width: fit-content;
   font-family: inherit;
   line-height: normal;
   text-align: left;
   outline: none;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tenantPhoneLink:hover,
@@ -4978,11 +5035,14 @@
   background: #f1f5f9 !important;
   border: 1px solid #cbd5e1 !important;
   white-space: nowrap;
-  max-width: 240px;
+  max-width: 100%;
+  width: fit-content;
   cursor: default;
   font-family: inherit;
   line-height: normal;
   text-align: left;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tenantPhoneReadOnly .contactIconSmall {
@@ -5241,6 +5301,30 @@
     gap: 14px;
   }
 
+  .executiveListBanner {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+    padding: 14px 16px !important;
+  }
+
+  .executiveBannerText {
+    width: 100% !important;
+    flex: none !important;
+  }
+
+  .executiveBannerBtn {
+    width: 100% !important;
+    display: flex !important;
+    white-space: normal !important;
+    text-align: center !important;
+    justify-content: center !important;
+    padding: 11px 16px !important;
+    box-sizing: border-box !important;
+    font-size: 0.88rem !important;
+    line-height: 1.4 !important;
+  }
+
   .statGrid,
   .statsGrid {
     grid-template-columns: repeat(2, 1fr) !important;
@@ -5266,6 +5350,21 @@
     padding: 10px 6px;
   }
 
+  .executiveListBanner {
+    padding: 12px 14px !important;
+    gap: 12px !important;
+  }
+
+  .executiveBannerText {
+    font-size: 0.84rem !important;
+    line-height: 1.5 !important;
+  }
+
+  .executiveBannerBtn {
+    padding: 10px 14px !important;
+    font-size: 0.82rem !important;
+  }
+
   .statGrid,
   .statsGrid {
     grid-template-columns: 1fr !important;
@@ -5289,6 +5388,16 @@
 @media (max-width: 360px) {
   .page {
     padding: 8px 4px;
+  }
+
+  .executiveListBanner {
+    padding: 10px 12px !important;
+    border-radius: 10px !important;
+  }
+
+  .executiveBannerBtn {
+    font-size: 0.78rem !important;
+    padding: 9px 12px !important;
   }
 
   .filtersCard {

@@ -6,7 +6,7 @@
 :root {
   --staff-bg: transparent;
   --staff-card-bg: #ffffff;
-  --staff-card-border: #e2e8f0;
+  --staff-card-border: #d5dfea;
   --staff-card-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
   --staff-card-hover-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
   --staff-text-primary: #0f172a;
@@ -16,24 +16,24 @@
   --staff-subtle-border: #cbd5e1;
   --staff-table-header: #f8fafc;
   --staff-table-hover: #f1f5f9;
-  --staff-table-border: #f1f5f9;
+  --staff-table-border: #e2e8f0;
 }
 
 :global([data-theme="dark"]),
 [data-theme="dark"] {
   --staff-bg: transparent;
   --staff-card-bg: #151b28;
-  --staff-card-border: #252e3e;
+  --staff-card-border: #334155;
   --staff-card-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
   --staff-card-hover-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
   --staff-text-primary: #f8fafc;
   --staff-text-secondary: #cbd5e1;
   --staff-text-muted: #94a3b8;
   --staff-subtle-bg: #0f1420;
-  --staff-subtle-border: #27344b;
+  --staff-subtle-border: #475569;
   --staff-table-header: #101522;
   --staff-table-hover: #192234;
-  --staff-table-border: #1e293b;
+  --staff-table-border: #2d3b50;
 }
 
 .dashboard {

@@ -62,30 +62,46 @@ interface SidebarProps {
   onToggleCollapse?: () => void;
 }
 
-const ROLE_INFO: Record<string, { portalTitle: string; roleLabel: string; Icon: React.ComponentType<{ className?: string }> }> = {
+const ROLE_INFO: Record<string, {
+  portalTitle: string;
+  roleLabel: string;
+  roleBadgeClass: string;
+  dotColor: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = {
   ceo: {
     portalTitle: 'Executive Suite',
     roleLabel: 'Chief Executive',
+    roleBadgeClass: styles.roleBadgeCeo,
+    dotColor: '#fbbf24',
     Icon: CrownIcon,
   },
   admin: {
     portalTitle: 'Admin Portal',
     roleLabel: 'Administrator',
+    roleBadgeClass: styles.roleBadgeAdmin,
+    dotColor: '#38bdf8',
     Icon: Cog6ToothIcon,
   },
   manager: {
     portalTitle: 'Manager Portal',
     roleLabel: 'Department Manager',
+    roleBadgeClass: styles.roleBadgeManager,
+    dotColor: '#34d399',
     Icon: ClipboardDocumentCheckIcon,
   },
   staff: {
     portalTitle: 'Staff Workspace',
     roleLabel: 'Support Agent',
+    roleBadgeClass: styles.roleBadgeStaff,
+    dotColor: '#2dd4bf',
     Icon: HeadsetIcon,
   },
   tenant: {
     portalTitle: 'Tenant Portal',
     roleLabel: 'Client Organization',
+    roleBadgeClass: styles.roleBadgeTenant,
+    dotColor: '#c084fc',
     Icon: BuildingOffice2Icon,
   },
 };
@@ -238,6 +254,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ? (user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.username)
     : 'System User';
 
+  const subtitleText = useMemo(() => {
+    if (!user) return roleConfig.roleLabel;
+
+    const normName = userDisplayName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normRole = roleConfig.roleLabel.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normUserRole = (user.role || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    const isDuplicate =
+      normName === normRole ||
+      normName === normUserRole ||
+      normName.includes(normRole) ||
+      normRole.includes(normName) ||
+      (normName.includes('dept') && (normRole.includes('department') || normRole.includes('manager'))) ||
+      (normName.includes('manager') && normRole.includes('manager')) ||
+      (normName.includes('admin') && normRole.includes('admin')) ||
+      (normName.includes('ceo') && (normRole.includes('ceo') || normRole.includes('executive'))) ||
+      (normName.includes('staff') && (normRole.includes('staff') || normRole.includes('agent'))) ||
+      (normName.includes('tenant') && (normRole.includes('tenant') || normRole.includes('client')));
+
+    if (isDuplicate) {
+      if ((user as any).department?.name) {
+        return (user as any).department.name;
+      }
+      return 'Active';
+    }
+
+    return roleConfig.roleLabel;
+  }, [user, userDisplayName, roleConfig.roleLabel]);
+
   return (
     <>
       {isOpenMobile && (
@@ -248,183 +293,181 @@ export const Sidebar: React.FC<SidebarProps> = ({
         />
       )}
       <aside className={`${styles.sidebar} ${isCollapsed ? styles.sidebarCollapsed : ''} ${isOpenMobile ? styles.sidebarOpen : ''}`}>
-      {/* ── Brand Header with Ethiopian IT Park Logo ── */}
-      <div className={styles.brandContainer}>
-        {isOpenMobile && (
-          <button
-            type="button"
-            className={styles.mobileDrawerCloseBtn}
-            onClick={onCloseMobile}
-            aria-label="Close navigation sidebar"
-            title="Close navigation"
-          >
-            <XMarkIcon style={{ width: 22, height: 22 }} />
-          </button>
-        )}
-        <div className={styles.logoLink} title="Ethiopian IT Park — Help Desk Management System">
-          <img
-            src="/logo-white.png"
-            alt="Ethiopian IT Park Logo"
-            className={styles.brandLogoImg}
-          />
-        </div>
-
-        {/* ── Department / Organization Information Badge ── */}
-        {user?.departments && user.departments.length > 0 ? (
-          <div
-            className={styles.deptSidebarPill}
-            title={`Assigned Department: ${user.departments.map((d) => d.name).join(', ')}`}
-          >
-            <BuildingOffice2Icon className={styles.deptSidebarIcon} />
-            <span className={styles.deptSidebarText}>{user.departments[0].name}</span>
-            {user.departments.length > 1 && (
-              <span className={styles.deptCountTag}>+{user.departments.length - 1}</span>
-            )}
-          </div>
-        ) : role === 'admin' ? (
-          <div className={styles.deptSidebarPill} title="Central Administration — Full System Scope">
-            <BuildingOffice2Icon className={styles.deptSidebarIcon} />
-            <span className={styles.deptSidebarText}>Central Administration</span>
-          </div>
-        ) : role === 'ceo' ? (
-          <div className={styles.deptSidebarPill} title="Executive Directorate — Enterprise Scope">
-            <BuildingOffice2Icon className={styles.deptSidebarIcon} />
-            <span className={styles.deptSidebarText}>Executive Directorate</span>
-          </div>
-        ) : user?.tenantName ? (
-          <div className={styles.deptSidebarPill} title={`Organization: ${user.tenantName}`}>
-            <BuildingOffice2Icon className={styles.deptSidebarIcon} />
-            <span className={styles.deptSidebarText}>{user.tenantName}</span>
-          </div>
-        ) : null}
-      </div>
-
-      {/* ── Navigation Items (All Elements Displayed & Smoothly Scrollable) ── */}
-      <nav className={styles.nav}>
-        {!isCollapsed && sections.length > 1 && (
-          <div className={styles.navQuickToolbar}>
-            <span className={styles.navTotalCountBadge}>
-              {sections.reduce((acc, s) => acc + s.items.filter((item) => !item.permission || can(item.permission)).length, 0)} items
-            </span>
+        {/* ── Brand Header with Ethiopian IT Park Logo ── */}
+        <div className={styles.brandContainer}>
+          {isOpenMobile && (
             <button
               type="button"
-              className={styles.toggleAllBtn}
-              onClick={toggleAllSections}
-              title={allExpanded ? 'Collapse all menu groups' : 'Expand all menu groups to show all items'}
+              className={styles.mobileDrawerCloseBtn}
+              onClick={onCloseMobile}
+              aria-label="Close navigation sidebar"
+              title="Close navigation"
             >
-              <span>{allExpanded ? 'Collapse All' : 'Expand All'}</span>
+              <XMarkIcon style={{ width: 22, height: 22 }} />
             </button>
+          )}
+          <div className={styles.logoLink} title="Ethiopian IT Park — Help Desk Management System">
+            <img
+              src="/logo-white.png"
+              alt="Ethiopian IT Park Logo"
+              className={styles.brandLogoImg}
+            />
           </div>
-        )}
 
-        {sections.map((section, sIdx) => {
-          const visibleItems = section.items.filter((item) => !item.permission || can(item.permission));
-          if (!visibleItems.length) return null;
-
-          const hasActiveItem = visibleItems.some((item) => item.path === activeItemPath);
-
-          // In collapsed sidebar all icons are shown; in normal sidebar accordion only the expanded section is open
-          const isOpen = isCollapsed ? true : Boolean(expandedSections[sIdx]);
-
-          return (
-            <div key={sIdx} className={styles.section}>
-              {section.title && (
-                <button
-                  type="button"
-                  className={`${styles.sectionHeaderBtn} ${isOpen ? styles.sectionHeaderBtnOpen : ''} ${
-                    hasActiveItem ? styles.sectionHeaderHasActive : ''
-                  }`}
-                  onClick={() => handleToggleSection(sIdx)}
-                  aria-expanded={isOpen}
-                  title={`${isOpen ? 'Collapse' : 'Expand'} ${section.title} section (${visibleItems.length} items)`}
-                >
-                  <div className={styles.sectionHeaderLeft}>
-                    <span className={styles.sectionIconBadge}>
-                      {React.createElement(getSectionIcon(section.title), { className: styles.sectionIconSvg })}
-                    </span>
-                    <span className={styles.sectionLabelText}>{section.title}</span>
-                  </div>
-
-                  <div className={styles.sectionHeaderRight}>
-                    {hasActiveItem && !isOpen && (
-                      <span className={styles.activeGroupDot} title="Current active page is in this section" />
-                    )}
-                    <span className={styles.sectionItemCountBadge}>
-                      {visibleItems.length}
-                    </span>
-                    <span className={styles.chevronPill}>
-                      <ChevronDownIcon
-                        className={`${styles.sectionChevron} ${isOpen ? styles.sectionChevronOpen : ''}`}
-                      />
-                    </span>
-                  </div>
-                </button>
+          {/* ── Department / Organization Information Badge ── */}
+          {user?.departments && user.departments.length > 0 ? (
+            <div
+              className={styles.deptSidebarPill}
+              title={`Assigned Department: ${user.departments.map((d) => d.name).join(', ')}`}
+            >
+              <BuildingOffice2Icon className={styles.deptSidebarIcon} />
+              <span className={styles.deptSidebarText}>{user.departments[0].name}</span>
+              {user.departments.length > 1 && (
+                <span className={styles.deptCountTag}>+{user.departments.length - 1}</span>
               )}
-
-              <div
-                className={`${styles.sectionItemsWrapper} ${
-                  isOpen ? styles.sectionItemsWrapperOpen : ''
-                }`}
-              >
-                <div className={styles.sectionItemsInner}>
-                  {visibleItems.map((item) => {
-                    const isActive = item.path === activeItemPath;
-                    return (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        onClick={onCloseMobile}
-                        className={`${styles.navItem} ${isActive ? styles.active : ''}`}
-                        title={item.label}
-                      >
-                        <span className={styles.navIconBox}>
-                          <SidebarIcon label={item.label} path={item.path} className={styles.navIconSvg} />
-                        </span>
-                        <span className={styles.navLabel}>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {sIdx < sections.length - 1 && <div className={styles.divider} />}
             </div>
-          );
-        })}
-      </nav>
-
-      {/* ── Bottom User Card with Sidebar Collapse Button ── */}
-      <div className={styles.bottomCard}>
-        <div className={styles.userInfoGroup} title={`${userDisplayName} (${roleConfig.roleLabel})`}>
-          <div className={styles.userAvatar}>
-            {getInitials()}
-          </div>
-          <div className={styles.userDetails}>
-            <span className={styles.userNameText} title={userDisplayName}>
-              {userDisplayName}
-            </span>
-            <div className={styles.userStatusRow}>
-              <span className={styles.userStatusDot} />
-              <span>{roleConfig.roleLabel}</span>
+          ) : role === 'admin' ? (
+            <div className={styles.deptSidebarPill} title="Central Administration — Full System Scope">
+              <BuildingOffice2Icon className={styles.deptSidebarIcon} />
+              <span className={styles.deptSidebarText}>Central Administration</span>
             </div>
-          </div>
+          ) : role === 'ceo' ? (
+            <div className={styles.deptSidebarPill} title="Executive Directorate — Enterprise Scope">
+              <BuildingOffice2Icon className={styles.deptSidebarIcon} />
+              <span className={styles.deptSidebarText}>Executive Directorate</span>
+            </div>
+          ) : user?.tenantName ? (
+            <div className={styles.deptSidebarPill} title={`Organization: ${user.tenantName}`}>
+              <BuildingOffice2Icon className={styles.deptSidebarIcon} />
+              <span className={styles.deptSidebarText}>{user.tenantName}</span>
+            </div>
+          ) : null}
         </div>
 
-        <button
-          type="button"
-          className={styles.collapseToggleBtn}
-          onClick={handleToggleCollapse}
-          title={isCollapsed ? 'Expand sidebar navigation' : 'Collapse sidebar navigation'}
-          aria-label={isCollapsed ? 'Expand sidebar navigation' : 'Collapse sidebar navigation'}
-        >
-          {isCollapsed ? (
-            <ChevronDoubleRightIcon className={styles.collapseIcon} />
-          ) : (
-            <ChevronDoubleLeftIcon className={styles.collapseIcon} />
+        {/* ── Navigation Items (All Elements Displayed & Smoothly Scrollable) ── */}
+        <nav className={styles.nav}>
+          {!isCollapsed && sections.length > 1 && (
+            <div className={styles.navQuickToolbar}>
+              <span className={styles.navTotalCountBadge}>
+                {sections.reduce((acc, s) => acc + s.items.filter((item) => !item.permission || can(item.permission)).length, 0)} items
+              </span>
+              <button
+                type="button"
+                className={styles.toggleAllBtn}
+                onClick={toggleAllSections}
+                title={allExpanded ? 'Collapse all menu groups' : 'Expand all menu groups to show all items'}
+              >
+                <span>{allExpanded ? 'Collapse All' : 'Expand All'}</span>
+              </button>
+            </div>
           )}
-        </button>
-      </div>
-    </aside>
+
+          {sections.map((section, sIdx) => {
+            const visibleItems = section.items.filter((item) => !item.permission || can(item.permission));
+            if (!visibleItems.length) return null;
+
+            const hasActiveItem = visibleItems.some((item) => item.path === activeItemPath);
+
+            // In collapsed sidebar all icons are shown; in normal sidebar accordion only the expanded section is open
+            const isOpen = isCollapsed ? true : Boolean(expandedSections[sIdx]);
+
+            return (
+              <div key={sIdx} className={styles.section}>
+                {section.title && (
+                  <button
+                    type="button"
+                    className={`${styles.sectionHeaderBtn} ${isOpen ? styles.sectionHeaderBtnOpen : ''} ${hasActiveItem ? styles.sectionHeaderHasActive : ''
+                      }`}
+                    onClick={() => handleToggleSection(sIdx)}
+                    aria-expanded={isOpen}
+                    title={`${isOpen ? 'Collapse' : 'Expand'} ${section.title} section (${visibleItems.length} items)`}
+                  >
+                    <div className={styles.sectionHeaderLeft}>
+                      <span className={styles.sectionIconBadge}>
+                        {React.createElement(getSectionIcon(section.title), { className: styles.sectionIconSvg })}
+                      </span>
+                      <span className={styles.sectionLabelText}>{section.title}</span>
+                    </div>
+
+                    <div className={styles.sectionHeaderRight}>
+                      {hasActiveItem && !isOpen && (
+                        <span className={styles.activeGroupDot} title="Current active page is in this section" />
+                      )}
+                      <span className={styles.sectionItemCountBadge}>
+                        {visibleItems.length}
+                      </span>
+                      <span className={styles.chevronPill}>
+                        <ChevronDownIcon
+                          className={`${styles.sectionChevron} ${isOpen ? styles.sectionChevronOpen : ''}`}
+                        />
+                      </span>
+                    </div>
+                  </button>
+                )}
+
+                <div
+                  className={`${styles.sectionItemsWrapper} ${isOpen ? styles.sectionItemsWrapperOpen : ''
+                    }`}
+                >
+                  <div className={styles.sectionItemsInner}>
+                    {visibleItems.map((item) => {
+                      const isActive = item.path === activeItemPath;
+                      return (
+                        <Link
+                          key={item.path}
+                          to={item.path}
+                          onClick={onCloseMobile}
+                          className={`${styles.navItem} ${isActive ? styles.active : ''}`}
+                          title={item.label}
+                        >
+                          <span className={styles.navIconBox}>
+                            <SidebarIcon label={item.label} path={item.path} className={styles.navIconSvg} />
+                          </span>
+                          <span className={styles.navLabel}>{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {sIdx < sections.length - 1 && <div className={styles.divider} />}
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* ── Bottom User Card with Sidebar Collapse Button ── */}
+        <div className={styles.bottomCard}>
+          <div className={styles.userInfoGroup} title={`${userDisplayName} • ${subtitleText}`}>
+            <div className={`${styles.userAvatar} ${styles[`avatar_${role}`] || ''}`}>
+              {getInitials()}
+            </div>
+            <div className={styles.userDetails}>
+              <span className={styles.userNameText} title={userDisplayName}>
+                {userDisplayName}
+              </span>
+              <div className={`${styles.userStatusRow} ${roleConfig.roleBadgeClass || ''}`}>
+                <span className={styles.userStatusDot} style={{ background: roleConfig.dotColor }} />
+                <span className={styles.roleLabelText} title={subtitleText}>{subtitleText}</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className={styles.collapseToggleBtn}
+            onClick={handleToggleCollapse}
+            title={isCollapsed ? 'Expand sidebar navigation' : 'Collapse sidebar navigation'}
+            aria-label={isCollapsed ? 'Expand sidebar navigation' : 'Collapse sidebar navigation'}
+          >
+            {isCollapsed ? (
+              <ChevronDoubleRightIcon className={styles.collapseIcon} />
+            ) : (
+              <ChevronDoubleLeftIcon className={styles.collapseIcon} />
+            )}
+          </button>
+        </div>
+      </aside>
     </>
   );
 };

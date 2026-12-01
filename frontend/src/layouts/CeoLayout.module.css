@@ -264,7 +264,7 @@
 }
 
 .hamburgerBtn {
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
   width: 36px;

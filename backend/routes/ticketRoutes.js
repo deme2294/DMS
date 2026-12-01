@@ -286,6 +286,18 @@ router.post(
   operationalController.ceoReview
 );
 
+router.post(
+  '/:id/operational-escalation/:escalationId/announce-executive-decision',
+  requireRole('admin', 'ceo'),
+  [
+    idParam(),
+    param('escalationId').notEmpty(),
+    body('announcementMessage').optional({ nullable: true }),
+    validate,
+  ],
+  operationalController.announceExecutiveDecision
+);
+
 router.get(
   '/:id/sla-escalations',
   authorize('tickets.read'),

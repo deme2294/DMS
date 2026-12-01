@@ -56,11 +56,28 @@ export const requestOperationalEscalation = async (
   const targetDestination = (user.role === 'staff') ? 'manager' : ((user.role === 'manager' || destination === 'admin') ? 'admin' : 'manager');
   const newOpStatus = targetDestination === 'admin' ? 'pending_admin' : 'pending_manager';
 
+  // Ensure department_id is resolved so department manager immediately gets the ticket
+  let effectiveDeptId = ticket.department_id || null;
+  if (!effectiveDeptId && user.role === 'staff') {
+    const [staffDept] = await pool.query(
+      'SELECT department_id FROM user_departments WHERE user_id = :userId LIMIT 1',
+      { userId: user.id }
+    );
+    if (staffDept.length > 0 && staffDept[0].department_id) {
+      effectiveDeptId = staffDept[0].department_id;
+      // Also update ticket's department_id
+      await pool.query(
+        'UPDATE tickets SET department_id = :deptId, current_department_id = :deptId WHERE id = :id',
+        { deptId: effectiveDeptId, id: ticket.id }
+      ).catch(() => {});
+    }
+  }
+
   // 5. Create operational escalation record
   const escalation = await operationalRepo.create({
     ticketId: ticket.id,
     requestingUserId: user.id,
-    departmentId: ticket.department_id || null,
+    departmentId: effectiveDeptId,
     escalationReason: escalationReason.trim(),
     problemDescription: problemDescription.trim(),
     actionsAttempted: actionsAttempted.trim(),
@@ -593,15 +610,15 @@ export const reviewByCeo = async (
     admin_decision: 'approved',
     admin_notes: formattedCeoNotes,
     admin_decided_at: new Date(),
-    status: 'resolved',
+    status: 'executive_decided',
   };
 
   await operationalRepo.update(escalationId, updateFields);
 
-  // Update tickets table: escalation resolved by CEO directive
+  // Update tickets table: escalation status set to executive_decided awaiting administration announcement to tenant
   await pool.query(
     `UPDATE tickets
-     SET operational_escalation_status = 'resolved',
+     SET operational_escalation_status = 'executive_decided',
          operational_escalation_reason = :reason,
          updated_at = NOW()
      WHERE id = :id`,
@@ -643,7 +660,7 @@ export const reviewByCeo = async (
     fromStatus: ticket.status,
     toStatus: ticket.status,
     changedBy: user.id,
-    notes: `Executive Officer Directive: ${decision}. Directives provided to ${targetLabel}.`,
+    notes: `Executive Officer Directive: ${decision}. Ruling issued for ${targetLabel}. Awaiting administrative announcement.`,
     role: user.role,
   }).catch(() => { });
 
@@ -667,10 +684,95 @@ export const reviewByCeo = async (
 
   broadcastTicketEvent(ticket.id, 'ticket:updated', {
     ticketId: ticket.id,
-    operationalEscalationStatus: 'resolved',
+    operationalEscalationStatus: 'executive_decided',
   });
 
   return operationalRepo.findById(escalationId);
+};
+
+export const announceExecutiveDecision = async (
+  user,
+  ticketId,
+  escalationId,
+  { announcementMessage },
+  meta = {}
+) => {
+  if (user.role !== 'admin' && user.role !== 'ceo') {
+    throw Object.assign(new Error('Only Administration or Executive can announce the executive decision'), { statusCode: 403 });
+  }
+
+  const ticket = await ticketRepo.findById(ticketId);
+  if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
+
+  const escalation = await operationalRepo.findById(escalationId);
+  if (!escalation || escalation.ticket_id !== ticket.id) {
+    throw Object.assign(new Error('Operational escalation record not found'), { statusCode: 404 });
+  }
+
+  const messageText = announcementMessage?.trim() || escalation.admin_notes || 'The Executive Directorate has concluded the review and rendered an official ruling on this incident.';
+
+  // 1. Post official public announcement to ticket timeline
+  await pool.query(
+    `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at)
+     VALUES (:replyId, :ticketId, :userId, :message, 'public', NOW())`,
+    {
+      replyId: uuidv4(),
+      ticketId: ticket.id,
+      userId: user.id,
+      message: `🏛️ **Official Executive Decision Announced by Administration**\n\n${messageText}\n\n*Tenant may now review the official decision and confirm issue resolution.*`,
+    }
+  );
+
+  // 2. Transition ticket to waiting_tenant for tenant confirmation
+  await pool.query(
+    `UPDATE tickets
+     SET status = 'waiting_tenant',
+         resolved_at = COALESCE(resolved_at, NOW()),
+         tenant_confirmation_status = 'pending',
+         operational_escalation_status = 'resolved',
+         updated_at = NOW()
+     WHERE id = :id`,
+    { id: ticket.id }
+  );
+
+  // 3. Update escalation record
+  await operationalRepo.update(escalationId, {
+    status: 'resolved',
+  });
+
+  // 4. Log status history
+  await ticketRepo.logStatusHistory({
+    id: uuidv4(),
+    ticketId: ticket.id,
+    fromStatus: ticket.status,
+    toStatus: 'waiting_tenant',
+    changedBy: user.id,
+    notes: `Executive decision officially announced to tenant by ${user.first_name || 'Admin'}. Ticket routed to tenant for confirmation.`,
+    role: user.role,
+  }).catch(() => {});
+
+  // 5. Audit log
+  await auditService.logAction(
+    user.id,
+    'announce_executive_decision',
+    'ticket',
+    ticket.id,
+    meta?.ip,
+    { escalationId, announcementMessage: messageText },
+    { role: user.role, browser: meta?.browser }
+  ).catch(() => {});
+
+  // 6. Notify Tenant and Team via in-app & email
+  const updatedTicket = await ticketRepo.findById(ticket.id);
+  await notificationService.notifyExecutiveDecisionAnnounced(updatedTicket, user, messageText).catch(() => {});
+
+  broadcastTicketEvent(ticket.id, 'ticket:updated', {
+    ticketId: ticket.id,
+    status: 'waiting_tenant',
+    operationalEscalationStatus: 'resolved',
+  });
+
+  return { ticket: updatedTicket, message: messageText };
 };
 
 export const getOperationalEscalations = async (user, ticketId) => {
