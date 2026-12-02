@@ -23,7 +23,7 @@ export default function UserDropdown() {
   const handleLogout = async () => {
     setOpen(false);
     await logout();
-    navigate('/login');
+    navigate('/login', { replace: true, state: null });
   };
 
   const getProfilePath = () => {

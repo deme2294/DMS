@@ -260,7 +260,7 @@ export default function CeoUserList() {
             render: (row) => (
               <div className={styles.userCell}>
                 {row.profileImage && (
-                  <img src={`http://localhost:5000${row.profileImage}`} alt="" />
+                  <img src={`http://localhost:5005${row.profileImage}`} alt="" />
                 )}
                 <span>{row.firstName} {row.lastName}</span>
               </div>

@@ -9,6 +9,21 @@ import {
 } from '../services/imageComparisonService.js';
 import fs from 'fs';
 
+const isSecureCookie = (req) => {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  const forwardedProto = (req.headers['x-forwarded-proto'] || '').toString().split(',')[0].trim().toLowerCase();
+  return Boolean(req.secure || forwardedProto === 'https');
+};
+
+const getAuthCookieOptions = (req, maxAge) => ({
+  httpOnly: true,
+  secure: isSecureCookie(req),
+  sameSite: 'lax',
+  path: '/',
+  ...(maxAge !== undefined ? { maxAge } : {}),
+});
+
 export const login = async (req, res, next) => {
   try {
     const rawIdentifier = req.body.identifier ?? req.body.username ?? req.body.email ?? '';
@@ -22,19 +37,17 @@ export const login = async (req, res, next) => {
       userAgent: req.headers['user-agent'],
     });
 
-    res.cookie('accessToken', result.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: rememberMe ? 7 * 24 * 60 * 60 * 1000 : undefined,
-    });
+    res.cookie(
+      'accessToken',
+      result.accessToken,
+      getAuthCookieOptions(req, rememberMe ? 7 * 24 * 60 * 60 * 1000 : undefined)
+    );
 
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: rememberMe ? 7 * 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie(
+      'refreshToken',
+      result.refreshToken,
+      getAuthCookieOptions(req, 7 * 24 * 60 * 60 * 1000)
+    );
 
     res.status(HTTP.OK).json({
       success: true,
@@ -52,12 +65,11 @@ export const refreshToken = async (req, res, next) => {
     const token = req.body.refreshToken || req.cookies.refreshToken;
     const tokens = await authService.refresh(token);
 
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie(
+      'refreshToken',
+      tokens.refreshToken,
+      getAuthCookieOptions(req, 7 * 24 * 60 * 60 * 1000)
+    );
 
     res.status(HTTP.OK).json({ success: true, data: tokens });
   } catch (err) {
@@ -69,8 +81,9 @@ export const logout = async (req, res, next) => {
   try {
     const token = req.body.refreshToken || req.cookies.refreshToken;
     await authService.logout(token, req.user?.id, req.ip);
-    res.clearCookie('accessToken');
-    res.clearCookie('refreshToken');
+    const clearOpts = getAuthCookieOptions(req);
+    res.clearCookie('accessToken', clearOpts);
+    res.clearCookie('refreshToken', clearOpts);
     res.status(HTTP.OK).json({ success: true, message: 'Logged out' });
   } catch (err) {
     next(err);
@@ -97,7 +110,7 @@ export const checkMyProfileImage = async (req, res, next) => {
     if (fs.existsSync(req.file.path)) {
       try {
         await fs.promises.unlink(req.file.path);
-      } catch {}
+      } catch { }
     }
 
     if (!result.isUnique) {
@@ -116,7 +129,7 @@ export const checkMyProfileImage = async (req, res, next) => {
     });
   } catch (err) {
     if (req.file && fs.existsSync(req.file.path)) {
-      try { await fs.promises.unlink(req.file.path); } catch {}
+      try { await fs.promises.unlink(req.file.path); } catch { }
     }
     next(err);
   }
@@ -160,7 +173,7 @@ export const updateMyProfile = async (req, res, next) => {
     res.status(HTTP.OK).json({ success: true, message: 'Profile updated successfully', data: user });
   } catch (err) {
     if (req.file && fs.existsSync(req.file.path)) {
-      try { await fs.promises.unlink(req.file.path); } catch {}
+      try { await fs.promises.unlink(req.file.path); } catch { }
     }
     next(err);
   }
@@ -178,4 +191,4 @@ export const updateMyTheme = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-};
+};

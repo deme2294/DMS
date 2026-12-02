@@ -1,0 +1,102 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "networking.istio.io/v1",
+      "kind": "VirtualService",
+      "metadata": {
+        "name": "frontend",
+        "namespace": "eitpc-hdms"
+      },
+      "spec": {
+        "hosts": [
+          "hdms.sandbox.eitpc"
+        ],
+        "gateways": [
+          "istio-system/internal"
+        ],
+        "http": [
+          {
+            "match": [
+              {
+                "uri": {
+                  "prefix": "/api/"
+                }
+              }
+            ],
+            "route": [
+              {
+                "destination": {
+                  "host": "backend.eitpc-hdms.svc.cluster.local",
+                  "port": {
+                    "number": 5005
+                  }
+                }
+              }
+            ],
+            "timeout": "300s"
+          },
+          {
+            "match": [
+              {
+                "uri": {
+                  "prefix": "/socket.io"
+                }
+              }
+            ],
+            "route": [
+              {
+                "destination": {
+                  "host": "backend.eitpc-hdms.svc.cluster.local",
+                  "port": {
+                    "number": 5005
+                  }
+                }
+              }
+            ],
+            "timeout": "0s"
+          },
+          {
+            "match": [
+              {
+                "uri": {
+                  "prefix": "/uploads/"
+                }
+              }
+            ],
+            "route": [
+              {
+                "destination": {
+                  "host": "backend.eitpc-hdms.svc.cluster.local",
+                  "port": {
+                    "number": 5005
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "match": [
+              {
+                "uri": {
+                  "prefix": "/"
+                }
+              }
+            ],
+            "route": [
+              {
+                "destination": {
+                  "host": "frontend.eitpc-hdms.svc.cluster.local",
+                  "port": {
+                    "number": 80
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

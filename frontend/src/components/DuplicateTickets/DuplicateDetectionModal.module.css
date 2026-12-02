@@ -1413,3 +1413,45 @@
   border-color: #475569 !important;
   color: #f8fafc !important;
 }
+
+.clusterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+  background: #f8fafc;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1.5px solid #e2e8f0;
+}
+
+@media (max-width: 860px) {
+  .clusterGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+:global([data-theme="dark"]) .clusterGrid,
+:global(.dark) .clusterGrid {
+  background: #0b1324 !important;
+  border-color: #1e2d44 !important;
+}
+
+.clusterSizePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+:global([data-theme="dark"]) .clusterSizePill,
+:global(.dark) .clusterSizePill {
+  background: rgba(37, 99, 235, 0.22) !important;
+  color: #93c5fd !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}

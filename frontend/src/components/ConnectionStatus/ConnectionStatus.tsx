@@ -25,7 +25,7 @@ export const ConnectionStatus: React.FC = () => {
         </div>
         <div className={styles.tooltipRow}>
           <span className={styles.tooltipLabel}>Port:</span>
-          <span className={styles.tooltipValue}>5000</span>
+          <span className={styles.tooltipValue}>5005</span>
         </div>
         <div className={styles.tooltipRow}>
           <span className={styles.tooltipLabel}>WebSocket:</span>

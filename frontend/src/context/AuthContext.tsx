@@ -6,7 +6,7 @@ type User = MeResponse;
 type AuthContextType = {
   user: User | null;
   loading: boolean;
-  login: (identifier: string, password: string, rememberMe?: boolean) => Promise<void>;
+  login: (identifier: string, password: string, rememberMe?: boolean) => Promise<User>;
   logout: () => Promise<void>;
   updateUser: (data: Partial<User>) => void;
 };
@@ -38,13 +38,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => { cancelled = true; };
   }, []);
 
-  const login = async (identifier: string, password: string, rememberMe = false) => {
+  const login = async (identifier: string, password: string, rememberMe = false): Promise<User> => {
+    sessionStorage.clear();
     const res = await loginApi({ identifier, password, rememberMe });
     const { accessToken, refreshToken, user: userData } = res.data.data;
     localStorage.setItem('accessToken', accessToken);
-    if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
+    if (refreshToken) {
+      localStorage.setItem('refreshToken', refreshToken);
+    } else {
+      localStorage.removeItem('refreshToken');
+    }
     localStorage.setItem('role', userData.role);
     setUser(userData);
+    return userData;
   };
 
   const logout = async () => {
@@ -52,6 +58,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('role');
+    sessionStorage.clear();
     setUser(null);
   };
 

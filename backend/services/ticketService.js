@@ -393,6 +393,7 @@ export const getTicket = async (user, id) => {
     mergedByName: primaryTicketRaw.merged_by_name || primaryTicketRaw.mergedByName,
     originalStatus: primaryTicketRaw.original_status || primaryTicketRaw.originalStatus,
     originalSlaStatus: primaryTicketRaw.original_sla_status || primaryTicketRaw.originalSlaStatus,
+    similarityScore: primaryTicketRaw.similarity_score !== undefined && primaryTicketRaw.similarity_score !== null ? primaryTicketRaw.similarity_score : primaryTicketRaw.similarityScore,
     ...primaryTicketRaw,
   } : null;
 
@@ -438,6 +439,8 @@ export const trackTicket = async (trackNumber) => {
         primaryResolutionNotes: rawPrimary.primary_resolution_notes || rawPrimary.primaryResolutionNotes,
         mergeReason: rawPrimary.merge_reason || rawPrimary.mergeReason,
         mergedAt: rawPrimary.merged_at || rawPrimary.mergedAt,
+        mergedByName: rawPrimary.merged_by_name || rawPrimary.mergedByName,
+        originalStatus: rawPrimary.original_status || rawPrimary.originalStatus,
       };
     }
   }
@@ -1608,43 +1611,58 @@ export const getGlobalDuplicateSuggestions = async (user, departmentId = null) =
   };
 
   suggestions = suggestions.map((item) => {
-    const sA = formatTicket(item.ticketA);
-    const sB = formatTicket(item.ticketB);
-    const pC = formatTicket(item.primaryCandidate || sA);
-    const dC = formatTicket(item.duplicateCandidate || sB);
+    const formattedTickets = Array.isArray(item.tickets) && item.tickets.length > 0
+      ? item.tickets.map(formatTicket)
+      : [formatTicket(item.primaryCandidate || item.ticketA), formatTicket(item.duplicateCandidate || item.ticketB)].filter(Boolean);
+    const sA = formattedTickets[0];
+    const sB = formattedTickets[1];
+    const dCandidates = formattedTickets.slice(1);
     return {
       ...item,
       ticketA: sA,
       ticketB: sB,
-      primaryCandidate: pC,
-      duplicateCandidate: dC,
+      primaryCandidate: sA,
+      duplicateCandidate: sB,
+      tickets: formattedTickets,
+      duplicateCandidates: dCandidates,
+      ticketCount: formattedTickets.length,
+      duplicateCount: dCandidates.length,
     };
   });
 
   if (user.role === 'manager') {
     const filterDeptStrs = (filterDept || []).map(String);
     suggestions = suggestions
+      .filter((item) => {
+        const allTickets = item.tickets || [item.ticketA, item.ticketB].filter(Boolean);
+        return allTickets.some((t) => {
+          const dept = String(t?.department_id || t?.departmentId || '');
+          return filterDeptStrs.includes(dept);
+        });
+      })
       .map((item) => {
-        const deptA = String(item.ticketA?.department_id || item.ticketA?.departmentId || '');
-        const deptB = String(item.ticketB?.department_id || item.ticketB?.departmentId || '');
-        const canManageA = filterDeptStrs.includes(deptA);
-        const canManageB = filterDeptStrs.includes(deptB);
-
-        if (!canManageA && canManageB) {
+        const allTickets = item.tickets || [item.ticketA, item.ticketB].filter(Boolean);
+        const primaryIdx = allTickets.findIndex((t) => {
+          const dept = String(t?.department_id || t?.departmentId || '');
+          return filterDeptStrs.includes(dept);
+        });
+        if (primaryIdx > 0) {
+          const reordered = [
+            allTickets[primaryIdx],
+            ...allTickets.slice(0, primaryIdx),
+            ...allTickets.slice(primaryIdx + 1),
+          ];
           return {
             ...item,
-            ticketA: item.ticketB,
-            ticketB: item.ticketA,
-            primaryCandidate: item.ticketB,
-            duplicateCandidate: item.ticketA,
+            ticketA: reordered[0],
+            ticketB: reordered[1],
+            primaryCandidate: reordered[0],
+            duplicateCandidate: reordered[1],
+            tickets: reordered,
+            duplicateCandidates: reordered.slice(1),
           };
         }
         return item;
-      })
-      .filter((item) => {
-        const deptA = String(item.ticketA?.department_id || item.ticketA?.departmentId || '');
-        const deptB = String(item.ticketB?.department_id || item.ticketB?.departmentId || '');
-        return filterDeptStrs.includes(deptA) || filterDeptStrs.includes(deptB);
       });
   }
 

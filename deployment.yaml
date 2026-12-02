@@ -28,20 +28,20 @@ spec:
           image: deme22/dms:backend-latest
           imagePullPolicy: Always
           ports:
-            - containerPort: 5000
+            - containerPort: 5005
           envFrom:
             - secretRef:
                 name: dms-secrets
           readinessProbe:
             httpGet:
               path: /api/health
-              port: 5000
+              port: 5005
             initialDelaySeconds: 15
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /api/health
-              port: 5000
+              port: 5005
             initialDelaySeconds: 30
             periodSeconds: 20
 ---
@@ -55,8 +55,8 @@ spec:
     app: dms-backend
   ports:
     - protocol: TCP
-      port: 5000
-      targetPort: 5000
+      port: 5005
+      targetPort: 5005
 ---
 apiVersion: apps/v1
 kind: Deployment

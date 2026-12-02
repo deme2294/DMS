@@ -70,7 +70,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { formatFileSize, buildAttachmentUrl } from '../../utils/attachmentUtils';
 
-const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
+const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5005';
 
 const basePaths: Record<string, string> = {
   admin: '/admin/tickets',
@@ -1011,6 +1011,143 @@ export default function TicketDetail() {
           >
             ✕
           </button>
+        </div>
+      )}
+
+      {ticket.mergedInto && (
+        <div className={styles.mergedTicketBanner} role="region" aria-label="Merged ticket notice">
+          <div className={styles.mergedBannerIconWrap}>
+            <ArrowsRightLeftIcon style={{ width: '22px', height: '22px' }} />
+          </div>
+          <div className={styles.mergedBannerBody}>
+            <div className={styles.mergedBannerHeader}>
+              <div className={styles.mergedBannerTitleGroup}>
+                <h3 className={styles.mergedBannerTitle}>Merged Duplicate Ticket</h3>
+                <span className={styles.mergedBannerBadge}>Merged &amp; Read-Only</span>
+              </div>
+              <span className={styles.mergedLiveStatusBadge}>
+                Primary Status: {getStatusLabel(ticket.primaryTicketInfo?.primaryStatus || ticket.primaryStatus || ticket.status)}
+              </span>
+            </div>
+
+            <p className={styles.mergedBannerDescription}>
+              This ticket was accepted as a duplicate and merged into primary ticket{' '}
+              <Link
+                to={`${base}/${ticket.primaryTicketInfo?.primaryId || ticket.mergedInto}`}
+                className={styles.mergedTicketRefBadge}
+              >
+                #{ticket.primaryTicketInfo?.primaryReference || ticket.primaryReference || ticket.mergedInto}
+              </Link>
+              {(ticket.primaryTicketInfo?.mergedByName || ticket.mergedByName) && (
+                <> by <strong>{ticket.primaryTicketInfo?.mergedByName || ticket.mergedByName}</strong></>
+              )}
+              {(ticket.primaryTicketInfo?.mergedAt || ticket.mergedAt) && (
+                <> on <strong>{new Date(ticket.primaryTicketInfo?.mergedAt || ticket.mergedAt || '').toLocaleString()}</strong></>
+              )}
+              . Live updates, assignments, and resolution are managed on the primary ticket.
+            </p>
+
+            <div className={styles.mergedPrimaryInfoBox}>
+              <div>
+                <div className={styles.mergedInfoLabel}>Primary Title</div>
+                <div className={styles.mergedInfoValue}>
+                  {ticket.primaryTicketInfo?.primaryTitle || ticket.primaryTitle || 'Primary Incident'}
+                </div>
+              </div>
+              <div>
+                <div className={styles.mergedInfoLabel}>Primary Department</div>
+                <div className={styles.mergedInfoValue}>
+                  {ticket.primaryTicketInfo?.primaryDepartmentName || 'Unassigned'}
+                </div>
+              </div>
+              <div>
+                <div className={styles.mergedInfoLabel}>Primary Assignee</div>
+                <div className={styles.mergedInfoValue}>
+                  {ticket.primaryTicketInfo?.primaryAssignedToName || 'Unassigned'}
+                </div>
+              </div>
+              <div>
+                <div className={styles.mergedInfoLabel}>Pre-Merge Snapshot</div>
+                <div className={styles.mergedInfoValue}>
+                  {ticket.primaryTicketInfo?.originalStatus ? getStatusLabel(ticket.primaryTicketInfo.originalStatus) : getStatusLabel(ticket.status)}
+                  {ticket.primaryTicketInfo?.similarityScore != null ? ` • ${Math.round(ticket.primaryTicketInfo.similarityScore)}% Match` : ''}
+                </div>
+              </div>
+              {ticket.primaryTicketInfo?.primaryResolutionNotes && (
+                <div className={styles.mergedResolutionNotes}>
+                  <strong>Primary Resolution Notes:</strong> {ticket.primaryTicketInfo.primaryResolutionNotes}
+                </div>
+              )}
+            </div>
+
+            <div className={styles.mergedReasonBox}>
+              <strong>Merge Acceptance Reason:</strong>{' '}
+              {ticket.primaryTicketInfo?.mergeReason || ticket.mergeReason || 'Duplicate ticket consolidated into primary incident.'}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <span className={styles.mergedSlaNotice}>
+                <ShieldCheckIcon style={{ width: '16px', height: '16px', flexShrink: 0 }} />
+                SLA timers frozen at merge
+                {ticket.primaryTicketInfo?.originalSlaStatus ? ` (${ticket.primaryTicketInfo.originalSlaStatus.replace(/_/g, ' ')})` : ''}
+              </span>
+              <Link
+                to={`${base}/${ticket.primaryTicketInfo?.primaryId || ticket.mergedInto}`}
+                className={styles.mergedActionBtn}
+              >
+                Open Primary Ticket &rarr;
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!ticket.mergedInto && ticket.linkedTickets && ticket.linkedTickets.length > 0 && (
+        <div className={styles.linkedMasterHub} role="region" aria-label="Primary ticket linked duplicates">
+          <div className={styles.linkedHubHeader}>
+            <div className={styles.linkedHubTitleWrap}>
+              <ArrowsRightLeftIcon style={{ width: '20px', height: '20px', color: '#1d4ed8' }} />
+              <h3 className={styles.linkedHubTitle}>Primary Incident Consolidation Hub</h3>
+              <span className={styles.linkedHubBadge}>
+                {ticket.linkedTickets.length} Merged {ticket.linkedTickets.length === 1 ? 'Ticket' : 'Tickets'}
+              </span>
+            </div>
+          </div>
+          <p className={styles.linkedHubDescription}>
+            This is the active primary ticket. Each merged ticket below retains its full acceptance reason, pre-merge status, and frozen SLA audit record.
+          </p>
+          <div className={styles.linkedCardsGrid}>
+            {ticket.linkedTickets.map((lt) => (
+              <div key={lt.id} className={styles.linkedCard}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <Link to={`${base}/${lt.id}`} className={styles.linkedCardRefLink}>
+                    #{lt.referenceNumber}
+                  </Link>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {lt.similarityScore != null && (
+                      <span className={styles.linkedCardMatchBadge}>
+                        {Math.round(lt.similarityScore)}% Match
+                      </span>
+                    )}
+                    <span className={styles.linkedCardStatus}>
+                      Was {getStatusLabel(lt.originalStatus || lt.status)}
+                    </span>
+                  </div>
+                </div>
+                <div className={styles.linkedCardTitle}>{lt.title}</div>
+                <div className={styles.linkedCardMeta}>
+                  Accepted by <strong>{lt.mergedByName || 'Administrator'}</strong>
+                  {lt.mergedAt ? ` • ${new Date(lt.mergedAt).toLocaleString()}` : ''}
+                </div>
+                <div className={styles.linkedCardReason}>
+                  Reason: &ldquo;{lt.mergeReason || 'Duplicate consolidated into primary incident'}&rdquo;
+                </div>
+                <div className={styles.linkedCardSla}>
+                  SLA Frozen: {lt.originalSlaStatus ? lt.originalSlaStatus.replace(/_/g, ' ') : 'Preserved on merge'}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

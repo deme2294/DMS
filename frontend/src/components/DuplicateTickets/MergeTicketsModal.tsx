@@ -19,6 +19,7 @@ interface MergeTicketsModalProps {
   onClose: () => void;
   initialTargetTicket: Ticket;
   preselectedSource?: Ticket | null;
+  preselectedSources?: Ticket[];
   onMergedSuccess?: (primaryTicket: Ticket) => void;
 }
 
@@ -36,6 +37,7 @@ export default function MergeTicketsModal({
   onClose,
   initialTargetTicket,
   preselectedSource,
+  preselectedSources,
   onMergedSuccess,
 }: MergeTicketsModalProps) {
   const { user } = useAuth();
@@ -55,7 +57,12 @@ export default function MergeTicketsModal({
   useEffect(() => {
     if (open) {
       let target = initialTargetTicket;
-      let source = preselectedSource;
+      const incomingSources =
+        preselectedSources && preselectedSources.length > 0
+          ? preselectedSources
+          : preselectedSource
+          ? [preselectedSource]
+          : [];
 
       // If user is a Department Manager, ensure the primary ticket belongs to their department
       if (user?.role === 'manager') {
@@ -63,23 +70,36 @@ export default function MergeTicketsModal({
         if ((user as any)?.departmentId) userDeptIds.push(String((user as any).departmentId));
         if ((user as any)?.department_id) userDeptIds.push(String((user as any).department_id));
         const targetDept = String(target?.departmentId || (target as any)?.department_id || '');
-        const sourceDept = String(source?.departmentId || (source as any)?.department_id || '');
 
-        if (source && sourceDept && userDeptIds.includes(sourceDept) && (!targetDept || !userDeptIds.includes(targetDept))) {
-          target = source;
-          source = initialTargetTicket;
+        if (!targetDept || !userDeptIds.includes(targetDept)) {
+          const managerCandidate = incomingSources.find((s) => {
+            const sDept = String(s?.departmentId || (s as any)?.department_id || '');
+            return Boolean(sDept && userDeptIds.includes(sDept));
+          });
+          if (managerCandidate) {
+            target = managerCandidate;
+          }
         }
       }
 
+      const uniqueSources: Ticket[] = [];
+      const seen = new Set<string>([String(target.id)]);
+      for (const s of [initialTargetTicket, ...incomingSources]) {
+        if (!s || !s.id || seen.has(String(s.id))) continue;
+        if (s.id === initialTargetTicket.id && target.id === initialTargetTicket.id) continue;
+        seen.add(String(s.id));
+        uniqueSources.push(s);
+      }
+
       setPrimaryTicket(target);
-      setSelectedSources(source ? [source] : []);
+      setSelectedSources(uniqueSources);
       setMergeReason('');
       setShowConfirm(false);
       setErrorMessage(null);
       setSearchQuery('');
       setManualInput('');
     }
-  }, [open, initialTargetTicket, preselectedSource, user]);
+  }, [open, initialTargetTicket, preselectedSource, preselectedSources, user]);
 
   // Load candidates for current primary ticket
   useEffect(() => {

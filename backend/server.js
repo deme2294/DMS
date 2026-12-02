@@ -50,6 +50,7 @@ import { setIo } from './services/socketService.js';
 import { startNoticeScheduler } from './services/noticeScheduler.js';
 import { startSlaMonitor, stopSlaMonitor } from './services/slaMonitorService.js';
 import { runAutoMigrations } from './services/migrationService.js';
+import { getEmailStatus } from './services/emailService.js';
 
 // ── Config & infrastructure ──────────────────────────────────────────────────
 import pool from './config/db.js';
@@ -221,6 +222,7 @@ async function connectDB() {
 // 3. Create and configure the Express application
 // ─────────────────────────────────────────────────────────────────────────────
 const app = express();
+app.set('trust proxy', true);
 
 // ── __dirname equivalent for ES modules ─────────────────────────────────────
 const __filename = fileURLToPath(import.meta.url);
@@ -256,26 +258,29 @@ app.use((req, res, next) => {
 });
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
-const configuredOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || 'http://localhost:5173')
+const configuredOrigins = (
+    process.env.CORS_ORIGINS ||
+    process.env.FRONTEND_URL ||
+    'https://hdms.sandbox.eitpc,http://127.0.0.1:8091,http://localhost:5173'
+)
     .split(',')
     .map((value) => value.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
 const allowedOrigins = new Set([
+    'https://hdms.sandbox.eitpc',
+    'http://hdms.sandbox.eitpc',
+    'http://127.0.0.1:8091',
+    'http://localhost:8091',
+    'http://localhost',
+    'https://localhost',
+    'http://localhost:80',
     'http://localhost:5173',
     'https://localhost:5173',
     'http://localhost:5174',
     'https://localhost:5174',
     'http://127.0.0.1:5173',
     'http://127.0.0.1:5174',
-    'https://helpdesk.ethiopianitpark.com',
-    'http://helpdesk.ethiopianitpark.com',
-    'https://www.helpdesk.ethiopianitpark.com',
-    'http://www.helpdesk.ethiopianitpark.com',
-    'https://helpdesk.ethiopianitpark.et',
-    'http://helpdesk.ethiopianitpark.et',
-    'https://www.helpdesk.ethiopianitpark.et',
-    'http://www.helpdesk.ethiopianitpark.et',
     ...configuredOrigins,
 ]);
 
@@ -285,8 +290,8 @@ const isAllowedOrigin = (origin, req) => {
     const normalizedOrigin = origin.replace(/\/+$/, '');
     if (allowedOrigins.has(normalizedOrigin)) return true;
 
-    // Support any ethiopianitpark domain (with or without subdomains, http/https, any port)
-    if (/^https?:\/\/([a-zA-Z0-9-]+\.)*ethiopianitpark\.(com|et)(:\d+)?$/i.test(normalizedOrigin)) {
+    // Support sandbox.eitpc deployment domain and subdomains (e.g. https://hdms.sandbox.eitpc)
+    if (/^https?:\/\/([a-zA-Z0-9-]+\.)*sandbox\.eitpc(:\d+)?$/i.test(normalizedOrigin)) {
         return true;
     }
 
@@ -347,8 +352,9 @@ app.use(
         resave: false,
         saveUninitialized: false,
         cookie: {
-            secure: process.env.NODE_ENV === 'production',
+            secure: 'auto',
             httpOnly: true,
+            sameSite: 'lax',
         },
     })
 );
@@ -382,6 +388,7 @@ app.use(
         max: 20,
         standardHeaders: true,
         legacyHeaders: false,
+        validate: { trustProxy: false },
         message: { success: false, message: 'Too many login attempts, please try again later.' },
     })
 );
@@ -446,6 +453,7 @@ app.get(['/health', '/api/health'], async (_req, res) => {
         dbStatus = 'disconnected';
     }
     const ioInstance = app.get('io');
+    const emailStatus = getEmailStatus();
     res.json({
         success: true,
         status: dbStatus === 'healthy' ? 'operational' : 'degraded',
@@ -453,6 +461,7 @@ app.get(['/health', '/api/health'], async (_req, res) => {
         connections: {
             database: dbStatus,
             activeSockets: ioInstance ? ioInstance.engine?.clientsCount || 0 : 0,
+            email: emailStatus,
         },
         uptime: `${Math.round(process.uptime())}s`,
         env: process.env.NODE_ENV || 'development',
@@ -667,6 +676,11 @@ let activeConnectionsCount = 0;
 
 function setupSocket(httpServer) {
     const io = new Server(httpServer, {
+        path: '/socket.io/',
+        transports: ['websocket', 'polling'],
+        pingInterval: 25000,
+        pingTimeout: 60000,
+        allowEIO3: true,
         cors: {
             origin: (origin, callback) => {
                 if (isAllowedOrigin(origin)) {
@@ -903,13 +917,11 @@ function setupSocket(httpServer) {
                     socketId: socket.id,
                     userId: user.id
                 });
+                socket.data.videoRoom = null;
             }
             activeConnectionsCount = Math.max(0, activeConnectionsCount - 1);
             const ts = new Date().toLocaleTimeString();
             console.log(`  ${c.gray}○${c.reset} ${c.dim}[SOCKET]   Disconnected${c.reset} ${user.username} ${c.gray}• Active: ${activeConnectionsCount} • ${ts}${c.reset}`);
-
-            // Broadcast video-user-left to any active video rooms
-            io.emit('video-user-left', { socketId: socket.id, userId: user.id });
 
             // Set user offline
             try {

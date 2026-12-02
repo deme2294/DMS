@@ -312,7 +312,12 @@ export interface Ticket {
   staffReassignTimeMinutes?: number | null;
   mergedAt?: string | null;
   mergedBy?: string | null;
+  mergedByName?: string | null;
   mergeReason?: string | null;
+  primaryReference?: string | null;
+  primaryTitle?: string | null;
+  primaryStatus?: TicketStatus | null;
+  linkedDuplicatesCount?: number;
   linkedTickets?: LinkedTicket[];
   primaryTicketInfo?: PrimaryTicketInfo | null;
   attachments?: TicketAttachment[];
@@ -331,6 +336,15 @@ export interface TicketTrackInfo {
   departmentName?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  mergedInto?: string | null;
+  mergedAt?: string | null;
+  mergedBy?: string | null;
+  mergedByName?: string | null;
+  mergeReason?: string | null;
+  primaryReference?: string | null;
+  primaryTitle?: string | null;
+  primaryStatus?: TicketStatus | null;
+  primaryTicketInfo?: PrimaryTicketInfo | null;
 }
 
 export interface TicketFormValues {
@@ -484,6 +498,8 @@ export interface PrimaryTicketInfo {
   mergedByName?: string | null;
   mergeReason: string;
   similarityScore?: number | null;
+  originalStatus?: string | null;
+  originalSlaStatus?: string | null;
 }
 
 export interface MergeCandidateWithSimilarity extends Ticket {
@@ -494,10 +510,15 @@ export interface MergeCandidateWithSimilarity extends Ticket {
 }
 
 export interface GlobalDuplicateSuggestion {
+  id?: string;
   ticketA: Ticket;
   ticketB: Ticket;
   primaryCandidate?: Ticket;
   duplicateCandidate?: Ticket;
+  tickets?: Ticket[];
+  duplicateCandidates?: Ticket[];
+  ticketCount?: number;
+  duplicateCount?: number;
   score: number;
   confidence: 'high' | 'medium' | 'low';
   reasons: string[];
@@ -534,5 +555,11 @@ export interface MergedTicketRecord {
   primaryReference: string;
   primaryTitle: string;
   primaryStatus: string;
+  primaryDepartmentName?: string | null;
+  primaryAssignedToName?: string | null;
+  primaryResolutionNotes?: string | null;
   mergedByName?: string | null;
+  similarityScore?: number | null;
+  originalStatus?: string | null;
+  originalSlaStatus?: string | null;
 }

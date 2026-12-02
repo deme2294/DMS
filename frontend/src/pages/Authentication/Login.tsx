@@ -161,17 +161,15 @@ export default function Login() {
     if (!password) { setError('Password is required'); return; }
     setIsLoading(true); setError(''); setIsLocked(false);
     try {
-      await login(identifier.trim(), password, rememberMe);
-      const role = localStorage.getItem('role') || 'tenant';
+      const loggedInUser = await login(identifier.trim(), password, rememberMe);
+      const role = (loggedInUser?.role || localStorage.getItem('role') || 'tenant').toLowerCase();
       const searchParams = new URLSearchParams(location.search);
-      const fromState = (location.state as { from?: { pathname?: string; search?: string } })?.from;
-      const fromUrl = fromState ? `${fromState.pathname || ''}${fromState.search || ''}` : undefined;
-      const redirectUrl = searchParams.get('redirect') || fromUrl;
+      const redirectUrl = searchParams.get('redirect');
 
       if (redirectUrl) {
         navigate(resolveRoleRedirect(redirectUrl, role), { replace: true });
       } else {
-        navigate(ROLE_DASHBOARD[role] ?? '/login', { replace: true });
+        navigate(ROLE_DASHBOARD[role] ?? '/tenant/dashboard', { replace: true });
       }
     } catch (err: unknown) {
       const e = err as LoginApiError;

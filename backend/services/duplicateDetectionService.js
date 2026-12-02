@@ -331,23 +331,45 @@ export const compareTicketsForDuplicate = (ticketA, ticketB) => {
 };
 
 /**
- * Scan a collection of tickets and detect duplicate pairs/clusters.
- * Excludes already merged tickets and avoids reciprocal pairs.
+ * Scan a collection of tickets and group potential duplicates into non-overlapping clusters
+ * (supporting 2, 3, or any number of repeated/related tickets while guaranteeing each ticket
+ * appears in at most one duplicate group so duplicated totals never exceed created tickets).
+ * Excludes already merged tickets.
  */
 export const scanForDuplicates = (tickets, options = {}) => {
   if (!Array.isArray(tickets) || tickets.length < 2) return [];
 
   const minScore = options.minScore || 40;
-  const suggestions = [];
+  const activeTickets = tickets.filter((t) => t && t.id && !t.merged_into);
+  const n = activeTickets.length;
+  if (n < 2) return [];
+
+  // Union-Find (Disjoint Set) over active ticket indices
+  const parent = Array.from({ length: n }, (_, idx) => idx);
+  const find = (x) => {
+    let root = x;
+    while (parent[root] !== root) root = parent[root];
+    while (parent[x] !== root) {
+      const next = parent[x];
+      parent[x] = root;
+      x = next;
+    }
+    return root;
+  };
+  const union = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+
+  const matchedEdges = [];
   const seenPairs = new Set();
 
-  for (let i = 0; i < tickets.length; i++) {
-    const tA = tickets[i];
-    if (tA.merged_into) continue;
-
-    for (let j = i + 1; j < tickets.length; j++) {
-      const tB = tickets[j];
-      if (tB.merged_into || tA.id === tB.id) continue;
+  for (let i = 0; i < n; i++) {
+    const tA = activeTickets[i];
+    for (let j = i + 1; j < n; j++) {
+      const tB = activeTickets[j];
+      if (tA.id === tB.id) continue;
 
       const pairKey = [tA.id, tB.id].sort().join(':');
       if (seenPairs.has(pairKey)) continue;
@@ -355,34 +377,141 @@ export const scanForDuplicates = (tickets, options = {}) => {
 
       const comparison = compareTicketsForDuplicate(tA, tB);
       if (comparison.score >= minScore) {
-        // Designate the earlier created ticket as primary candidate by default
-        const dateA = new Date(tA.created_at || 0).getTime();
-        const dateB = new Date(tB.created_at || 0).getTime();
-        const [primaryCandidate, duplicateCandidate] = dateA <= dateB ? [tA, tB] : [tB, tA];
-
-        suggestions.push({
-          ticketA: primaryCandidate,
-          ticketB: duplicateCandidate,
-          primaryCandidate,
-          duplicateCandidate,
-          score: comparison.score,
-          confidence: comparison.confidence,
-          reasons: comparison.reasons,
-          pattern: comparison.pattern,
-          patternLabel: comparison.patternLabel,
-          isCrossTenant: comparison.isCrossTenant,
-          isTimeShifted: comparison.isTimeShifted,
-          isSameTenant: comparison.isSameTenant,
-          isSameTenantRepeated: comparison.isSameTenantRepeated,
-          isSameCategory: comparison.isSameCategory,
-          daysDiff: comparison.daysDiff,
-          hoursDiff: comparison.hoursDiff,
-        });
+        union(i, j);
+        matchedEdges.push({ i, j, comparison });
       }
     }
   }
 
-  // Sort by highest similarity score first
-  suggestions.sort((a, b) => b.score - a.score);
+  if (matchedEdges.length === 0) return [];
+
+  // Group participating tickets and edges by connected component root
+  const groups = new Map();
+  for (const edge of matchedEdges) {
+    const root = find(edge.i);
+    if (!groups.has(root)) {
+      groups.set(root, { indices: new Set(), edges: [] });
+    }
+    const g = groups.get(root);
+    g.indices.add(edge.i);
+    g.indices.add(edge.j);
+    g.edges.push(edge);
+  }
+
+  const suggestions = [];
+
+  for (const group of groups.values()) {
+    if (group.indices.size < 2) continue;
+
+    // Sort cluster tickets chronologically (earliest created ticket is default primary)
+    const clusterTickets = Array.from(group.indices)
+      .map((idx) => activeTickets[idx])
+      .sort((a, b) => {
+        const dA = new Date(a.created_at || a.createdAt || 0).getTime();
+        const dB = new Date(b.created_at || b.createdAt || 0).getTime();
+        return dA - dB;
+      });
+
+    const primaryCandidate = clusterTickets[0];
+    const duplicateCandidates = clusterTickets.slice(1);
+    const duplicateCandidate = duplicateCandidates[0];
+
+    const scores = group.edges.map((e) => e.comparison.score);
+    const maxScore = Math.max(...scores);
+    const confidence = maxScore >= 65 ? 'high' : 'medium';
+
+    const tenantKeys = new Set();
+    for (const t of clusterTickets) {
+      const tid = t.tenant_id || t.tenantId;
+      const uid = t.created_by || t.createdBy;
+      if (tid) tenantKeys.add(`tenant:${String(tid)}`);
+      else if (uid) tenantKeys.add(`user:${String(uid)}`);
+    }
+
+    const isCrossTenant = tenantKeys.size > 1 || group.edges.some((e) => e.comparison.isCrossTenant);
+    const isSameTenant = (tenantKeys.size === 1 && !isCrossTenant) || group.edges.some((e) => e.comparison.isSameTenant);
+    const isSameTenantRepeated = group.edges.some((e) => e.comparison.isSameTenantRepeated);
+    const isSameCategory = group.edges.every((e) => e.comparison.isSameCategory);
+
+    const timestamps = clusterTickets
+      .map((t) => new Date(t.created_at || t.createdAt || 0).getTime())
+      .filter((ts) => !Number.isNaN(ts) && ts > 0);
+    let hoursDiff = null;
+    let daysDiff = null;
+    if (timestamps.length >= 2) {
+      const spanMs = Math.max(...timestamps) - Math.min(...timestamps);
+      hoursDiff = spanMs / (1000 * 60 * 60);
+      daysDiff = Math.round(hoursDiff / 24);
+    }
+    const isTimeShifted = Boolean(
+      (hoursDiff !== null && hoursDiff >= 0.5) || group.edges.some((e) => e.comparison.isTimeShifted)
+    );
+
+    let pattern = 'general_similarity';
+    let patternLabel = 'Similar Issue';
+    if (isSameTenantRepeated && !isCrossTenant) {
+      pattern = 'same_tenant_repeated';
+      patternLabel = 'Same Tenant · Repeated Category Issue';
+    } else if (isCrossTenant && isTimeShifted) {
+      pattern = 'cross_tenant_time_shifted';
+      patternLabel = 'Cross-Tenant & Time-Shifted';
+    } else if (isCrossTenant) {
+      pattern = 'cross_tenant';
+      patternLabel = 'Cross-Tenant Incident';
+    } else if (isTimeShifted) {
+      pattern = 'time_shifted';
+      patternLabel = 'Time-Shifted / Recurring';
+    } else if (isSameTenant) {
+      pattern = 'same_tenant';
+      patternLabel = 'Same Tenant Duplicate';
+    }
+
+    const reasonSet = new Set();
+    if (clusterTickets.length > 2) {
+      const catLabel = primaryCandidate.category || primaryCandidate.category_name || 'Same Category';
+      if (isSameTenantRepeated && !isCrossTenant) {
+        const tenantLabel = primaryCandidate.tenant_name || primaryCandidate.tenantName || primaryCandidate.tenant_organization || 'same tenant';
+        reasonSet.add(`Repeated Tenant Submissions: ${clusterTickets.length} tickets created by ${tenantLabel} in "${catLabel}"`);
+      } else {
+        reasonSet.add(`Cluster Size: ${clusterTickets.length} related tickets grouped under "${catLabel}"`);
+      }
+    }
+    // Collect unique reasons ordered from highest-scoring edges first
+    const sortedEdges = [...group.edges].sort((a, b) => b.comparison.score - a.comparison.score);
+    for (const edge of sortedEdges) {
+      for (const r of edge.comparison.reasons || []) {
+        reasonSet.add(r);
+        if (reasonSet.size >= 8) break;
+      }
+      if (reasonSet.size >= 8) break;
+    }
+
+    suggestions.push({
+      id: clusterTickets.map((t) => t.id).join('__'),
+      ticketA: primaryCandidate,
+      ticketB: duplicateCandidate,
+      primaryCandidate,
+      duplicateCandidate,
+      tickets: clusterTickets,
+      duplicateCandidates,
+      ticketCount: clusterTickets.length,
+      duplicateCount: duplicateCandidates.length,
+      score: maxScore,
+      confidence,
+      reasons: Array.from(reasonSet),
+      pattern,
+      patternLabel,
+      isCrossTenant,
+      isTimeShifted,
+      isSameTenant,
+      isSameTenantRepeated,
+      isSameCategory,
+      daysDiff,
+      hoursDiff,
+    });
+  }
+
+  // Sort by highest similarity score first, then larger clusters first
+  suggestions.sort((a, b) => b.score - a.score || b.ticketCount - a.ticketCount);
   return suggestions;
 };

@@ -24,7 +24,7 @@ FROM node:20-alpine AS runner
 WORKDIR /usr/src/app
 
 ENV NODE_ENV=production \
-    PORT=5000 \
+    PORT=5005 \
     DB_HOST=db \
     DB_PORT=3306 \
     DB_NAME=helpdesk_db \
@@ -44,11 +44,11 @@ RUN mkdir -p uploads && chown -R node:node /usr/src/app
 USER node
 
 # Expose backend port
-EXPOSE 5000
+EXPOSE 5005
 
 # Container healthcheck using Node's built-in fetch (no curl needed)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD node -e "fetch('http://localhost:5000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  CMD node -e "fetch('http://localhost:5005/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 # Start the application
 CMD ["node", "start.cjs"]

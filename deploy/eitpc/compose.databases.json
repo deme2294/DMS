@@ -1,0 +1,30 @@
+{
+  "name": "eitpc-hdms",
+  "services": {
+    "db": {
+      "image": "deme22/dms:database-1.0.0@sha256:61983b508f6c6ac25cac38bbb7419964502faac4330b3ef612e536cb1990276a",
+      "environment": {
+        "MYSQL_DATABASE": "help_desk"
+      },
+      "env_file": "${HDMS_CONFIG_DIR:-${HOME}/.config/eitpc-hdms}/db.env",
+      "volumes": [
+        "hdms_db_data:/var/lib/mysql"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "healthcheck.sh",
+          "--connect",
+          "--innodb_initialized"
+        ],
+        "interval": "5s",
+        "timeout": "5s",
+        "retries": 20
+      },
+      "restart": "unless-stopped"
+    }
+  },
+  "volumes": {
+    "hdms_db_data": {}
+  }
+}

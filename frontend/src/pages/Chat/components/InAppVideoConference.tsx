@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Socket } from 'socket.io-client';
-import type { ChatRoom } from '../../../api/chatApi';
+import { fetchWebrtcConfig, type ChatRoom } from '../../../api/chatApi';
 import { getRoleColor, getAvatarGradient } from '../types';
 import styles from '../ChatPage.module.css';
 
@@ -204,6 +204,39 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
   const isCameraOffRef = useRef(false);
   const isScreenSharingRef = useRef(false);
   const candidateQueueRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const makingOfferRef = useRef<Map<string, boolean>>(new Map());
+  const ignoreOfferRef = useRef<Map<string, boolean>>(new Map());
+  const iceConfigRef = useRef<RTCConfiguration>(getIceServers());
+
+  // Fetch runtime ICE/TURN configuration from backend so Kubernetes / Docker env config applies without image rebuilds
+  useEffect(() => {
+    let active = true;
+    fetchWebrtcConfig()
+      .then((res) => {
+        const servers = res.data?.data?.iceServers;
+        if (active && Array.isArray(servers) && servers.length > 0) {
+          iceConfigRef.current = { iceServers: servers };
+        }
+      })
+      .catch(() => {
+        // Keep VITE_ICE_SERVERS / default STUN fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const emitVideoJoin = useCallback(() => {
+    if (!socket?.connected) return;
+    socket.emit('video-join', {
+      roomId: room.id,
+      peerInfo: {
+        isMicMuted: isMicMutedRef.current,
+        isCameraOff: isCameraOffRef.current,
+        isScreenSharing: isScreenSharingRef.current,
+      },
+    });
+  }, [socket, room.id]);
 
   // Keep refs in sync with state
   useEffect(() => { peersRef.current = peers; }, [peers]);
@@ -308,16 +341,8 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
         playAudioChime('join');
 
         // Join video room via Socket.IO
-        if (socket?.connected) {
-          socket.emit('video-join', {
-            roomId: room.id,
-            peerInfo: {
-              isMicMuted: false,
-              isCameraOff: false,
-              isScreenSharing: false,
-            },
-          });
-        }
+        isCameraOffRef.current = false;
+        emitVideoJoin();
       } catch (err: any) {
         console.warn('[InAppVideo] getUserMedia video failed, attempting audio-only fallback:', err);
         try {
@@ -329,13 +354,9 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
           if (!isCancelled) {
             setLocalStream(stream);
             setIsCameraOff(true);
+            isCameraOffRef.current = true;
             playAudioChime('join');
-            if (socket?.connected) {
-              socket.emit('video-join', {
-                roomId: room.id,
-                peerInfo: { isMicMuted: false, isCameraOff: true, isScreenSharing: false },
-              });
-            }
+            emitVideoJoin();
           }
         } catch (err2: any) {
           console.error('[InAppVideo] No camera or mic available:', err2);
@@ -343,12 +364,9 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
           setMediaError(msg);
           setIsCameraOff(true);
           setIsMicMuted(true);
-          if (socket?.connected) {
-            socket.emit('video-join', {
-              roomId: room.id,
-              peerInfo: { isMicMuted: true, isCameraOff: true, isScreenSharing: false },
-            });
-          }
+          isCameraOffRef.current = true;
+          isMicMutedRef.current = true;
+          emitVideoJoin();
         }
       }
     };
@@ -461,10 +479,10 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
     };
   }, [localStream, isMicMuted, peers]);
 
-  // 3. WebRTC Peer Connection Helper with HD Audio & Transceiver Configuration
+  // 3. WebRTC Peer Connection Helper with HD Audio & Perfect Negotiation
   const createPeerConnection = useCallback(
-    (targetSocketId: string, peerUser: any): RTCPeerConnection => {
-      const pc = new RTCPeerConnection(getIceServers());
+    (targetSocketId: string, _peerUser: any): RTCPeerConnection => {
+      const pc = new RTCPeerConnection(iceConfigRef.current || getIceServers());
 
       // 1. Audio: always attach microphone track if available, else ensure audio transceiver exists
       const audioTrack = localStreamRef.current?.getAudioTracks()[0];
@@ -527,6 +545,34 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
         }
       };
 
+      // 4b. Handle renegotiation / ICE restarts cleanly
+      pc.onnegotiationneeded = async () => {
+        if (!socket?.connected || pc.signalingState !== 'stable') return;
+        try {
+          makingOfferRef.current.set(targetSocketId, true);
+          const offer = await pc.createOffer({
+            offerToReceiveAudio: true,
+            offerToReceiveVideo: true,
+          });
+          if (pc.signalingState !== 'stable') return;
+          const enhancedSdp = enhanceOpusSDP(offer.sdp || '');
+          await pc.setLocalDescription({ type: 'offer', sdp: enhancedSdp });
+          socket.emit('video-signal', {
+            to: targetSocketId,
+            signal: { sdp: pc.localDescription },
+            peerInfo: {
+              isMicMuted: isMicMutedRef.current,
+              isCameraOff: isCameraOffRef.current,
+              isScreenSharing: isScreenSharingRef.current,
+            },
+          });
+        } catch (err) {
+          console.warn(`[WebRTC] onnegotiationneeded error with ${targetSocketId}:`, err);
+        } finally {
+          makingOfferRef.current.set(targetSocketId, false);
+        }
+      };
+
       // 5. Monitor ICE connection state changes & handle restarts
       pc.oniceconnectionstatechange = () => {
         const iceState = pc.iceConnectionState;
@@ -545,9 +591,13 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
       pc.onconnectionstatechange = () => {
         const connState = pc.connectionState;
         console.log(`[WebRTC] Peer Connection State with ${targetSocketId}: ${connState}`);
-        if (connState === 'failed') {
+        if (connState === 'connected') {
+          setMediaError((prev) =>
+            prev && prev.includes('Direct peer connection between devices failed') ? null : prev
+          );
+        } else if (connState === 'failed') {
           setMediaError(
-            'Direct peer connection between devices failed. If participants are on different restricted networks, a TURN relay server is required.'
+            'Direct peer connection between devices failed. If participants are on different restricted networks, configure WEBRTC_TURN_URL / WEBRTC_ICE_SERVERS.'
           );
         }
       };
@@ -557,9 +607,19 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
     [socket]
   );
 
-  // 4. Socket.IO Signaling Listeners with HD Opus Negotiation
+  // 4. Socket.IO Signaling Listeners with HD Opus Negotiation & Reconnect Support
   useEffect(() => {
     if (!socket) return;
+
+    const closePeerEntry = (sid: string) => {
+      const existing = peersRef.current.get(sid);
+      if (existing) {
+        try { existing.peerConnection.close(); } catch { /* ignore */ }
+      }
+      candidateQueueRef.current.delete(sid);
+      makingOfferRef.current.delete(sid);
+      ignoreOfferRef.current.delete(sid);
+    };
 
     // A new user joined the video room
     const handleUserJoined = async ({ socketId, userId, username, firstName, lastName, role, peerInfo }: any) => {
@@ -567,10 +627,21 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
 
       playAudioChime('join');
 
+      // Clean up any stale peer connections for the same socketId or reconnected userId
+      closePeerEntry(socketId);
+      const staleSocketIds: string[] = [];
+      peersRef.current.forEach((p, sid) => {
+        if (p.user?.id === userId && sid !== socketId) {
+          closePeerEntry(sid);
+          staleSocketIds.push(sid);
+        }
+      });
+
       const pc = createPeerConnection(socketId, { id: userId, username, firstName, lastName, role });
 
       setPeers((prev) => {
         const next = new Map(prev);
+        staleSocketIds.forEach((sid) => next.delete(sid));
         next.set(socketId, {
           socketId,
           user: { id: userId, username, firstName, lastName, role },
@@ -592,6 +663,7 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
 
       // Create and send WebRTC offer with Opus HD audio optimization
       try {
+        makingOfferRef.current.set(socketId, true);
         const offer = await pc.createOffer({
           offerToReceiveAudio: true,
           offerToReceiveVideo: true,
@@ -609,10 +681,12 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
         });
       } catch (err) {
         console.error('[WebRTC] Error creating offer:', err);
+      } finally {
+        makingOfferRef.current.set(socketId, false);
       }
     };
 
-    // Incoming WebRTC signal (SDP or ICE)
+    // Incoming WebRTC signal (SDP or ICE) with Perfect Negotiation glare safety
     const handleSignal = async ({ from, signal, user, peerInfo }: any) => {
       let peer = peersRef.current.get(from);
       let pc: RTCPeerConnection;
@@ -653,6 +727,19 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
 
       try {
         if (signal.sdp) {
+          const offerCollision =
+            signal.sdp.type === 'offer' &&
+            (Boolean(makingOfferRef.current.get(from)) || pc.signalingState !== 'stable');
+          const polite = Boolean(socket.id && socket.id < from);
+          const ignoreOffer = !polite && offerCollision;
+          ignoreOfferRef.current.set(from, ignoreOffer);
+          if (ignoreOffer) {
+            return;
+          }
+
+          if (offerCollision && pc.signalingState !== 'stable') {
+            await pc.setLocalDescription({ type: 'rollback' } as RTCSessionDescriptionInit);
+          }
           await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
 
           // Drain queued ICE candidates
@@ -681,6 +768,7 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
             });
           }
         } else if (signal.candidate) {
+          if (ignoreOfferRef.current.get(from)) return;
           if (pc.remoteDescription && pc.remoteDescription.type) {
             await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
           } else {
@@ -713,31 +801,40 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
 
     // User left video room
     const handleUserLeft = ({ socketId }: any) => {
-      playAudioChime('leave');
       const peer = peersRef.current.get(socketId);
-      if (peer) {
-        peer.peerConnection.close();
-        candidateQueueRef.current.delete(socketId);
-        setPeers((prev) => {
-          const next = new Map(prev);
-          next.delete(socketId);
-          return next;
-        });
-      }
+      if (!peer) return;
+      playAudioChime('leave');
+      closePeerEntry(socketId);
+      setPeers((prev) => {
+        const next = new Map(prev);
+        next.delete(socketId);
+        return next;
+      });
     };
 
+    // Ensure joining happens even if Socket.IO connects or reconnects after component mount
+    const handleSocketConnect = () => {
+      emitVideoJoin();
+    };
+
+    if (socket.connected) {
+      emitVideoJoin();
+    }
+
+    socket.on('connect', handleSocketConnect);
     socket.on('video-user-joined', handleUserJoined);
     socket.on('video-signal', handleSignal);
     socket.on('video-peer-state-changed', handlePeerStateChanged);
     socket.on('video-user-left', handleUserLeft);
 
     return () => {
+      socket.off('connect', handleSocketConnect);
       socket.off('video-user-joined', handleUserJoined);
       socket.off('video-signal', handleSignal);
       socket.off('video-peer-state-changed', handlePeerStateChanged);
       socket.off('video-user-left', handleUserLeft);
     };
-  }, [socket, createPeerConnection, room.id]);
+  }, [socket, createPeerConnection, room.id, emitVideoJoin]);
 
   // 5. Toggle Microphone
   const toggleMic = () => {

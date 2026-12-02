@@ -103,6 +103,26 @@ async function runTests() {
   }
   console.log('✅ Test 3 Passed: Batch scan for duplicate pairs operational.\n');
 
+  // Test 3C: Multi-Ticket Same-Tenant Cluster (>2 tickets, total <= created tickets)
+  console.log('--- Test 3C: Multi-Ticket Cluster (>2 repeated tickets) ---');
+  const repeatedBatch = [1, 2, 3, 4, 5].map((n) => ({
+    id: `t-rep-${n}`,
+    title: n % 2 === 0 ? 'Internet slow on floor 3' : 'Internet not working properly',
+    category: 'IT Support',
+    department_id: 'dept-it',
+    tenant_id: 'tenant-repeat-1',
+    tenant_name: 'Repeated Tenant Org',
+    created_at: new Date(`2026-11-2${n}T08:00:00Z`),
+  }));
+  const clusterResults = scanForDuplicates(repeatedBatch, { minScore: 40 });
+  const totalInvolved = clusterResults.reduce((acc, g) => acc + g.ticketCount, 0);
+  const totalDuplicates = clusterResults.reduce((acc, g) => acc + g.duplicateCount, 0);
+  console.log(`Repeated 5 tickets -> ${clusterResults.length} cluster(s), ${totalInvolved} tickets in clusters, ${totalDuplicates} duplicates`);
+  if (clusterResults.length !== 1 || clusterResults[0].ticketCount !== 5 || totalInvolved > repeatedBatch.length) {
+    throw new Error(`Expected 1 cluster of 5 tickets, got ${clusterResults.length} clusters with ${totalInvolved} tickets`);
+  }
+  console.log('✅ Test 3C Passed: >2 repeated same-tenant tickets grouped into 1 cluster (total <= created).\n');
+
   // Test 3B: Category Disqualification Rule (Different categories must NEVER merge or be duplicate)
   console.log('--- Test 3B: Different Category Disqualification ---');
   const ticketCatIT = {

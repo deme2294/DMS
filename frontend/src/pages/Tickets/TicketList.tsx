@@ -35,7 +35,7 @@ import {
 import { exportTableToExcel } from '../../utils/excelExportUtils';
 import styles from './Tickets.module.css';
 
-const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
+const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5005';
 
 type Department = { id: string; name: string };
 type StaffUser = { id: string; firstName: string; lastName: string };
@@ -171,7 +171,7 @@ export default function TicketList() {
   useEffect(() => { loadTickets(); }, [loadTickets]);
 
   useEffect(() => {
-    if (user?.role === 'admin') fetchTicketStats().then((r) => setStats(r.data.data)).catch(() => {});
+    if (user?.role === 'admin') fetchTicketStats().then((r) => setStats(r.data.data)).catch(() => { });
   }, [user]);
 
   useEffect(() => {
@@ -192,8 +192,8 @@ export default function TicketList() {
 
   useEffect(() => {
     if (!user) return;
-    fetchActiveDepartments().then((res) => setDepartments(res.data.data)).catch(() => {});
-    fetchCategories().then((res) => setCategories(res.data.data.map((c: any) => ({ id: c.id, name: c.name })))).catch(() => {});
+    fetchActiveDepartments().then((res) => setDepartments(res.data.data)).catch(() => { });
+    fetchCategories().then((res) => setCategories(res.data.data.map((c: any) => ({ id: c.id, name: c.name })))).catch(() => { });
   }, [user]);
 
   useEffect(() => {
@@ -444,6 +444,28 @@ export default function TicketList() {
               <div className={styles.ticketTitleCell}>
                 <span className={styles.ticketTitleText}>{row.title}</span>
                 {row.trackNumber && <span className={styles.ticketTrackNo}>TRK: {row.trackNumber}</span>}
+                {(row.mergedInto || (row.linkedDuplicatesCount ?? 0) > 0) && (
+                  <div className={styles.listMergeMetaRow}>
+                    {row.mergedInto && (
+                      <span
+                        className={styles.listMergedBadge}
+                        title={row.mergeReason || `Merged into #${row.primaryReference || row.mergedInto}`}
+                      >
+                        Merged &rarr; #{row.primaryReference || row.mergedInto.slice(0, 8)}
+                      </span>
+                    )}
+                    {!row.mergedInto && (row.linkedDuplicatesCount ?? 0) > 0 && (
+                      <span className={styles.listPrimaryBadge}>
+                        Primary &bull; {row.linkedDuplicatesCount} Merged
+                      </span>
+                    )}
+                  </div>
+                )}
+                {row.mergedInto && row.mergeReason && (
+                  <span className={styles.listMergeReason} title={row.mergeReason}>
+                    Reason: {row.mergeReason}
+                  </span>
+                )}
               </div>
             ),
           },

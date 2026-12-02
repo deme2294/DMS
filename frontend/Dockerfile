@@ -7,9 +7,13 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Accept optional build argument for frontend API URL (defaults to relative /api)
+# Accept optional build arguments for frontend API, WebSocket, and WebRTC ICE configuration
 ARG VITE_API_URL=/api
+ARG VITE_WS_URL=
+ARG VITE_ICE_SERVERS=
 ENV VITE_API_URL=${VITE_API_URL}
+ENV VITE_WS_URL=${VITE_WS_URL}
+ENV VITE_ICE_SERVERS=${VITE_ICE_SERVERS}
 
 # Copy dependency manifests
 COPY package*.json ./

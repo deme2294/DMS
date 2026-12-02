@@ -78,9 +78,40 @@ export default function TrackTicket() {
                 <span className={styles.resultRef}>REF: {result.referenceNumber}</span>
               </div>
               <span className={styles.statusBadge}>
-                {getStatusLabel(result.status)}
+                {result.mergedInto
+                  ? `Merged • Primary: ${getStatusLabel(result.primaryTicketInfo?.primaryStatus || result.primaryStatus || result.status)}`
+                  : getStatusLabel(result.status)}
               </span>
             </div>
+
+            {(result.mergedInto || result.primaryTicketInfo) && (
+              <div className={styles.mergedNotice} role="region" aria-label="Merged ticket consolidation status">
+                <div className={styles.mergedNoticeHeader}>
+                  <span className={styles.mergedNoticeTitle}>
+                    Consolidated Duplicate Ticket &rarr; Primary #{result.primaryTicketInfo?.primaryReference || result.primaryReference || result.mergedInto}
+                  </span>
+                  <span className={styles.mergedNoticeBadge}>
+                    Live Primary Status: {getStatusLabel(result.primaryTicketInfo?.primaryStatus || result.primaryStatus || result.status)}
+                  </span>
+                </div>
+                <p className={styles.mergedNoticeText}>
+                  <strong>Primary Ticket:</strong> {result.primaryTicketInfo?.primaryTitle || result.primaryTitle || 'Primary Incident'}
+                  {(result.primaryTicketInfo?.mergedByName || result.mergedByName) && (
+                    <> &bull; Accepted by <strong>{result.primaryTicketInfo?.mergedByName || result.mergedByName}</strong></>
+                  )}
+                  {(result.primaryTicketInfo?.mergedAt || result.mergedAt) && (
+                    <> on {new Date(result.primaryTicketInfo?.mergedAt || result.mergedAt || '').toLocaleString()}</>
+                  )}
+                  {result.primaryTicketInfo?.originalStatus && (
+                    <> &bull; Pre-merge status: {getStatusLabel(result.primaryTicketInfo.originalStatus)}</>
+                  )}
+                </p>
+                <div className={styles.mergedNoticeReason}>
+                  <strong>Merge Reason:</strong>{' '}
+                  {result.primaryTicketInfo?.mergeReason || result.mergeReason || 'Duplicate report consolidated into primary incident.'}
+                </div>
+              </div>
+            )}
 
             <div className={styles.infoGrid}>
               <div className={styles.infoItem}>

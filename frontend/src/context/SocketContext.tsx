@@ -37,15 +37,18 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
       return;
     }
 
-    const socketUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || window.location.origin;
-    
+    const envWsUrl = import.meta.env.VITE_WS_URL?.trim();
+    const envApiBase = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '').trim();
+    const socketUrl = envWsUrl || (envApiBase && envApiBase !== '/' ? envApiBase : window.location.origin);
+
     const newSocket = io(socketUrl, {
-      path: '/socket.io',
+      path: '/socket.io/',
       auth: { token },
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionDelay: 1000,
-      reconnectionAttempts: 5,
+      reconnectionDelayMax: 10000,
+      reconnectionAttempts: Infinity,
     });
 
     newSocket.on('connect', () => {

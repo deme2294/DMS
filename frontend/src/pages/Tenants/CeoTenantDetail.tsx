@@ -153,7 +153,7 @@ export default function CeoTenantDetail() {
                 <div className={styles.userCardHeader}>
                   {user.profileImage ? (
                     <img
-                      src={user.profileImage.startsWith('http') ? user.profileImage : `http://localhost:5000${user.profileImage}`}
+                      src={user.profileImage.startsWith('http') ? user.profileImage : `http://localhost:5005${user.profileImage}`}
                       alt={`${user.firstName} ${user.lastName}`}
                       className={styles.userProfileAvatar}
                       onClick={() => navigate(`/ceo/users/${user.id}/edit`)}

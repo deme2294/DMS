@@ -10,6 +10,9 @@ const router = Router();
 // All routes require authentication
 router.use(authenticate);
 
+// ===================== WEBRTC CONFIG =====================
+router.get('/webrtc-config', chatController.getWebrtcConfig);
+
 // ===================== ROOMS =====================
 
 // Get all rooms for current user

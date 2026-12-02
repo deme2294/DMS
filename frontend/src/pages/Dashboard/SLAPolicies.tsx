@@ -834,7 +834,7 @@ export default function SLAPolicies() {
         open={!!viewing}
         title="SLA Policy Details"
         onClose={() => setViewing(null)}
-        maxWidth="620px"
+        maxWidth="700px"
         footer={
           <div className={styles.modalFooter}>
             <button type="button" className={styles.cancelBtn} onClick={() => setViewing(null)}>
@@ -869,13 +869,13 @@ export default function SLAPolicies() {
                 <div className={styles.detailHeroTop}>
                   <h3 className={styles.detailPolicyName}>{viewing.name}</h3>
                   <div className={styles.detailStatusWrapper}>
-                    <span className={`${styles.toggleBtn} ${viewing.isActive ? styles.toggleOn : styles.toggleOff}`}>
-                      {viewing.isActive ? (
-                        <CheckCircleIcon className={styles.toggleIcon} />
-                      ) : (
-                        <XCircleIcon className={styles.toggleIcon} />
-                      )}
-                      <span className={styles.toggleLabel}>{viewing.isActive ? 'Active' : 'Inactive'}</span>
+                    <span
+                      className={`${styles.detailStatusBadge} ${
+                        viewing.isActive ? styles.detailStatusActive : styles.detailStatusInactive
+                      }`}
+                    >
+                      <span className={styles.detailStatusDot} />
+                      <span>{viewing.isActive ? 'Active' : 'Inactive'}</span>
                     </span>
                   </div>
                 </div>
@@ -902,7 +902,7 @@ export default function SLAPolicies() {
 
             {/* Target SLA Metrics Grid */}
             <div className={styles.detailMetricsGrid}>
-              <div className={styles.metricCard}>
+              <div className={`${styles.metricCard} ${styles.metricCardBlue}`}>
                 <div className={styles.metricHeader}>
                   <div className={`${styles.metricIconWrap} ${styles.metricBlue}`}>
                     <ClockIcon className={styles.metricIcon} />
@@ -913,7 +913,7 @@ export default function SLAPolicies() {
                   {viewing.responseHours !== undefined && viewing.responseHours !== null ? (
                     <>
                       <span className={styles.metricNumber}>{viewing.responseHours}</span>
-                      <span className={styles.metricUnit}>hrs</span>
+                      <span className={styles.metricUnit}>{viewing.responseHours === 1 ? 'hr' : 'hrs'}</span>
                     </>
                   ) : (
                     <span className={styles.metricEmpty}>—</span>
@@ -922,27 +922,7 @@ export default function SLAPolicies() {
                 <span className={styles.metricHint}>Target reply time</span>
               </div>
 
-              <div className={styles.metricCard}>
-                <div className={styles.metricHeader}>
-                  <div className={`${styles.metricIconWrap} ${styles.metricEmerald}`}>
-                    <CheckCircleIcon className={styles.metricIcon} />
-                  </div>
-                  <span className={styles.metricLabel}>Resolution</span>
-                </div>
-                <div className={styles.metricValue}>
-                  {viewing.resolutionHours !== undefined && viewing.resolutionHours !== null ? (
-                    <>
-                      <span className={styles.metricNumber}>{viewing.resolutionHours}</span>
-                      <span className={styles.metricUnit}>hrs</span>
-                    </>
-                  ) : (
-                    <span className={styles.metricEmpty}>—</span>
-                  )}
-                </div>
-                <span className={styles.metricHint}>Target resolution time</span>
-              </div>
-
-              <div className={styles.metricCard}>
+              <div className={`${styles.metricCard} ${styles.metricCardAmber}`}>
                 <div className={styles.metricHeader}>
                   <div className={`${styles.metricIconWrap} ${styles.metricAmber}`}>
                     <ArrowTrendingUpIcon className={styles.metricIcon} />
@@ -953,13 +933,56 @@ export default function SLAPolicies() {
                   {viewing.escalationHours !== undefined && viewing.escalationHours !== null && viewing.escalationHours > 0 ? (
                     <>
                       <span className={styles.metricNumber}>{viewing.escalationHours}</span>
-                      <span className={styles.metricUnit}>hrs</span>
+                      <span className={styles.metricUnit}>{viewing.escalationHours === 1 ? 'hr' : 'hrs'}</span>
                     </>
                   ) : (
                     <span className={styles.metricEmpty}>None</span>
                   )}
                 </div>
                 <span className={styles.metricHint}>Auto-escalation point</span>
+              </div>
+
+              <div className={`${styles.metricCard} ${styles.metricCardEmerald}`}>
+                <div className={styles.metricHeader}>
+                  <div className={`${styles.metricIconWrap} ${styles.metricEmerald}`}>
+                    <CheckCircleIcon className={styles.metricIcon} />
+                  </div>
+                  <span className={styles.metricLabel}>Resolution</span>
+                </div>
+                <div className={styles.metricValue}>
+                  {viewing.resolutionHours !== undefined && viewing.resolutionHours !== null ? (
+                    <>
+                      <span className={styles.metricNumber}>{viewing.resolutionHours}</span>
+                      <span className={styles.metricUnit}>{viewing.resolutionHours === 1 ? 'hr' : 'hrs'}</span>
+                    </>
+                  ) : (
+                    <span className={styles.metricEmpty}>—</span>
+                  )}
+                </div>
+                <span className={styles.metricHint}>Target resolution time</span>
+              </div>
+            </div>
+
+            {/* Enforcement Sequence Summary */}
+            <div className={styles.detailRuleStrip}>
+              <span className={styles.detailRuleTitle}>
+                <InformationCircleIcon style={{ width: 15, height: 15, flexShrink: 0 }} />
+                <span>SLA Timeline</span>
+              </span>
+              <div className={styles.detailRuleSteps}>
+                <span className={styles.detailRuleStep}>
+                  Reply &le; {viewing.responseHours ?? '—'}h
+                </span>
+                <span className={styles.detailRuleArrow}>&rarr;</span>
+                <span className={styles.detailRuleStep}>
+                  {viewing.escalationHours && viewing.escalationHours > 0
+                    ? `Escalate at ${viewing.escalationHours}h`
+                    : 'No auto-escalation'}
+                </span>
+                <span className={styles.detailRuleArrow}>&rarr;</span>
+                <span className={styles.detailRuleStep}>
+                  Resolve &le; {viewing.resolutionHours ?? '—'}h
+                </span>
               </div>
             </div>
 

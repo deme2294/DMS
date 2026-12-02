@@ -42,6 +42,9 @@ out/
 .cache/
 **/.cache/
 
+.ci-output/
+**/.ci-output/
+
 coverage/
 **/coverage/
 

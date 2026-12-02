@@ -88,7 +88,11 @@ export const TicketDuplicateHub: React.FC = () => {
   // Merge Modals
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
   const [targetTicketForMerge, setTargetTicketForMerge] = useState<Ticket | null>(null);
-  const [preselectedSource, setPreselectedSource] = useState<Ticket | null>(null);
+  const [preselectedSources, setPreselectedSources] = useState<Ticket[]>([]);
+
+  // Per-cluster primary override & selected duplicate IDs (supports 2, 3, 4+ tickets)
+  const [clusterPrimaryMap, setClusterPrimaryMap] = useState<Record<string, string>>({});
+  const [clusterSelectedMap, setClusterSelectedMap] = useState<Record<string, string[]>>({});
 
   // Manual Scan Modal
   const [scanModalOpen, setScanModalOpen] = useState(false);
@@ -167,9 +171,38 @@ export const TicketDuplicateHub: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  // Compute Statistics
+  const getClusterTickets = useCallback((s: GlobalDuplicateSuggestion): Ticket[] => {
+    if (Array.isArray(s.tickets) && s.tickets.length >= 2) {
+      return s.tickets;
+    }
+    const list: Ticket[] = [];
+    const seen = new Set<string>();
+    for (const candidate of [s.primaryCandidate || s.ticketA, s.duplicateCandidate || s.ticketB, ...(s.duplicateCandidates || [])]) {
+      if (candidate && candidate.id && !seen.has(candidate.id)) {
+        seen.add(candidate.id);
+        list.push(candidate);
+      }
+    }
+    return list;
+  }, []);
+
+  const getClusterKey = useCallback((s: GlobalDuplicateSuggestion, fallbackIdx = 0): string => {
+    if (s.id) return s.id;
+    const all = getClusterTickets(s);
+    return all.length > 0 ? all.map((t) => t.id).join('__') : `cluster-${fallbackIdx}`;
+  }, [getClusterTickets]);
+
+  // Compute Statistics (every count is per unique cluster or unique ticket — never > created tickets)
   const stats = useMemo(() => {
     const totalSuggested = suggestions.length;
+    const uniqueTicketIds = new Set<string>();
+    let totalDuplicateTickets = 0;
+    for (const s of suggestions) {
+      const members = getClusterTickets(s);
+      members.forEach((t) => uniqueTicketIds.add(t.id));
+      totalDuplicateTickets += Math.max(0, members.length - 1);
+    }
+    const totalInvolvedTickets = uniqueTicketIds.size;
     const sameTenantCount = suggestions.filter(
       (s) => s.isSameTenantRepeated || s.isSameTenant || s.pattern === 'same_tenant_repeated' || s.pattern === 'same_tenant'
     ).length;
@@ -180,8 +213,16 @@ export const TicketDuplicateHub: React.FC = () => {
       (s) => s.isTimeShifted || s.pattern === 'time_shifted' || s.pattern === 'cross_tenant_time_shifted' || (s.hoursDiff !== null && s.hoursDiff !== undefined && s.hoursDiff >= 0.5)
     ).length;
     const totalMerged = ledger.length;
-    return { totalSuggested, sameTenantCount, crossTenantCount, timeShiftedCount, totalMerged };
-  }, [suggestions, ledger]);
+    return {
+      totalSuggested,
+      totalInvolvedTickets,
+      totalDuplicateTickets,
+      sameTenantCount,
+      crossTenantCount,
+      timeShiftedCount,
+      totalMerged,
+    };
+  }, [suggestions, ledger, getClusterTickets]);
 
   // Filtered Suggestions
   const filteredSuggestions = useMemo(() => {
@@ -200,40 +241,33 @@ export const TicketDuplicateHub: React.FC = () => {
         return false;
       }
 
-      // Search Query
+      // Search Query across ALL tickets in the cluster
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const tA = (s.ticketA || s.primaryCandidate) as any;
-        const tB = (s.duplicateCandidate || s.ticketB) as any;
-        const refA = (tA?.referenceNumber || tA?.reference_number || tA?.id || '').toLowerCase();
-        const refB = (tB?.referenceNumber || tB?.reference_number || tB?.id || '').toLowerCase();
-        const trkA = (tA?.trackNumber || tA?.track_number || '').toLowerCase();
-        const trkB = (tB?.trackNumber || tB?.track_number || '').toLowerCase();
-        const titleA = (tA?.title || '').toLowerCase();
-        const titleB = (tB?.title || '').toLowerCase();
-        const tenantA = (tA?.tenantName || tA?.tenant_name || '').toLowerCase();
-        const tenantB = (tB?.tenantName || tB?.tenant_name || '').toLowerCase();
-        const deptA = (tA?.departmentName || tA?.department_name || '').toLowerCase();
-        const deptB = (tB?.departmentName || tB?.department_name || '').toLowerCase();
-        const catA = (tA?.category || '').toLowerCase();
-        const catB = (tB?.category || '').toLowerCase();
-        const descA = (tA?.description || '').toLowerCase();
-        const descB = (tB?.description || '').toLowerCase();
-
-        return (
-          refA.includes(q) || refB.includes(q) ||
-          trkA.includes(q) || trkB.includes(q) ||
-          titleA.includes(q) || titleB.includes(q) ||
-          tenantA.includes(q) || tenantB.includes(q) ||
-          deptA.includes(q) || deptB.includes(q) ||
-          catA.includes(q) || catB.includes(q) ||
-          descA.includes(q) || descB.includes(q)
-        );
+        const members = getClusterTickets(s);
+        return members.some((t: any) => {
+          const ref = (t?.referenceNumber || t?.reference_number || t?.id || '').toLowerCase();
+          const trk = (t?.trackNumber || t?.track_number || '').toLowerCase();
+          const title = (t?.title || '').toLowerCase();
+          const tenant = (t?.tenantName || t?.tenant_name || '').toLowerCase();
+          const dept = (t?.departmentName || t?.department_name || '').toLowerCase();
+          const cat = (t?.category || '').toLowerCase();
+          const desc = (t?.description || '').toLowerCase();
+          return (
+            ref.includes(q) ||
+            trk.includes(q) ||
+            title.includes(q) ||
+            tenant.includes(q) ||
+            dept.includes(q) ||
+            cat.includes(q) ||
+            desc.includes(q)
+          );
+        });
       }
 
       return true;
     });
-  }, [suggestions, filterPill, searchQuery]);
+  }, [suggestions, filterPill, searchQuery, getClusterTickets]);
 
   // Filtered Ledger
   const filteredLedger = useMemo(() => {
@@ -298,28 +332,51 @@ export const TicketDuplicateHub: React.FC = () => {
     return pages;
   };
 
-  const handleOpenMerge = (primary: Ticket, secondary?: Ticket) => {
+  const handleOpenMergeCluster = (primary: Ticket, sources: Ticket[]) => {
     let target: Ticket = primary;
-    let source: Ticket | null = secondary || null;
+    let finalSources: Ticket[] = sources.filter((s) => s.id !== primary.id);
 
-    if (user?.role === 'manager' && secondary) {
+    if (user?.role === 'manager' && finalSources.length > 0) {
       const userDeptIds = (user.departments || []).map((d: any) => String(d.id)).filter(Boolean);
-      const deptA = String(primary?.departmentId || (primary as any)?.department_id || '');
-      const deptB = String(secondary?.departmentId || (secondary as any)?.department_id || '');
-
-      if (deptB && userDeptIds.includes(deptB) && (!deptA || !userDeptIds.includes(deptA))) {
-        target = secondary;
-        source = primary;
+      const targetDept = String(primary?.departmentId || (primary as any)?.department_id || '');
+      if (!targetDept || !userDeptIds.includes(targetDept)) {
+        const mgrTicket = finalSources.find((s) => {
+          const sDept = String(s?.departmentId || (s as any)?.department_id || '');
+          return Boolean(sDept && userDeptIds.includes(sDept));
+        });
+        if (mgrTicket) {
+          target = mgrTicket;
+          finalSources = [primary, ...finalSources.filter((s) => s.id !== mgrTicket.id)];
+        }
       }
     }
 
     setTargetTicketForMerge(target);
-    setPreselectedSource(source);
+    setPreselectedSources(finalSources);
     setMergeModalOpen(true);
+  };
+
+  const handleToggleTicketInCluster = (clusterKey: string, ticketId: string, defaultSelectedIds: string[]) => {
+    setClusterSelectedMap((prev) => {
+      const current = prev[clusterKey] ?? defaultSelectedIds;
+      const exists = current.includes(ticketId);
+      const next = exists ? current.filter((id) => id !== ticketId) : [...current, ticketId];
+      return { ...prev, [clusterKey]: next };
+    });
+  };
+
+  const handleSetClusterPrimary = (clusterKey: string, newPrimaryId: string, allMembers: Ticket[]) => {
+    setClusterPrimaryMap((prev) => ({ ...prev, [clusterKey]: newPrimaryId }));
+    setClusterSelectedMap((prev) => ({
+      ...prev,
+      [clusterKey]: allMembers.filter((t) => t.id !== newPrimaryId).map((t) => t.id),
+    }));
   };
 
   const handleMergeSuccess = () => {
     setMergeModalOpen(false);
+    setClusterPrimaryMap({});
+    setClusterSelectedMap({});
     loadData(true);
   };
 
@@ -415,7 +472,9 @@ export const TicketDuplicateHub: React.FC = () => {
           </div>
           <div className={styles.kpiInfo}>
             <span className={styles.kpiValue}>{stats.totalSuggested}</span>
-            <span className={styles.kpiLabel}>Suggested Duplicate Pairs</span>
+            <span className={styles.kpiLabel}>
+              Duplicate Groups ({stats.totalInvolvedTickets} Tickets)
+            </span>
           </div>
         </div>
 
@@ -491,7 +550,7 @@ export const TicketDuplicateHub: React.FC = () => {
           className={`${styles.tabBtn} ${activeTab === 'suggestions' ? styles.tabBtnActive : ''}`}
           onClick={() => setActiveTab('suggestions')}
         >
-          <span>Suggested Duplicate Pairs</span>
+          <span>Suggested Duplicate Groups</span>
           <span className={styles.tabCount}>{suggestions.length}</span>
         </button>
 
@@ -568,10 +627,10 @@ export const TicketDuplicateHub: React.FC = () => {
           ) : filteredSuggestions.length === 0 ? (
             <div className={styles.emptyState}>
               <span className={styles.emptyIcon}>🔍</span>
-              <h3>No Duplicate Pairs Found</h3>
+              <h3>No Duplicate Groups Found</h3>
               <p>
                 {filterPill !== 'all' || searchQuery
-                  ? `No duplicate pairs match the active filter ("${filterPill.replace(/_/g, ' ')}") or search query.`
+                  ? `No duplicate groups match the active filter ("${filterPill.replace(/_/g, ' ')}") or search query.`
                   : 'No tickets currently meet the similarity threshold.'}
               </p>
               {(filterPill !== 'all' || searchQuery) && (
@@ -591,12 +650,12 @@ export const TicketDuplicateHub: React.FC = () => {
             </div>
           ) : (
             <>
-              {/* Pagination Selection Above Duplicate Pairs */}
+              {/* Pagination Selection Above Duplicate Groups */}
               {totalSugItems > 0 && (
                 <div className={`${styles.paginationTopBar} ${styles.suggestionsTopBar}`}>
                   <div className={styles.paginationInfo}>
                     <span>
-                      Showing <strong>{totalSugItems === 0 ? 0 : sugStartIndex + 1}</strong>–<strong>{sugEndIndex}</strong> of <strong>{totalSugItems}</strong> duplicate pairs
+                      Showing <strong>{totalSugItems === 0 ? 0 : sugStartIndex + 1}</strong>–<strong>{sugEndIndex}</strong> of <strong>{totalSugItems}</strong> duplicate groups ({stats.totalInvolvedTickets} unique tickets)
                     </span>
                     <div className={styles.pageSizeGroup}>
                       <span>Show:</span>
@@ -624,35 +683,152 @@ export const TicketDuplicateHub: React.FC = () => {
 
               <div className={styles.suggestionList}>
               {paginatedSuggestions.map((sug, idx) => {
-                const ticketA = (sug.primaryCandidate || sug.ticketA) as any;
-                const ticketB = (sug.duplicateCandidate || sug.ticketB) as any;
-                const refA = ticketA?.referenceNumber || ticketA?.reference_number || (ticketA?.id ? `#${ticketA.id.slice(0, 8)}` : '');
-                const refB = ticketB?.referenceNumber || ticketB?.reference_number || (ticketB?.id ? `#${ticketB.id.slice(0, 8)}` : '');
-                const cleanRefA = String(refA).replace(/^#/, '');
-                const cleanRefB = String(refB).replace(/^#/, '');
-                const tenantA = ticketA?.tenantName || ticketA?.tenant_name || ticketA?.tenant_organization || 'Tenant Organization';
-                const tenantB = ticketB?.tenantName || ticketB?.tenant_name || ticketB?.tenant_organization || 'Tenant Organization';
-                const deptA = ticketA?.departmentName || ticketA?.department_name || 'General';
-                const deptB = ticketB?.departmentName || ticketB?.department_name || 'General';
-                const dateValA = ticketA?.createdAt || ticketA?.created_at;
-                const dateValB = ticketB?.createdAt || ticketB?.created_at;
-                const statusA = ticketA?.status || 'open';
-                const statusB = ticketB?.status || 'open';
-                const assignedA = ticketA?.assignedToName || ticketA?.assigned_to_name;
-                const assignedB = ticketB?.assignedToName || ticketB?.assigned_to_name;
+                const clusterKey = getClusterKey(sug, idx);
+                const rawMembers = getClusterTickets(sug);
+                const defaultPrimary = rawMembers[0];
+                const chosenPrimaryId = clusterPrimaryMap[clusterKey] || defaultPrimary?.id;
+                const primaryTicket = rawMembers.find((t) => t.id === chosenPrimaryId) || defaultPrimary;
+                const duplicateMembers = rawMembers.filter((t) => t.id !== primaryTicket?.id);
+                const orderedMembers = primaryTicket ? [primaryTicket, ...duplicateMembers] : rawMembers;
+                const defaultSelectedIds = duplicateMembers.map((t) => t.id);
+                const selectedIds = clusterSelectedMap[clusterKey] ?? defaultSelectedIds;
+                const selectedSourceTickets = duplicateMembers.filter((t) => selectedIds.includes(t.id));
+
+                const primaryAny = primaryTicket as any;
+                const cleanPrimaryRef = String(
+                  primaryAny?.referenceNumber || primaryAny?.reference_number || (primaryAny?.id ? primaryAny.id.slice(0, 8) : '')
+                ).replace(/^#/, '');
 
                 const isSameTenantRepeated = sug.isSameTenantRepeated || sug.isSameTenant || sug.pattern === 'same_tenant_repeated' || sug.pattern === 'same_tenant';
                 const isCrossTenant = sug.isCrossTenant || sug.pattern === 'cross_tenant' || sug.pattern === 'cross_tenant_time_shifted';
                 const isTimeShifted = sug.isTimeShifted || sug.pattern === 'time_shifted' || sug.pattern === 'cross_tenant_time_shifted';
+                const isMultiCluster = orderedMembers.length > 2;
+
+                const renderTicketCard = (ticketItem: any, memberIdx: number) => {
+                  const isPrimary = ticketItem.id === primaryTicket?.id;
+                  const isChecked = !isPrimary && selectedIds.includes(ticketItem.id);
+                  const refVal = ticketItem?.referenceNumber || ticketItem?.reference_number || (ticketItem?.id ? `#${ticketItem.id.slice(0, 8)}` : '');
+                  const cleanRef = String(refVal).replace(/^#/, '');
+                  const tenantName = ticketItem?.tenantName || ticketItem?.tenant_name || ticketItem?.tenant_organization || 'Tenant Organization';
+                  const deptName = ticketItem?.departmentName || ticketItem?.department_name || 'General';
+                  const dateVal = ticketItem?.createdAt || ticketItem?.created_at;
+                  const statusVal = ticketItem?.status || 'open';
+                  const assignedName = ticketItem?.assignedToName || ticketItem?.assigned_to_name;
+
+                  return (
+                    <div
+                      key={ticketItem.id || memberIdx}
+                      className={`${styles.ticketSide} ${isPrimary ? styles.ticketSidePrimary : ''} ${isChecked ? styles.ticketSideSelected : ''}`}
+                    >
+                      <div className={styles.ticketSideHeader}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span className={`${styles.candidateTag} ${isPrimary ? styles.primaryTag : styles.duplicateTag}`}>
+                            {isPrimary ? 'Recommended Primary Ticket' : `Duplicate #${memberIdx + 1}`}
+                          </span>
+                          <span className={styles.ticketRef}>#{cleanRef}</span>
+                        </div>
+                        <div>{renderLedgerStatusBadge(statusVal)}</div>
+                      </div>
+
+                      <h4 className={styles.ticketTitle}>{ticketItem.title}</h4>
+
+                      {ticketItem.description && (
+                        <div className={styles.ticketDescSnippet} title={ticketItem.description}>
+                          {ticketItem.description}
+                        </div>
+                      )}
+
+                      <div className={styles.ticketMetaRow}>
+                        <div className={styles.metaItem}>
+                          <BuildingOffice2Icon style={{ width: 14, height: 14 }} />
+                          <span>Tenant:</span>{' '}
+                          <span className={styles.metaHighlight}>{tenantName}</span>
+                        </div>
+
+                        <div className={styles.metaItem}>
+                          <TagIcon style={{ width: 14, height: 14 }} />
+                          <span>Category:</span>{' '}
+                          <span className={styles.metaHighlight}>{ticketItem.category || 'General'}</span>
+                        </div>
+
+                        <div className={styles.metaItem}>
+                          <ClockIcon style={{ width: 14, height: 14 }} />
+                          <span>Created:</span>{' '}
+                          <span className={styles.metaHighlight}>
+                            {dateVal ? new Date(dateVal).toLocaleDateString() : 'N/A'}
+                          </span>
+                        </div>
+
+                        <div className={styles.metaItem}>
+                          <span>Dept:</span>{' '}
+                          <span className={styles.metaHighlight}>{deptName}</span>
+                        </div>
+
+                        <div className={styles.metaItem}>
+                          <span>Priority:</span>{' '}
+                          <span className={styles.metaHighlight}>{ticketItem.priority || 'normal'}</span>
+                        </div>
+
+                        <div className={styles.metaItem}>
+                          <UserCircleIcon style={{ width: 14, height: 14 }} />
+                          <span>Assigned:</span>{' '}
+                          <span className={styles.metaHighlight}>{assignedName || 'Unassigned'}</span>
+                        </div>
+                      </div>
+
+                      <div className={styles.ticketCardFooter}>
+                        {isPrimary ? (
+                          <span className={styles.ticketCheckLabel} style={{ cursor: 'default', color: '#2563eb' }}>
+                            <CheckCircleIcon style={{ width: 16, height: 16 }} />
+                            <span>Primary Target</span>
+                          </span>
+                        ) : (
+                          <label className={styles.ticketCheckLabel}>
+                            <input
+                              type="checkbox"
+                              className={styles.ticketCheckbox}
+                              checked={isChecked}
+                              onChange={() => handleToggleTicketInCluster(clusterKey, ticketItem.id, defaultSelectedIds)}
+                            />
+                            <span>Include in Merge</span>
+                          </label>
+                        )}
+
+                        <div className={styles.ticketInlineActions}>
+                          {!isPrimary && (
+                            <button
+                              type="button"
+                              className={styles.inlineActionBtn}
+                              onClick={() => handleSetClusterPrimary(clusterKey, ticketItem.id, rawMembers)}
+                              title={`Make #${cleanRef} the primary ticket`}
+                            >
+                              <span>Set Primary</span>
+                            </button>
+                          )}
+                          <Link
+                            to={getTicketDetailPath(ticketItem.id)}
+                            className={styles.inlineActionBtn}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={`Open Ticket #${cleanRef} details in new tab`}
+                          >
+                            <span>View #{cleanRef}</span>
+                            <ArrowTopRightOnSquareIcon style={{ width: 13, height: 13 }} />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                };
 
                 return (
-                  <div key={`${ticketA.id}-${ticketB.id}-${idx}`} className={styles.suggestionCard}>
-                    {/* Top Row: Pattern Badge & Similarity Score */}
+                  <div key={`${clusterKey}-${idx}`} className={styles.suggestionCard}>
+                    {/* Top Row: Pattern Badge, Cluster Size & Similarity Score */}
                     <div className={cardTopRowStyle(sug.score)}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         {isSameTenantRepeated ? (
                           <span className={`${styles.patternBadge} ${styles.badgeSameTenant}`}>
-                            🔁 Same Tenant Repeated · {ticketA.category || ticketB.category || 'Same Domain'}
+                            🔁 Same Tenant Repeated · {primaryTicket?.category || 'Same Domain'}
                           </span>
                         ) : isCrossTenant && isTimeShifted ? (
                           <span className={`${styles.patternBadge} ${styles.badgeCombined}`}>
@@ -671,6 +847,10 @@ export const TicketDuplicateHub: React.FC = () => {
                             Identical / Similar Issue
                           </span>
                         )}
+
+                        <span className={styles.clusterCountBadge}>
+                          {orderedMembers.length} Tickets · {duplicateMembers.length} {duplicateMembers.length === 1 ? 'Duplicate' : 'Duplicates'}
+                        </span>
 
                         <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
                           Confidence:{' '}
@@ -696,132 +876,21 @@ export const TicketDuplicateHub: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Side-by-Side Comparison Grid */}
-                    <div className={styles.comparisonGrid}>
-                      {/* Ticket A: Primary Candidate */}
-                      <div className={styles.ticketSide}>
-                        <div className={styles.ticketSideHeader}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <span className={`${styles.candidateTag} ${styles.primaryTag}`}>
-                              Recommended Primary Ticket
-                            </span>
-                            <span className={styles.ticketRef}>#{cleanRefA}</span>
-                          </div>
-                          <div>{renderLedgerStatusBadge(statusA)}</div>
-                        </div>
-
-                        <h4 className={styles.ticketTitle}>{ticketA.title}</h4>
-
-                        {ticketA.description && (
-                          <div className={styles.ticketDescSnippet} title={ticketA.description}>
-                            {ticketA.description}
-                          </div>
-                        )}
-
-                        <div className={styles.ticketMetaRow}>
-                          <div className={styles.metaItem}>
-                            <BuildingOffice2Icon style={{ width: 14, height: 14 }} />
-                            <span>Tenant:</span>{' '}
-                            <span className={styles.metaHighlight}>{tenantA}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <TagIcon style={{ width: 14, height: 14 }} />
-                            <span>Category:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketA.category || 'General'}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <ClockIcon style={{ width: 14, height: 14 }} />
-                            <span>Created:</span>{' '}
-                            <span className={styles.metaHighlight}>
-                              {dateValA ? new Date(dateValA).toLocaleDateString() : 'N/A'}
-                            </span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <span>Dept:</span>{' '}
-                            <span className={styles.metaHighlight}>{deptA}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <span>Priority:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketA.priority || 'normal'}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <UserCircleIcon style={{ width: 14, height: 14 }} />
-                            <span>Assigned:</span>{' '}
-                            <span className={styles.metaHighlight}>{assignedA || 'Unassigned'}</span>
-                          </div>
-                        </div>
+                    {/* Ticket Cards: Side-by-Side for 2 tickets, Full-Size 2-Column Grid for >2 tickets */}
+                    {isMultiCluster ? (
+                      <div className={styles.clusterGrid}>
+                        {orderedMembers.map((member, mIdx) => renderTicketCard(member, mIdx))}
                       </div>
-
-                      {/* Middle Divider Icon */}
-                      <div className={styles.dividerCol}>
-                        <div className={styles.dividerIcon}>⮂</div>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase' }}>VS</span>
-                      </div>
-
-                      {/* Ticket B: Duplicate Candidate */}
-                      <div className={styles.ticketSide}>
-                        <div className={styles.ticketSideHeader}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <span className={`${styles.candidateTag} ${styles.duplicateTag}`}>
-                              Potential Duplicate
-                            </span>
-                            <span className={styles.ticketRef}>#{cleanRefB}</span>
-                          </div>
-                          <div>{renderLedgerStatusBadge(statusB)}</div>
+                    ) : (
+                      <div className={styles.comparisonGrid}>
+                        {orderedMembers[0] && renderTicketCard(orderedMembers[0], 0)}
+                        <div className={styles.dividerCol}>
+                          <div className={styles.dividerIcon}>⮂</div>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase' }}>VS</span>
                         </div>
-
-                        <h4 className={styles.ticketTitle}>{ticketB.title}</h4>
-
-                        {ticketB.description && (
-                          <div className={styles.ticketDescSnippet} title={ticketB.description}>
-                            {ticketB.description}
-                          </div>
-                        )}
-
-                        <div className={styles.ticketMetaRow}>
-                          <div className={styles.metaItem}>
-                            <BuildingOffice2Icon style={{ width: 14, height: 14 }} />
-                            <span>Tenant:</span>{' '}
-                            <span className={styles.metaHighlight}>{tenantB}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <TagIcon style={{ width: 14, height: 14 }} />
-                            <span>Category:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketB.category || 'General'}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <ClockIcon style={{ width: 14, height: 14 }} />
-                            <span>Created:</span>{' '}
-                            <span className={styles.metaHighlight}>
-                              {dateValB ? new Date(dateValB).toLocaleDateString() : 'N/A'}
-                            </span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <span>Dept:</span>{' '}
-                            <span className={styles.metaHighlight}>{deptB}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <span>Priority:</span>{' '}
-                            <span className={styles.metaHighlight}>{ticketB.priority || 'normal'}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <UserCircleIcon style={{ width: 14, height: 14 }} />
-                            <span>Assigned:</span>{' '}
-                            <span className={styles.metaHighlight}>{assignedB || 'Unassigned'}</span>
-                          </div>
-                        </div>
+                        {orderedMembers[1] && renderTicketCard(orderedMembers[1], 1)}
                       </div>
-                    </div>
+                    )}
 
                     {/* Reasons & Comparison Findings - High Contrast, Large & Professional UI */}
                     {sug.reasons && sug.reasons.length > 0 && (
@@ -834,7 +903,7 @@ export const TicketDuplicateHub: React.FC = () => {
                             <div>
                               <h4 className={styles.reasonsTitle}>Detection Rationale &amp; Similarity Signals</h4>
                               <p className={styles.reasonsSubtitle}>
-                                Automated analysis confirmed {sug.reasons.length} matching criteria between these tickets
+                                Automated analysis confirmed {sug.reasons.length} matching criteria across {orderedMembers.length} tickets
                               </p>
                             </div>
                           </div>
@@ -860,36 +929,41 @@ export const TicketDuplicateHub: React.FC = () => {
 
                     {/* Actions Row */}
                     <div className={styles.cardActions}>
-                      <Link
-                        to={getTicketDetailPath(ticketA.id)}
-                        className={styles.btnSecondary}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={`Open Ticket #${cleanRefA} details in new tab`}
-                      >
-                        <span>View #{cleanRefA}</span>
-                        <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
-                      </Link>
+                      <div className={styles.selectionSummary}>
+                        <strong>{selectedSourceTickets.length}</strong> of <strong>{duplicateMembers.length}</strong> duplicate{duplicateMembers.length === 1 ? '' : 's'} selected to merge into <strong>#{cleanPrimaryRef}</strong>
+                      </div>
 
-                      <Link
-                        to={getTicketDetailPath(ticketB.id)}
-                        className={styles.btnSecondary}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={`Open Ticket #${cleanRefB} details in new tab`}
-                      >
-                        <span>View #{cleanRefB}</span>
-                        <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
-                      </Link>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        {isMultiCluster && (
+                          <button
+                            type="button"
+                            className={styles.btnSecondary}
+                            onClick={() =>
+                              setClusterSelectedMap((prev) => ({
+                                ...prev,
+                                [clusterKey]:
+                                  selectedSourceTickets.length === duplicateMembers.length ? [] : defaultSelectedIds,
+                              }))
+                            }
+                          >
+                            <span>
+                              {selectedSourceTickets.length === duplicateMembers.length ? 'Deselect All' : `Select All (${duplicateMembers.length})`}
+                            </span>
+                          </button>
+                        )}
 
-                      <button
-                        className={styles.btnPrimary}
-                        onClick={() => handleOpenMerge(ticketA, ticketB)}
-                        title="Review and merge duplicate ticket into primary"
-                      >
-                        <ArrowsRightLeftIcon style={{ width: 16, height: 16 }} />
-                        <span>Compare &amp; Merge</span>
-                      </button>
+                        <button
+                          className={styles.btnPrimary}
+                          disabled={selectedSourceTickets.length === 0}
+                          onClick={() => primaryTicket && handleOpenMergeCluster(primaryTicket, selectedSourceTickets)}
+                          title="Review and merge selected duplicate ticket(s) into primary"
+                        >
+                          <ArrowsRightLeftIcon style={{ width: 16, height: 16 }} />
+                          <span>
+                            Compare &amp; Merge{selectedSourceTickets.length > 1 ? ` (${selectedSourceTickets.length})` : ''}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -990,7 +1064,6 @@ export const TicketDuplicateHub: React.FC = () => {
               <span style={{ fontSize: '0.88rem', color: '#64748b' }}>
                 Showing all <strong>{filteredLedger.length}</strong> duplicate tickets merged across the system.
               </span>
-              <span className={styles.scrollHint}>↔ Scroll horizontally if needed</span>
             </div>
 
             <input
@@ -1055,13 +1128,13 @@ export const TicketDuplicateHub: React.FC = () => {
                 <table className={styles.ledgerTable}>
                   <thead>
                     <tr>
-                      <th style={{ width: '22%' }}>Merged Ticket</th>
-                      <th style={{ width: '13%' }}>Tenant</th>
-                      <th style={{ width: '20%' }}>Linked Primary Ticket</th>
-                      <th style={{ width: '11%' }}>Primary Status</th>
-                      <th style={{ width: '14%' }}>Local Assignment</th>
-                      <th style={{ width: '12%' }}>Merged Audit</th>
-                      <th style={{ width: '8%', minWidth: 90, textAlign: 'center' }}>Action</th>
+                      <th style={{ width: '20%' }}>Merged Ticket</th>
+                      <th style={{ width: '11%' }}>Tenant</th>
+                      <th style={{ width: '19%' }}>Linked Primary Ticket</th>
+                      <th style={{ width: '10%' }}>Primary Status</th>
+                      <th style={{ width: '13%' }}>Local Assignment</th>
+                      <th style={{ width: '15%' }}>Merged Audit</th>
+                      <th style={{ width: '12%', minWidth: 118, textAlign: 'center' }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1102,11 +1175,19 @@ export const TicketDuplicateHub: React.FC = () => {
                                 <span className={styles.ledgerTicketTitle} title={row.title}>
                                   {row.title}
                                 </span>
-                                {row.category && (
-                                  <span className={styles.ledgerCategoryTag}>
-                                    {row.category}
-                                  </span>
-                                )}
+                                <div className={styles.ledgerMetaBadges}>
+                                  <span className={styles.ledgerMergedTag}>Merged</span>
+                                  {row.similarityScore != null && (
+                                    <span className={styles.ledgerMatchTag}>
+                                      {Math.round(row.similarityScore)}% Match
+                                    </span>
+                                  )}
+                                  {row.category && (
+                                    <span className={styles.ledgerCategoryTag}>
+                                      {row.category}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </td>
 
@@ -1132,6 +1213,11 @@ export const TicketDuplicateHub: React.FC = () => {
                                 <span className={styles.ledgerPrimaryTitle} title={row.primaryTitle}>
                                   {row.primaryTitle}
                                 </span>
+                                {row.primaryDepartmentName && (
+                                  <span style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                                    Dept: {row.primaryDepartmentName}
+                                  </span>
+                                )}
                               </div>
                             </td>
 
@@ -1158,35 +1244,49 @@ export const TicketDuplicateHub: React.FC = () => {
                             <td>
                               <div className={styles.ledgerAuditCol}>
                                 <div className={styles.auditMeta}>
-                                  <ClockIcon style={{ width: 14, height: 14, flexShrink: 0 }} />
+                                  <ClockIcon style={{ width: 13, height: 13, flexShrink: 0 }} />
                                   <span>{row.mergedAt ? new Date(row.mergedAt).toLocaleDateString() : 'N/A'}</span>
-                                  {row.mergedByName && (
-                                    <span className={styles.auditActor}>by {row.mergedByName}</span>
-                                  )}
+                                  <span className={styles.auditActor}>
+                                    by {row.mergedByName || 'System Admin'}
+                                  </span>
                                 </div>
                                 <div className={styles.auditReason} title={row.mergeReason}>
-                                  "{row.mergeReason}"
+                                  &ldquo;{row.mergeReason || 'Duplicate consolidated into primary incident'}&rdquo;
                                 </div>
+                                {(row.originalStatus || row.originalSlaStatus) && (
+                                  <div className={styles.ledgerMetaBadges}>
+                                    {row.originalStatus && (
+                                      <span className={styles.ledgerCategoryTag}>
+                                        Was {row.originalStatus.replace(/_/g, ' ')}
+                                      </span>
+                                    )}
+                                    {row.originalSlaStatus && (
+                                      <span className={styles.ledgerSlaTag}>
+                                        SLA Frozen
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </td>
 
                             {/* Action */}
                             <td style={{ textAlign: 'center' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
+                              <div className={styles.ledgerActionStack}>
                                 <button
                                   type="button"
                                   className={styles.rowExpandBtn}
                                   onClick={() => setExpandedTicketId(isExpanded ? null : row.id)}
-                                  title={isExpanded ? 'Collapse ticket details' : 'View whole ticket details'}
+                                  title={isExpanded ? 'Collapse ticket details' : 'View whole merged ticket audit'}
                                 >
                                   {isExpanded ? (
                                     <>
-                                      <ChevronUpIcon style={{ width: 13, height: 13 }} />
+                                      <ChevronUpIcon style={{ width: 13, height: 13, flexShrink: 0 }} />
                                       <span>Hide</span>
                                     </>
                                   ) : (
                                     <>
-                                      <EyeIcon style={{ width: 13, height: 13 }} />
+                                      <EyeIcon style={{ width: 13, height: 13, flexShrink: 0 }} />
                                       <span>Whole Ticket</span>
                                     </>
                                   )}
@@ -1194,10 +1294,18 @@ export const TicketDuplicateHub: React.FC = () => {
                                 <Link
                                   to={getTicketDetailPath(row.id)}
                                   className={styles.ledgerActionBtn}
-                                  title="Manage merged ticket and view primary link"
+                                  title="Open merged ticket management view"
                                 >
-                                  <span>Manage</span>
-                                  <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
+                                  <span>Manage Merged</span>
+                                  <ArrowTopRightOnSquareIcon style={{ width: 13, height: 13, flexShrink: 0 }} />
+                                </Link>
+                                <Link
+                                  to={getTicketDetailPath(row.primaryId)}
+                                  className={styles.ledgerSecondaryActionBtn}
+                                  title="Open primary target ticket"
+                                >
+                                  <span>Manage Primary</span>
+                                  <ArrowTopRightOnSquareIcon style={{ width: 12, height: 12, flexShrink: 0 }} />
                                 </Link>
                               </div>
                             </td>
@@ -1241,42 +1349,59 @@ export const TicketDuplicateHub: React.FC = () => {
                                         <span className={styles.expandedPrimaryTitle}>{row.primaryTitle}</span>
                                         {renderLedgerStatusBadge(row.primaryStatus)}
                                       </div>
+                                      <p style={{ margin: '6px 0 2px', fontSize: '0.82rem' }}>
+                                        <strong>Primary Dept:</strong> {row.primaryDepartmentName || 'Unassigned'}
+                                      </p>
+                                      <p style={{ margin: '2px 0', fontSize: '0.82rem' }}>
+                                        <strong>Primary Staff:</strong> {row.primaryAssignedToName || 'Unassigned'}
+                                      </p>
+                                      {row.primaryResolutionNotes && (
+                                        <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: '#475569' }}>
+                                          <strong>Resolution Notes:</strong> {row.primaryResolutionNotes}
+                                        </p>
+                                      )}
                                     </div>
 
                                     <div className={styles.expandedAuditCard}>
                                       <span className={styles.expandedAuditLabel}>Consolidation & Merge Audit</span>
-                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                                      <p style={{ margin: '4px 0', fontSize: '0.84rem' }}>
                                         <strong>Merged On:</strong> {row.mergedAt ? new Date(row.mergedAt).toLocaleString() : 'N/A'}
                                       </p>
-                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
-                                        <strong>Authorized By:</strong> {row.mergedByName || 'System Administrator'}
+                                      <p style={{ margin: '4px 0', fontSize: '0.84rem' }}>
+                                        <strong>Accepted / Authorized By:</strong> {row.mergedByName || 'System Administrator'}
                                       </p>
-                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
-                                        <strong>Merge Reason:</strong> {row.mergeReason}
+                                      <p style={{ margin: '4px 0', fontSize: '0.84rem' }}>
+                                        <strong>Similarity Match:</strong> {row.similarityScore != null ? `${Math.round(row.similarityScore)}%` : 'Manual Consolidation'}
+                                      </p>
+                                      <p style={{ margin: '4px 0', fontSize: '0.84rem' }}>
+                                        <strong>Pre-Merge Status & SLA:</strong> {row.originalStatus || row.status} • {row.originalSlaStatus ? `Frozen (${row.originalSlaStatus.replace(/_/g, ' ')})` : 'Frozen on merge'}
+                                      </p>
+                                      <p style={{ margin: '4px 0', fontSize: '0.84rem' }}>
+                                        <strong>Merge Acceptance Reason:</strong> {row.mergeReason || 'Duplicate consolidated into primary incident.'}
                                       </p>
                                     </div>
 
                                     <div className={styles.expandedAuditCard}>
-                                      <span className={styles.expandedAuditLabel}>Tenant & Department Ownership</span>
-                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                                      <span className={styles.expandedAuditLabel}>Original Ticket Ownership</span>
+                                      <p style={{ margin: '4px 0', fontSize: '0.84rem' }}>
                                         <strong>Tenant:</strong> {row.tenantName || 'N/A'}
                                       </p>
-                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
-                                        <strong>Department:</strong> {row.departmentName || 'Unassigned'}
+                                      <p style={{ margin: '4px 0', fontSize: '0.84rem' }}>
+                                        <strong>Original Department:</strong> {row.departmentName || 'Unassigned'}
                                       </p>
-                                      <p style={{ margin: '4px 0', fontSize: '0.85rem' }}>
-                                        <strong>Assigned Staff:</strong> {row.assignedToName || 'Unassigned'}
+                                      <p style={{ margin: '4px 0', fontSize: '0.84rem' }}>
+                                        <strong>Original Assigned Staff:</strong> {row.assignedToName || 'Unassigned'}
                                       </p>
                                     </div>
                                   </div>
 
                                   <div className={styles.expandedFooterActions}>
                                     <Link to={getTicketDetailPath(row.id)} className={styles.btnPrimary} style={{ height: 34, fontSize: '0.82rem' }}>
-                                      <span>Open Whole Merged Ticket Page</span>
+                                      <span>Manage Merged Ticket</span>
                                       <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
                                     </Link>
                                     <Link to={getTicketDetailPath(row.primaryId)} className={styles.btnSecondary} style={{ height: 34, fontSize: '0.82rem' }}>
-                                      <span>View Primary Target Ticket</span>
+                                      <span>Manage Primary Target Ticket</span>
                                       <ArrowTopRightOnSquareIcon style={{ width: 14, height: 14 }} />
                                     </Link>
                                     <button
@@ -1393,7 +1518,7 @@ export const TicketDuplicateHub: React.FC = () => {
           onClose={() => setMergeModalOpen(false)}
           initialTargetTicket={targetTicketForMerge}
           onMergedSuccess={handleMergeSuccess}
-          preselectedSource={preselectedSource || undefined}
+          preselectedSources={preselectedSources}
         />
       )}
 

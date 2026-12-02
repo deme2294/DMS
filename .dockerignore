@@ -19,6 +19,7 @@ build
 !**/.env.example
 
 # Backups and temporary files
+.ci-output
 backups
 *.log
 npm-debug.log*

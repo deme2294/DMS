@@ -1,0 +1,35 @@
+name: HDMS build and deployment
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+concurrency:
+  group: hdms-production
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: eitpc-hdms
+    timeout-minutes: 60
+    env:
+      GITHUB_SHA: ${{ gitea.sha }}
+      REGISTRY_HOST: gitea.sandbox.eitpc
+      REGISTRY_OWNER: ${{ gitea.repository_owner }}
+    steps:
+      - name: Checkout exact commit
+        env:
+          CHECKOUT_TOKEN: ${{ gitea.token }}
+        run: |
+          set -eu
+          git init .
+          git remote set-url origin "${{ gitea.server_url }}/${{ gitea.repository }}.git" 2>/dev/null || git remote add origin "${{ gitea.server_url }}/${{ gitea.repository }}.git"
+          HEADER="$(printf 'x-access-token:%s' "$CHECKOUT_TOKEN" | base64 -w0)"
+          git -c "http.extraHeader=Authorization: Basic $HEADER" fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Build immutable images
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: bash .ci/build.sh
+      - name: Back up and deploy
+        if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+        run: python3 .ci/deploy.py .ci-output/images.json

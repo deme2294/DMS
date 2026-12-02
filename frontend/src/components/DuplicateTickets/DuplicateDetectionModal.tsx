@@ -37,7 +37,7 @@ export default function DuplicateDetectionModal({
   const [suggestions, setSuggestions] = useState<GlobalDuplicateSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [filterConfidence, setFilterConfidence] = useState<'all' | 'same_tenant' | 'high' | 'medium'>('all');
-  const [mergeModalPair, setMergeModalPair] = useState<{ target: Ticket; source: Ticket } | null>(null);
+  const [mergeModalCluster, setMergeModalCluster] = useState<{ target: Ticket; sources: Ticket[] } | null>(null);
 
   const effectiveDepartmentId = departmentId || (user?.role === 'manager' ? user.departments?.[0]?.id : undefined);
 
@@ -73,26 +73,44 @@ export default function DuplicateDetectionModal({
 
   if (!open) return null;
 
+  const getClusterTickets = (item: GlobalDuplicateSuggestion): Ticket[] => {
+    if (Array.isArray(item.tickets) && item.tickets.length >= 2) {
+      return item.tickets;
+    }
+    const list: Ticket[] = [];
+    const seen = new Set<string>();
+    for (const c of [item.primaryCandidate || item.ticketA, item.duplicateCandidate || item.ticketB, ...(item.duplicateCandidates || [])]) {
+      if (c && c.id && !seen.has(c.id)) {
+        seen.add(c.id);
+        list.push(c);
+      }
+    }
+    return list;
+  };
+
   const handleCompareAndMerge = (item: GlobalDuplicateSuggestion) => {
-    let target = item.primaryCandidate || item.ticketA;
-    let source = item.duplicateCandidate || item.ticketB;
+    const members = getClusterTickets(item);
+    let target = members[0] || item.primaryCandidate || item.ticketA;
+    let sources = members.filter((t) => t.id !== target?.id);
 
-    if (user?.role === 'manager') {
+    if (user?.role === 'manager' && sources.length > 0) {
       const userDeptIds = (user.departments || []).map((d: any) => String(d.id)).filter(Boolean);
-      const deptA = String(item.ticketA?.departmentId || (item.ticketA as any)?.department_id || '');
-      const deptB = String(item.ticketB?.departmentId || (item.ticketB as any)?.department_id || '');
-
-      // If ticketB is in manager's department and ticketA is not, designate ticketB as primary target
-      if (deptB && userDeptIds.includes(deptB) && (!deptA || !userDeptIds.includes(deptA))) {
-        target = item.ticketB;
-        source = item.ticketA;
-      } else if (deptA && userDeptIds.includes(deptA)) {
-        target = item.ticketA;
-        source = item.ticketB;
+      const targetDept = String(target?.departmentId || (target as any)?.department_id || '');
+      if (!targetDept || !userDeptIds.includes(targetDept)) {
+        const mgrTicket = sources.find((t) => {
+          const d = String(t?.departmentId || (t as any)?.department_id || '');
+          return Boolean(d && userDeptIds.includes(d));
+        });
+        if (mgrTicket) {
+          target = mgrTicket;
+          sources = members.filter((t) => t.id !== mgrTicket.id);
+        }
       }
     }
 
-    setMergeModalPair({ target, source });
+    if (target) {
+      setMergeModalCluster({ target, sources });
+    }
   };
 
   const renderStatusBadge = (status: string) => {
@@ -311,13 +329,58 @@ export default function DuplicateDetectionModal({
               </div>
             ) : (
               filteredSuggestions.map((item, idx) => {
-                const ticketA = item.ticketA;
-                const ticketB = item.ticketB;
+                const members = getClusterTickets(item);
+                const ticketA = members[0] || item.ticketA;
+                const ticketB = members[1] || item.ticketB;
+                const isMultiCluster = members.length > 2;
                 const isCrossTenant = item.isCrossTenant || item.pattern === 'cross_tenant' || item.pattern === 'cross_tenant_time_shifted';
                 const isTimeShifted = item.isTimeShifted || item.pattern === 'time_shifted' || item.pattern === 'cross_tenant_time_shifted';
 
+                const renderCandidateCard = (candidate: Ticket, memberIdx: number) => {
+                  const isPrimary = memberIdx === 0;
+                  return (
+                    <div key={candidate.id || memberIdx} className={styles.candidateTicketCard}>
+                      <div className={styles.candidateCardHeader}>
+                        <span className={isPrimary ? styles.candidateTagPrimary : styles.candidateTagDuplicate}>
+                          {isPrimary && <CheckBadgeIcon style={{ width: 14, height: 14 }} />}
+                          {isPrimary ? 'Candidate 1 (Target Primary)' : `Candidate ${memberIdx + 1} (Duplicate)`}
+                        </span>
+                        <span className={styles.ticketRefBadge}>
+                          #{candidate.referenceNumber || candidate.id.slice(0, 8)}
+                        </span>
+                      </div>
+
+                      <h4 className={styles.candidateTitle}>{candidate.title}</h4>
+
+                      <div className={styles.candidateMetaRow}>
+                        <div className={styles.metaItem}>
+                          <BuildingOffice2Icon style={{ width: 14, height: 14 }} />
+                          <span>Tenant:</span>
+                          <span className={styles.metaStrong}>{candidate.tenantName || 'N/A'}</span>
+                        </div>
+
+                        <div className={styles.metaItem}>
+                          <TagIcon style={{ width: 14, height: 14 }} />
+                          <span>Cat:</span>
+                          <span className={styles.metaStrong}>{candidate.category}</span>
+                        </div>
+
+                        {candidate.priority && renderPriorityBadge(candidate.priority)}
+                        {candidate.status && renderStatusBadge(candidate.status)}
+
+                        {candidate.createdAt && (
+                          <div className={styles.metaItem}>
+                            <ClockIcon style={{ width: 14, height: 14 }} />
+                            <span>{new Date(candidate.createdAt).toLocaleDateString()}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                };
+
                 return (
-                  <div key={idx} className={styles.suggestionCard}>
+                  <div key={item.id || idx} className={styles.suggestionCard}>
                     {/* Top Row: Score Badge, Pattern Tags, Compare & Merge CTA */}
                     <div className={styles.suggestionHeader}>
                       <div className={styles.badgesGroup}>
@@ -338,6 +401,10 @@ export default function DuplicateDetectionModal({
                             />
                           </div>
                         </div>
+
+                        <span className={styles.clusterSizePill}>
+                          {members.length} Tickets ({members.length - 1} {members.length - 1 === 1 ? 'Duplicate' : 'Duplicates'})
+                        </span>
 
                         {(item.isSameTenantRepeated || item.pattern === 'same_tenant_repeated' || item.isSameTenant) && (
                           <span className={styles.badgeSameTenant}>
@@ -364,94 +431,24 @@ export default function DuplicateDetectionModal({
                         onClick={() => handleCompareAndMerge(item)}
                       >
                         <ArrowsRightLeftIcon style={{ width: 16, height: 16 }} />
-                        <span>Compare & Merge</span>
+                        <span>Compare & Merge{members.length > 2 ? ` (${members.length - 1})` : ''}</span>
                       </button>
                     </div>
 
-                    {/* Comparison Grid: Candidate A vs Candidate B */}
-                    <div className={styles.comparisonGrid}>
-                      {/* Candidate A (Target) */}
-                      <div className={styles.candidateTicketCard}>
-                        <div className={styles.candidateCardHeader}>
-                          <span className={styles.candidateTagPrimary}>
-                            <CheckBadgeIcon style={{ width: 14, height: 14 }} />
-                            Candidate A (Target Primary)
-                          </span>
-                          <span className={styles.ticketRefBadge}>
-                            #{ticketA.referenceNumber || ticketA.id.slice(0, 8)}
-                          </span>
-                        </div>
-
-                        <h4 className={styles.candidateTitle}>{ticketA.title}</h4>
-
-                        <div className={styles.candidateMetaRow}>
-                          <div className={styles.metaItem}>
-                            <BuildingOffice2Icon style={{ width: 14, height: 14 }} />
-                            <span>Tenant:</span>
-                            <span className={styles.metaStrong}>{ticketA.tenantName || 'N/A'}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <TagIcon style={{ width: 14, height: 14 }} />
-                            <span>Cat:</span>
-                            <span className={styles.metaStrong}>{ticketA.category}</span>
-                          </div>
-
-                          {ticketA.priority && renderPriorityBadge(ticketA.priority)}
-                          {ticketA.status && renderStatusBadge(ticketA.status)}
-
-                          {ticketA.createdAt && (
-                            <div className={styles.metaItem}>
-                              <ClockIcon style={{ width: 14, height: 14 }} />
-                              <span>{new Date(ticketA.createdAt).toLocaleDateString()}</span>
-                            </div>
-                          )}
-                        </div>
+                    {/* Comparison Grid: 2-column for 2 tickets, full-size 2-col cluster grid for >2 tickets */}
+                    {isMultiCluster ? (
+                      <div className={styles.clusterGrid}>
+                        {members.map((m, mIdx) => renderCandidateCard(m, mIdx))}
                       </div>
-
-                      {/* Middle Separator */}
-                      <div className={styles.vsDividerCol}>
-                        <div className={styles.vsBadge}>VS</div>
-                      </div>
-
-                      {/* Candidate B (Source Duplicate) */}
-                      <div className={styles.candidateTicketCard}>
-                        <div className={styles.candidateCardHeader}>
-                          <span className={styles.candidateTagDuplicate}>
-                            Candidate B (Duplicate Report)
-                          </span>
-                          <span className={styles.ticketRefBadge}>
-                            #{ticketB.referenceNumber || ticketB.id.slice(0, 8)}
-                          </span>
+                    ) : (
+                      <div className={styles.comparisonGrid}>
+                        {ticketA && renderCandidateCard(ticketA, 0)}
+                        <div className={styles.vsDividerCol}>
+                          <div className={styles.vsBadge}>VS</div>
                         </div>
-
-                        <h4 className={styles.candidateTitle}>{ticketB.title}</h4>
-
-                        <div className={styles.candidateMetaRow}>
-                          <div className={styles.metaItem}>
-                            <BuildingOffice2Icon style={{ width: 14, height: 14 }} />
-                            <span>Tenant:</span>
-                            <span className={styles.metaStrong}>{ticketB.tenantName || 'N/A'}</span>
-                          </div>
-
-                          <div className={styles.metaItem}>
-                            <TagIcon style={{ width: 14, height: 14 }} />
-                            <span>Cat:</span>
-                            <span className={styles.metaStrong}>{ticketB.category}</span>
-                          </div>
-
-                          {ticketB.priority && renderPriorityBadge(ticketB.priority)}
-                          {ticketB.status && renderStatusBadge(ticketB.status)}
-
-                          {ticketB.createdAt && (
-                            <div className={styles.metaItem}>
-                              <ClockIcon style={{ width: 14, height: 14 }} />
-                              <span>{new Date(ticketB.createdAt).toLocaleDateString()}</span>
-                            </div>
-                          )}
-                        </div>
+                        {ticketB && renderCandidateCard(ticketB, 1)}
                       </div>
-                    </div>
+                    )}
 
                     {/* Detection Evidence & Rationale */}
                     {item.reasons && item.reasons.length > 0 && (
@@ -487,14 +484,14 @@ export default function DuplicateDetectionModal({
         </div>
       </div>
 
-      {mergeModalPair && (
+      {mergeModalCluster && (
         <MergeTicketsModal
-          open={Boolean(mergeModalPair)}
-          onClose={() => setMergeModalPair(null)}
-          initialTargetTicket={mergeModalPair.target}
-          preselectedSource={mergeModalPair.source}
+          open={Boolean(mergeModalCluster)}
+          onClose={() => setMergeModalCluster(null)}
+          initialTargetTicket={mergeModalCluster.target}
+          preselectedSources={mergeModalCluster.sources}
           onMergedSuccess={() => {
-            setMergeModalPair(null);
+            setMergeModalCluster(null);
             loadSuggestions();
             if (onMergedSuccess) onMergedSuccess();
           }}

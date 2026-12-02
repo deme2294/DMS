@@ -1457,10 +1457,12 @@
 .auditMeta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 0.76rem;
   color: #64748b;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.35;
 }
 
 :global([data-theme="dark"]) .auditMeta,
@@ -1500,18 +1502,20 @@
 .ledgerActionBtn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 5px 10px;
   background: #ffffff;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.8rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 7px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #2563eb;
   text-decoration: none;
   white-space: nowrap;
   transition: all 0.15s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .ledgerActionBtn:hover {
@@ -1831,11 +1835,14 @@
 .rowExpandBtn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
   padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 0.76rem;
+  border-radius: 7px;
+  font-size: 0.75rem;
   font-weight: 600;
+  white-space: nowrap;
   background: #f1f5f9;
   border: 1px solid #cbd5e1;
   color: #334155;
@@ -2182,6 +2189,169 @@
   color: #94a3b8;
 }
 
+/* ── Multi-Ticket Cluster Layout (Full-Size Cards, >=2 Tickets) ── */
+.clusterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .clusterGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ticketSide {
+  min-width: 0;
+  padding: 16px 18px;
+}
+
+.ticketSidePrimary {
+  border-color: #60a5fa;
+  background: #f0f7ff;
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+}
+
+:global([data-theme="dark"]) .ticketSidePrimary,
+:global(.dark) .ticketSidePrimary {
+  background: #13223a;
+  border-color: rgba(96, 165, 250, 0.55);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.16);
+}
+
+.ticketSideSelected {
+  border-color: #fca5a5;
+}
+
+:global([data-theme="dark"]) .ticketSideSelected,
+:global(.dark) .ticketSideSelected {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.clusterCountBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+:global([data-theme="dark"]) .clusterCountBadge,
+:global(.dark) .clusterCountBadge {
+  background: rgba(37, 99, 235, 0.2);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.45);
+}
+
+.ticketCardFooter {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+:global([data-theme="dark"]) .ticketCardFooter,
+:global(.dark) .ticketCardFooter {
+  border-top-color: #334155;
+}
+
+.ticketCheckLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+}
+
+:global([data-theme="dark"]) .ticketCheckLabel,
+:global(.dark) .ticketCheckLabel {
+  color: #cbd5e1;
+}
+
+.ticketCheckbox {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.ticketInlineActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.inlineActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.inlineActionBtn:hover {
+  border-color: #2563eb;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+:global([data-theme="dark"]) .inlineActionBtn,
+:global(.dark) .inlineActionBtn {
+  background: #1e293b;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+:global([data-theme="dark"]) .inlineActionBtn:hover,
+:global(.dark) .inlineActionBtn:hover {
+  border-color: #60a5fa;
+  color: #ffffff;
+  background: #26354d;
+}
+
+.cardActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.selectionSummary {
+  font-size: 0.85rem;
+  color: #475569;
+  font-weight: 500;
+}
+
+:global([data-theme="dark"]) .selectionSummary,
+:global(.dark) .selectionSummary {
+  color: #cbd5e1;
+}
+
 
 /* ── Pagination Bar & Controls ── */
 .paginationTopBar {
@@ -2424,4 +2594,304 @@
   padding: 0 4px;
   font-size: 0.84rem;
   color: #94a3b8;
+}
+
+/* ── Multi-Ticket Cluster Layout (Full-Size Cards, >=2 Tickets) ── */
+.clusterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .clusterGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ticketSide {
+  min-width: 0;
+  padding: 16px 18px;
+}
+
+.ticketSidePrimary {
+  border-color: #60a5fa;
+  background: #f0f7ff;
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+}
+
+:global([data-theme="dark"]) .ticketSidePrimary,
+:global(.dark) .ticketSidePrimary {
+  background: #13223a;
+  border-color: rgba(96, 165, 250, 0.55);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.16);
+}
+
+.ticketSideSelected {
+  border-color: #fca5a5;
+}
+
+:global([data-theme="dark"]) .ticketSideSelected,
+:global(.dark) .ticketSideSelected {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.clusterCountBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+:global([data-theme="dark"]) .clusterCountBadge,
+:global(.dark) .clusterCountBadge {
+  background: rgba(37, 99, 235, 0.2);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.45);
+}
+
+.ticketCardFooter {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+:global([data-theme="dark"]) .ticketCardFooter,
+:global(.dark) .ticketCardFooter {
+  border-top-color: #334155;
+}
+
+.ticketCheckLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+}
+
+:global([data-theme="dark"]) .ticketCheckLabel,
+:global(.dark) .ticketCheckLabel {
+  color: #cbd5e1;
+}
+
+.ticketCheckbox {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.ticketInlineActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.inlineActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.inlineActionBtn:hover {
+  border-color: #2563eb;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+:global([data-theme="dark"]) .inlineActionBtn,
+:global(.dark) .inlineActionBtn {
+  background: #1e293b;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+:global([data-theme="dark"]) .inlineActionBtn:hover,
+:global(.dark) .inlineActionBtn:hover {
+  border-color: #60a5fa;
+  color: #ffffff;
+  background: #26354d;
+}
+
+.cardActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.selectionSummary {
+  font-size: 0.85rem;
+  color: #475569;
+  font-weight: 500;
+}
+
+:global([data-theme="dark"]) .selectionSummary,
+:global(.dark) .selectionSummary {
+  color: #cbd5e1;
+}
+
+/* ── Merged Ledger Desktop Fit & Action Stack ── */
+.ledgerTable {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.ledgerTable th,
+.ledgerTable td {
+  padding: 12px 10px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.ledgerTenantName,
+.assignItem {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1024px) {
+  .ledgerTable {
+    min-width: 920px;
+    table-layout: auto;
+  }
+}
+
+.ledgerActionStack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: stretch;
+  width: 100%;
+}
+
+.ledgerSecondaryActionBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 4px 10px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #334155;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.ledgerSecondaryActionBtn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+:global([data-theme="dark"]) .ledgerSecondaryActionBtn,
+:global(.dark) .ledgerSecondaryActionBtn {
+  background: #0f172a;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+:global([data-theme="dark"]) .ledgerSecondaryActionBtn:hover,
+:global(.dark) .ledgerSecondaryActionBtn:hover {
+  background: #1e293b;
+  border-color: #475569;
+  color: #ffffff;
+}
+
+.ledgerMetaBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.ledgerMergedTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+:global([data-theme="dark"]) .ledgerMergedTag,
+:global(.dark) .ledgerMergedTag {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.ledgerMatchTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  background: #dcfce7;
+  color: #166534;
+}
+
+:global([data-theme="dark"]) .ledgerMatchTag,
+:global(.dark) .ledgerMatchTag {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.ledgerSlaTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+  width: fit-content;
+}
+
+:global([data-theme="dark"]) .ledgerSlaTag,
+:global(.dark) .ledgerSlaTag {
+  background: rgba(5, 150, 105, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(5, 150, 105, 0.35);
 }

@@ -1,0 +1,16 @@
+{
+  "application": "hdms",
+  "repository": "https://gitea.sandbox.eitpc/demishu.terefe/HDMS",
+  "registry_prefix": "gitea.sandbox.eitpc/demishu.terefe/hdms-",
+  "database_image": "deme22/dms:database-1.0.0@sha256:61983b508f6c6ac25cac38bbb7419964502faac4330b3ef612e536cb1990276a",
+  "backend_image": "deme22/dms:backend-1.0.0@sha256:d30b564632ffd51d5091a5bcfd594238c7468948b0245b1c33d6e9b9c5bcd7f0",
+  "frontend_image": "deme22/dms:frontend-1.0.0@sha256:61983b508f6c6ac25cac38bbb7419964502faac4330b3ef612e536cb1990276a",
+  "compose_source": "docker-compose.yml",
+  "dockerfiles": [
+    "backend/Dockerfile",
+    "frontend/Dockerfile"
+  ],
+  "namespace": "eitpc-hdms",
+  "runner_label": "eitpc-hdms",
+  "hostname": "hdms.sandbox.eitpc"
+}

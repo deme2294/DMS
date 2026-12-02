@@ -15,7 +15,23 @@ const baseSelect = `
   d.name AS department_name,
   CONCAT(au.first_name, ' ', au.last_name) AS assigned_to_name,
   CONCAT(ru.first_name, ' ', ru.last_name) AS reopened_by_name,
-  CONCAT(rr_u.first_name, ' ', rr_u.last_name) AS reopen_requested_by_name
+  CONCAT(rr_u.first_name, ' ', rr_u.last_name) AS reopen_requested_by_name,
+  pt.reference_number AS primary_reference,
+  pt.title AS primary_title,
+  pt.status AS primary_status,
+  CONCAT(mu.first_name, ' ', mu.last_name) AS merged_by_name,
+  (SELECT COUNT(*) FROM tickets lt WHERE lt.merged_into = t.id) AS linked_duplicates_count
+`;
+
+const baseJoins = `
+  LEFT JOIN tenants tn ON tn.id = t.tenant_id
+  LEFT JOIN users cu ON cu.id = t.created_by
+  LEFT JOIN departments d ON d.id = t.department_id
+  LEFT JOIN users au ON au.id = t.assigned_to
+  LEFT JOIN users ru ON ru.id = t.reopened_by
+  LEFT JOIN users rr_u ON rr_u.id = t.reopen_requested_by
+  LEFT JOIN tickets pt ON pt.id = t.merged_into
+  LEFT JOIN users mu ON mu.id COLLATE utf8mb4_general_ci = t.merged_by COLLATE utf8mb4_general_ci
 `;
 
 const attachmentSelect = `'' AS attachments_placeholder`;
@@ -175,12 +191,7 @@ export const findAll = async ({
   const [rows] = await pool.query(
     `SELECT ${baseSelect}
      FROM tickets t
-     LEFT JOIN tenants tn ON tn.id = t.tenant_id
-     LEFT JOIN users cu ON cu.id = t.created_by
-     LEFT JOIN departments d ON d.id = t.department_id
-     LEFT JOIN users au ON au.id = t.assigned_to
-     LEFT JOIN users ru ON ru.id = t.reopened_by
-     LEFT JOIN users rr_u ON rr_u.id = t.reopen_requested_by
+     ${baseJoins}
      ${where}
      ORDER BY t.${orderCol} ${orderDir}
      LIMIT :limit OFFSET :offset`,
@@ -228,12 +239,7 @@ export const findById = async (idOrShort) => {
   const [rows] = await pool.query(
     `SELECT ${baseSelect}
      FROM tickets t
-     LEFT JOIN tenants tn ON tn.id = t.tenant_id
-     LEFT JOIN users cu ON cu.id = t.created_by
-     LEFT JOIN departments d ON d.id = t.department_id
-     LEFT JOIN users au ON au.id = t.assigned_to
-     LEFT JOIN users ru ON ru.id = t.reopened_by
-     LEFT JOIN users rr_u ON rr_u.id = t.reopen_requested_by
+     ${baseJoins}
      WHERE t.id = :str
         OR t.id LIKE CONCAT(:str, '%')
         OR t.reference_number = :str
@@ -258,12 +264,7 @@ export const findByTrackNumber = async (trackNumber) => {
   const [rows] = await pool.query(
     `SELECT ${baseSelect}
      FROM tickets t
-     LEFT JOIN tenants tn ON tn.id = t.tenant_id
-     LEFT JOIN users cu ON cu.id = t.created_by
-     LEFT JOIN departments d ON d.id = t.department_id
-     LEFT JOIN users au ON au.id = t.assigned_to
-     LEFT JOIN users ru ON ru.id = t.reopened_by
-     LEFT JOIN users rr_u ON rr_u.id = t.reopen_requested_by
+     ${baseJoins}
      WHERE t.track_number = :trackNumber
      LIMIT 1`,
     { trackNumber }
@@ -577,12 +578,7 @@ export const findAllForManager = async ({
   const dataSql = `
     SELECT ${baseSelect}
     FROM tickets t
-    LEFT JOIN tenants tn ON tn.id = t.tenant_id
-    LEFT JOIN users cu ON cu.id = t.created_by
-    LEFT JOIN departments d ON d.id = t.department_id
-    LEFT JOIN users au ON au.id = t.assigned_to
-    LEFT JOIN users ru ON ru.id = t.reopened_by
-    LEFT JOIN users rr_u ON rr_u.id = t.reopen_requested_by
+    ${baseJoins}
     WHERE ${scopeClause}${extraWhere}
     ORDER BY t.${orderCol} ${orderDir}
     LIMIT ? OFFSET ?
@@ -862,12 +858,14 @@ export const getMergedTickets = async (primaryTicketId) => {
             t.created_by, CONCAT(cu.first_name, ' ', cu.last_name) AS created_by_name,
             t.tenant_id, tn.organization_name AS tenant_name,
             t.created_at, t.due_date, t.sla_status,
-            tm.id AS merge_record_id, tm.reason AS merge_reason, tm.created_at AS merged_at,
+            tm.id AS merge_record_id,
+            COALESCE(t.merge_reason, tm.reason, 'Merged as duplicate incident') AS merge_reason,
+            COALESCE(t.merged_at, tm.created_at) AS merged_at,
             tm.original_status, tm.original_sla_status, tm.similarity_score,
-            CONCAT(mu.first_name, ' ', mu.last_name) AS merged_by_name
+            COALESCE(NULLIF(TRIM(CONCAT(mu.first_name, ' ', mu.last_name)), ''), 'System Admin') AS merged_by_name
      FROM tickets t
      LEFT JOIN ticket_merges tm ON tm.merged_ticket_id COLLATE utf8mb4_general_ci = t.id COLLATE utf8mb4_general_ci AND tm.primary_ticket_id COLLATE utf8mb4_general_ci = :actualId
-     LEFT JOIN users mu ON mu.id COLLATE utf8mb4_general_ci = tm.merged_by COLLATE utf8mb4_general_ci
+     LEFT JOIN users mu ON mu.id COLLATE utf8mb4_general_ci = COALESCE(t.merged_by, tm.merged_by) COLLATE utf8mb4_general_ci
      LEFT JOIN departments d ON d.id = t.department_id
      LEFT JOIN tenants tn ON tn.id = t.tenant_id
      LEFT JOIN users cu ON cu.id = t.created_by
@@ -892,15 +890,16 @@ export const getPrimaryTicketForMerged = async (ticketId) => {
             pd.name AS primary_department_name,
             pt.assigned_to AS primary_assigned_to,
             CONCAT(pau.first_name, ' ', pau.last_name) AS primary_assigned_to_name,
-            tm.reason AS merge_reason, tm.created_at AS merged_at,
-            CONCAT(mu.first_name, ' ', mu.last_name) AS merged_by_name,
-            tm.original_status, tm.original_sla_status
+            COALESCE(t.merge_reason, tm.reason, 'Merged as duplicate incident') AS merge_reason,
+            COALESCE(t.merged_at, tm.created_at) AS merged_at,
+            COALESCE(NULLIF(TRIM(CONCAT(mu.first_name, ' ', mu.last_name)), ''), 'System Admin') AS merged_by_name,
+            tm.original_status, tm.original_sla_status, tm.similarity_score
      FROM tickets t
      JOIN tickets pt ON pt.id = t.merged_into
      LEFT JOIN departments pd ON pd.id = pt.department_id
      LEFT JOIN users pau ON pau.id = pt.assigned_to
      LEFT JOIN ticket_merges tm ON tm.merged_ticket_id COLLATE utf8mb4_general_ci = t.id COLLATE utf8mb4_general_ci AND tm.primary_ticket_id COLLATE utf8mb4_general_ci = pt.id COLLATE utf8mb4_general_ci
-     LEFT JOIN users mu ON mu.id COLLATE utf8mb4_general_ci = tm.merged_by COLLATE utf8mb4_general_ci
+     LEFT JOIN users mu ON mu.id COLLATE utf8mb4_general_ci = COALESCE(t.merged_by, tm.merged_by) COLLATE utf8mb4_general_ci
      WHERE t.id = :actualId
      LIMIT 1`,
     { actualId }
@@ -924,6 +923,12 @@ export const findMergedTicketsLedger = async (departmentFilter = null) => {
       COALESCE(pt.reference_number, SUBSTRING(COALESCE(pt.id, tm.primary_ticket_id), 1, 8)) AS primaryReference,
       COALESCE(pt.title, 'Primary Incident') AS primaryTitle,
       COALESCE(pt.status, 'assigned') AS primaryStatus,
+      pd.name AS primaryDepartmentName,
+      NULLIF(TRIM(CONCAT(COALESCE(pau.first_name, ''), ' ', COALESCE(pau.last_name, ''))), '') AS primaryAssignedToName,
+      pt.resolution_notes AS primaryResolutionNotes,
+      tm.original_status AS originalStatus,
+      tm.original_sla_status AS originalSlaStatus,
+      tm.similarity_score AS similarityScore,
       COALESCE(
         NULLIF(TRIM(CONCAT(COALESCE(mu.first_name, tmu.first_name, ''), ' ', COALESCE(mu.last_name, tmu.last_name, ''))), ''),
         'System Admin'
@@ -933,6 +938,8 @@ export const findMergedTicketsLedger = async (departmentFilter = null) => {
     LEFT JOIN tickets pt ON (pt.id = t.merged_into OR (t.merged_into IS NULL AND pt.id COLLATE utf8mb4_general_ci = tm.primary_ticket_id COLLATE utf8mb4_general_ci))
     LEFT JOIN departments d ON d.id = t.department_id
     LEFT JOIN users au ON au.id = t.assigned_to
+    LEFT JOIN departments pd ON pd.id = pt.department_id
+    LEFT JOIN users pau ON pau.id = pt.assigned_to
     LEFT JOIN tenants tn ON tn.id = t.tenant_id
     LEFT JOIN users mu ON mu.id = t.merged_by
     LEFT JOIN users tmu ON tmu.id COLLATE utf8mb4_general_ci = tm.merged_by COLLATE utf8mb4_general_ci
@@ -1008,12 +1015,7 @@ export const findGlobalDuplicateSuggestions = async (departmentFilter = null) =>
   let query = `
     SELECT ${baseSelect}
     FROM tickets t
-    LEFT JOIN tenants tn ON tn.id = t.tenant_id
-    LEFT JOIN users cu ON cu.id = t.created_by
-    LEFT JOIN departments d ON d.id = t.department_id
-    LEFT JOIN users au ON au.id = t.assigned_to
-    LEFT JOIN users ru ON ru.id = t.reopened_by
-    LEFT JOIN users rr_u ON rr_u.id = t.reopen_requested_by
+    ${baseJoins}
     WHERE t.merged_into IS NULL
       AND t.status NOT IN ('cancelled', 'closed')
   `;
@@ -1037,12 +1039,7 @@ export const findByIdOrRef = async (idOrRef) => {
   const [rows] = await pool.query(
     `SELECT ${baseSelect}
      FROM tickets t
-     LEFT JOIN tenants tn ON tn.id = t.tenant_id
-     LEFT JOIN users cu ON cu.id = t.created_by
-     LEFT JOIN departments d ON d.id = t.department_id
-     LEFT JOIN users au ON au.id = t.assigned_to
-     LEFT JOIN users ru ON ru.id = t.reopened_by
-     LEFT JOIN users rr_u ON rr_u.id = t.reopen_requested_by
+     ${baseJoins}
      WHERE t.id = :idOrRef OR t.reference_number = :idOrRef OR t.track_number = :idOrRef
      LIMIT 1`,
     { idOrRef }
@@ -1057,12 +1054,7 @@ export const findMergeCandidates = async (targetTicketId, tenantId, search, depa
   let query = `
     SELECT ${baseSelect}
     FROM tickets t
-    LEFT JOIN tenants tn ON tn.id = t.tenant_id
-    LEFT JOIN users cu ON cu.id = t.created_by
-    LEFT JOIN departments d ON d.id = t.department_id
-    LEFT JOIN users au ON au.id = t.assigned_to
-    LEFT JOIN users ru ON ru.id = t.reopened_by
-    LEFT JOIN users rr_u ON rr_u.id = t.reopen_requested_by
+    ${baseJoins}
     WHERE t.id != :targetTicketId
       AND t.merged_into IS NULL
       AND t.status NOT IN ('cancelled', 'closed')

@@ -38,8 +38,7 @@ export default function ProtectedRoute({
   }
 
   if (!user) {
-    const target = location.pathname + location.search;
-    return <Navigate to={`/login?redirect=${encodeURIComponent(target)}`} state={{ from: location }} replace />;
+    return <Navigate to="/login" replace />;
   }
 
   if (roles && !roles.includes(user.role)) {

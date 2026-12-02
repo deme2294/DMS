@@ -19,7 +19,7 @@ name: dms
 #   2. BACKEND API & WEBSOCKET LAYER:
 #      ┌─────────────────────────────────────────────────────────────┐
 #      │ dms-backend (Node.js 20 LTS Alpine)                         │
-#      │ • Internal port 5000; loopback bound (127.0.0.1:5000)       │
+#      │ • Internal port 5005; loopback bound (127.0.0.1:5005)       │
 #      │ • Non-root user (node:node), healthcheck at /api/health     │
 #      │ • Connects to DB via internal Docker network: db:3306       │
 #      └──────────────────────────────┬──────────────────────────────┘
@@ -31,7 +31,7 @@ name: dms
 #      │ dms-frontend (React 19 SPA + Nginx 1.27 Alpine)             │
 #      │ • Public Port: ${FRONTEND_PORT:-80} -> 80                   │
 #      │ • Single entry point: serves SPA + proxies /api, /uploads,  │
-#      │   and /socket.io directly to backend:5000                   │
+#      │   and /socket.io directly to backend:5005                   │
 #      └─────────────────────────────────────────────────────────────┘
 #
 #   4. OPTIONAL TOOLS (On-demand via profile: --profile tools):
@@ -67,7 +67,7 @@ services:
       - dms_db_data:/var/lib/mysql
       - ./backend/sql/database.sql:/docker-entrypoint-initdb.d/01-database.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}" ]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -91,7 +91,7 @@ services:
     container_name: dms-backend
     restart: unless-stopped
     environment:
-      PORT: 5000
+      PORT: 5005
       NODE_ENV: ${NODE_ENV:-production}
       DB_HOST: db
       DB_PORT: 3306
@@ -99,6 +99,15 @@ services:
       DB_USER: ${DB_USER:-dms_app}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required in .env}
       FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL is required in .env}
+      APP_URL: ${APP_URL:-${FRONTEND_URL}}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      COMPANY_NAME: ${COMPANY_NAME:-ITPC Help Desk}
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-true}
+      WEBRTC_ICE_SERVERS: ${WEBRTC_ICE_SERVERS:-}
+      WEBRTC_STUN_URLS: ${WEBRTC_STUN_URLS:-}
+      WEBRTC_TURN_URL: ${WEBRTC_TURN_URL:-}
+      WEBRTC_TURN_USERNAME: ${WEBRTC_TURN_USERNAME:-}
+      WEBRTC_TURN_CREDENTIAL: ${WEBRTC_TURN_CREDENTIAL:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required in .env}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required in .env}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required in .env}
@@ -110,11 +119,19 @@ services:
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USER: ${EMAIL_USER:-}
       EMAIL_PASS: ${EMAIL_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-"ITPC Help Desk <demshuterefe94@gmail.com>"}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_ALLOW_UNAUTH: ${SMTP_ALLOW_UNAUTH:-false}
+      SMTP_TLS_REJECT_UNAUTHORIZED: ${SMTP_TLS_REJECT_UNAUTHORIZED:-false}
       MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
       LOCKOUT_MINUTES: ${LOCKOUT_MINUTES:-30}
     ports:
       # Bound to loopback for direct debugging/diagnostics; Nginx serves public traffic
-      - "${BACKEND_BIND_IP:-127.0.0.1}:${BACKEND_PORT:-5000}:5000"
+      - "${BACKEND_BIND_IP:-127.0.0.1}:${BACKEND_PORT:-5005}:5005"
     volumes:
       - dms_uploads:/usr/src/app/uploads
     depends_on:
@@ -122,7 +139,7 @@ services:
         condition: service_healthy
         restart: true
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:5000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: [ "CMD", "node", "-e", "fetch('http://localhost:5005/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" ]
       interval: 15s
       timeout: 5s
       retries: 4
@@ -147,6 +164,8 @@ services:
     image: deme22/dms:frontend-1.0.0
     container_name: dms-frontend
     restart: unless-stopped
+    environment:
+      BACKEND_HOST: backend:5005
     ports:
       # Public HTTP entry point (standard HTTP port 80 and Vite compatibility port 5173)
       - "${FRONTEND_PORT:-80}:80"
@@ -156,7 +175,7 @@ services:
         condition: service_healthy
         restart: true
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      test: [ "CMD", "wget", "-q", "--spider", "http://127.0.0.1/" ]
       interval: 15s
       timeout: 5s
       retries: 3

@@ -296,6 +296,8 @@ export const fetchOnlineUsers = async () => {
   return api.get<{ success: boolean; data: any[] }>('/chat/online-users');
 };
 
+export const fetchWebrtcConfig = async () => api.get<{ success: boolean; data: { iceServers: RTCIceServer[] } }>('/chat/webrtc-config');
+
 const chatApi = {
   fetchUserRooms,
   fetchRoomById,
@@ -320,6 +322,7 @@ const chatApi = {
   fetchChatUsers,
   fetchChatDepartments,
   fetchOnlineUsers,
+  fetchWebrtcConfig,
 };
 
 export default chatApi;

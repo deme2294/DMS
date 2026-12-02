@@ -8745,3 +8745,71 @@
 :global(.dark) .linkedCardSla {
   color: #34d399 !important;
 }
+
+/* ── Ticket List Merge & Primary Badges ── */
+.listMergeMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.listMergedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  white-space: nowrap;
+}
+
+:global([data-theme="dark"]) .listMergedBadge,
+:global(.dark) .listMergedBadge {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d !important;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.listPrimaryBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  white-space: nowrap;
+}
+
+:global([data-theme="dark"]) .listPrimaryBadge,
+:global(.dark) .listPrimaryBadge {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd !important;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.listMergeReason {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.73rem;
+  color: #64748b;
+  font-style: italic;
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global([data-theme="dark"]) .listMergeReason,
+:global(.dark) .listMergeReason {
+  color: #94a3b8 !important;
+}

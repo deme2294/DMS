@@ -1,0 +1,10 @@
+{
+  "api": {
+    "backend": 5005
+  },
+  "web": [
+    "frontend"
+  ],
+  "node": "node:20-alpine",
+  "nginx": "nginx:1.27-alpine"
+}

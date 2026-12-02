@@ -1,0 +1,99 @@
+{
+  "name": "eitpc-hdms",
+  "services": {
+    "db": {
+      "image": "deme22/dms:database-1.0.0@sha256:61983b508f6c6ac25cac38bbb7419964502faac4330b3ef612e536cb1990276a",
+      "environment": {
+        "MYSQL_DATABASE": "help_desk"
+      },
+      "env_file": "${HDMS_CONFIG_DIR:-${HOME}/.config/eitpc-hdms}/db.env",
+      "volumes": [
+        "hdms_db_data:/var/lib/mysql"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "healthcheck.sh",
+          "--connect",
+          "--innodb_initialized"
+        ],
+        "interval": "5s",
+        "timeout": "5s",
+        "retries": 20
+      },
+      "restart": "unless-stopped"
+    },
+    "backend": {
+      "image": "deme22/dms:backend-1.0.0@sha256:d30b564632ffd51d5091a5bcfd594238c7468948b0245b1c33d6e9b9c5bcd7f0",
+      "environment": {
+        "NODE_ENV": "production",
+        "PORT": "5005",
+        "DB_TARGET": "production",
+        "DB_HOST": "db",
+        "DB_PORT": "3306",
+        "DB_NAME": "help_desk",
+        "FRONTEND_URL": "http://127.0.0.1:8091",
+        "APP_URL": "http://127.0.0.1:8091",
+        "CORS_ORIGINS": "http://127.0.0.1:8091,http://localhost:8091,http://localhost:5173,https://hdms.sandbox.eitpc",
+        "COMPANY_NAME": "ITPC Help Desk",
+        "EMAIL_HOST": "smtp.gmail.com",
+        "EMAIL_PORT": "587",
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "587",
+        "SMTP_SECURE": "false"
+      },
+      "env_file": "${HDMS_CONFIG_DIR:-${HOME}/.config/eitpc-hdms}/backend.env",
+      "volumes": [
+        "hdms_uploads:/usr/src/app/uploads"
+      ],
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:5005/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 6,
+        "start_period": "15s"
+      },
+      "restart": "unless-stopped"
+    },
+    "frontend": {
+      "image": "deme22/dms:frontend-1.0.0@sha256:61983b508f6c6ac25cac38bbb7419964502faac4330b3ef612e536cb1990276a",
+      "environment": {
+        "BACKEND_HOST": "backend:5005"
+      },
+      "depends_on": {
+        "backend": {
+          "condition": "service_healthy"
+        }
+      },
+      "restart": "unless-stopped"
+    },
+    "gateway": {
+      "image": "nginx:1.27-alpine",
+      "ports": [
+        "127.0.0.1:8091:8080"
+      ],
+      "volumes": [
+        "./nginx.local.conf:/etc/nginx/conf.d/default.conf:ro"
+      ],
+      "depends_on": [
+        "backend",
+        "frontend"
+      ],
+      "restart": "unless-stopped"
+    }
+  },
+  "volumes": {
+    "hdms_db_data": {},
+    "hdms_uploads": {}
+  }
+}

@@ -6,7 +6,7 @@ import { useSocket } from '../context/SocketContext';
 import type { NotificationItem } from '../types/ticket';
 import styles from './NotificationCenter.module.css';
 
-const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
+const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5005';
 
 const basePaths: Record<string, string> = {
   admin: '/admin/tickets',

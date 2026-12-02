@@ -1,0 +1,63 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "hdms-runner-data",
+        "namespace": "eitpc-cicd"
+      },
+      "spec": {
+        "storageClassName": "longhorn",
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "resources": {
+          "requests": {
+            "storage": "5Gi"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "hdms-runner-buildkit",
+        "namespace": "eitpc-cicd"
+      },
+      "spec": {
+        "storageClassName": "longhorn",
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "resources": {
+          "requests": {
+            "storage": "40Gi"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "migration-backups",
+        "namespace": "eitpc-hdms"
+      },
+      "spec": {
+        "storageClassName": "longhorn",
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "resources": {
+          "requests": {
+            "storage": "20Gi"
+          }
+        }
+      }
+    }
+  ]
+}

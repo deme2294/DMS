@@ -283,10 +283,61 @@ export const getRegisteredContacts = async (req, res, next) => {
   }
 };
 
+export const getWebrtcConfig = async (_req, res) => {
+  const defaultStun = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+  ];
+
+  let iceServers = null;
+  if (process.env.WEBRTC_ICE_SERVERS) {
+    try {
+      const parsed = JSON.parse(process.env.WEBRTC_ICE_SERVERS);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        iceServers = parsed;
+      }
+    } catch (err) {
+      console.warn('[WebRTC] Invalid WEBRTC_ICE_SERVERS JSON:', err.message);
+    }
+  }
+
+  if (!iceServers) {
+    const stunEnv = process.env.WEBRTC_STUN_URLS;
+    iceServers = stunEnv
+      ? stunEnv
+          .split(',')
+          .map((u) => u.trim())
+          .filter(Boolean)
+          .map((urls) => ({ urls }))
+      : [...defaultStun];
+
+    const turnUrl = process.env.WEBRTC_TURN_URL || process.env.TURN_URL;
+    if (turnUrl) {
+      const turnEntry = {
+        urls: turnUrl.split(',').map((u) => u.trim()).filter(Boolean),
+      };
+      if (process.env.WEBRTC_TURN_USERNAME || process.env.TURN_USERNAME) {
+        turnEntry.username = process.env.WEBRTC_TURN_USERNAME || process.env.TURN_USERNAME;
+      }
+      if (process.env.WEBRTC_TURN_CREDENTIAL || process.env.TURN_CREDENTIAL) {
+        turnEntry.credential = process.env.WEBRTC_TURN_CREDENTIAL || process.env.TURN_CREDENTIAL;
+      }
+      iceServers.push(turnEntry);
+    }
+  }
+
+  res.status(HTTP.OK).json({ success: true, data: { iceServers } });
+};
+
 export const sendMeetingInvite = async (req, res, next) => {
   try {
     const io = req.app?.get('io');
-    const origin = req.headers.origin || req.headers.referer || 'http://10.195.207.9:5173';
+    const forwardedProto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    const forwardedHost = req.headers['x-forwarded-host'] || req.headers.host;
+    const derivedOrigin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : null;
+    const origin = req.headers.origin || req.headers.referer || derivedOrigin || process.env.FRONTEND_URL || 'https://hdms.sandbox.eitpc';
     const result = await chatService.sendMeetingInvite({ ...req.body, origin }, req.user.id, io);
     res.status(HTTP.CREATED).json({
       success: true,

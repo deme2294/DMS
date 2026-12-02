@@ -20,32 +20,67 @@ import pool from '../config/db.js';
 // ── Build transporter lazily with dual SMTP/EMAIL env support ─────────────
 let _transporter = null;
 
+export const getEmailStatus = () => {
+    if (process.env.EMAIL_ENABLED === 'false') {
+        return { enabled: false, configured: false, mode: 'disabled' };
+    }
+    const host = process.env.SMTP_HOST || process.env.EMAIL_HOST || 'smtp.gmail.com';
+    const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+    const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
+    const port = Number(process.env.SMTP_PORT || process.env.EMAIL_PORT || 587);
+    const allowUnauth = process.env.SMTP_ALLOW_UNAUTH === 'true';
+    const configured = Boolean((user && pass) || (allowUnauth && (process.env.SMTP_HOST || process.env.EMAIL_HOST)));
+    return {
+        enabled: true,
+        configured,
+        mode: configured ? 'smtp' : 'stub',
+        host,
+        port,
+        appUrl: getAppUrl(),
+    };
+};
+
 const getTransporter = () => {
+    if (process.env.EMAIL_ENABLED === 'false') {
+        return null;
+    }
+
     const host = process.env.SMTP_HOST || process.env.EMAIL_HOST || 'smtp.gmail.com';
     const user = process.env.SMTP_USER || process.env.EMAIL_USER;
     const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
     const port = Number(process.env.SMTP_PORT || process.env.EMAIL_PORT || 587);
     const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+    const allowUnauth = process.env.SMTP_ALLOW_UNAUTH === 'true';
+    const rejectUnauthorized = process.env.SMTP_TLS_REJECT_UNAUTHORIZED === 'true';
 
     if (!user || !pass) {
-        // No SMTP configured → return a stub that logs to console
-        return null;
+        if (!allowUnauth || !(process.env.SMTP_HOST || process.env.EMAIL_HOST)) {
+            // No SMTP configured -> return a stub that logs to console
+            return null;
+        }
     }
 
     if (_transporter) return _transporter;
 
-    const transportConfig = host.includes('gmail.com')
+    const authConfig = user && pass ? { auth: { user, pass } } : {};
+    const transportConfig = host.includes('gmail.com') && user && pass
         ? {
             service: 'gmail',
-            auth: { user, pass },
-            tls: { rejectUnauthorized: false },
+            ...authConfig,
+            connectionTimeout: 10000,
+            greetingTimeout: 10000,
+            socketTimeout: 15000,
+            tls: { rejectUnauthorized },
         }
         : {
             host,
             port,
             secure,
-            auth: { user, pass },
-            tls: { rejectUnauthorized: false },
+            ...authConfig,
+            connectionTimeout: 10000,
+            greetingTimeout: 10000,
+            socketTimeout: 15000,
+            tls: { rejectUnauthorized },
         };
 
     _transporter = nodemailer.createTransport(transportConfig);
@@ -123,15 +158,16 @@ const logoHtml = EMAIL_LOGO
   : '';
 
 export const getAppUrl = () => {
-  const candidate = process.env.APP_URL || process.env.FRONTEND_URL || 'http://localhost:5173';
-  if (!candidate) return 'http://localhost:5173';
+  const defaultAppUrl = process.env.NODE_ENV === 'production' ? 'https://hdms.sandbox.eitpc' : 'http://localhost:5173';
+  const candidate = process.env.APP_URL || process.env.FRONTEND_URL || defaultAppUrl;
+  if (!candidate) return defaultAppUrl;
 
   // If candidate is a comma-separated list (e.g. multiple CORS origins), extract a single valid URL
   const urls = candidate
     .split(',')
     .map((u) => u.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  if (urls.length === 0) return 'http://localhost:5173';
+  if (urls.length === 0) return defaultAppUrl;
 
   // If running in development, prefer localhost if present in the configured list
   if (process.env.NODE_ENV !== 'production') {
