@@ -5,6 +5,6 @@
   "web": [
     "frontend"
   ],
-  "node": "node:20-alpine",
-  "nginx": "nginx:1.27-alpine"
+  "node": "node:20-alpine@sha256:aabfbaf916de1af22a1e0bf56307b9f775e8e8961a61a653c86e373320dbea2e",
+  "nginx": "nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10"
 }
