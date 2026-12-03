@@ -505,7 +505,7 @@
 
 .actionBtnEdit:hover {
   background: #2563eb;
-  color: #cf8f8f;
+  color: #ffffff;
   border-color: #2563eb;
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
   transform: translateY(-1px);

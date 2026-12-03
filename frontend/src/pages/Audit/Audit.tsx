@@ -123,7 +123,12 @@ export default function Audit() {
       resetPage();
       return;
     }
-    const format = (d: Date) => d.toISOString().split('T')[0];
+    const format = (d: Date) => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
     const endDate = format(now);
     let startDate = '';
 
@@ -705,14 +710,19 @@ export default function Audit() {
             {/* Date Range */}
             <div className={styles.dateRangeGroup}>
               <div className={styles.dateInputWrapper}>
-                <CalendarDaysIcon className={styles.inputFieldIcon} />
                 <input
                   type="date"
+                  aria-label="Start Date"
                   className={styles.dateInput}
                   value={filter.startDate ?? ''}
+                  max={filter.endDate || undefined}
                   onChange={(e) => {
+                    const val = e.target.value || undefined;
                     setActivePreset('custom');
-                    handleFilterChange({ startDate: e.target.value || undefined });
+                    handleFilterChange({
+                      startDate: val,
+                      endDate: val && filter.endDate && val > filter.endDate ? val : filter.endDate,
+                    });
                   }}
                   title="Start Date"
                 />
@@ -721,14 +731,19 @@ export default function Audit() {
               <span className={styles.dateDivider}>to</span>
 
               <div className={styles.dateInputWrapper}>
-                <CalendarDaysIcon className={styles.inputFieldIcon} />
                 <input
                   type="date"
+                  aria-label="End Date"
                   className={styles.dateInput}
                   value={filter.endDate ?? ''}
+                  min={filter.startDate || undefined}
                   onChange={(e) => {
+                    const val = e.target.value || undefined;
                     setActivePreset('custom');
-                    handleFilterChange({ endDate: e.target.value || undefined });
+                    handleFilterChange({
+                      endDate: val,
+                      startDate: val && filter.startDate && val < filter.startDate ? val : filter.startDate,
+                    });
                   }}
                   title="End Date"
                 />

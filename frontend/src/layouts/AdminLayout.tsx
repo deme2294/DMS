@@ -189,6 +189,24 @@ export default function AdminLayout() {
             <div className={styles.topBarLeft}>
               <button
                 type="button"
+                onClick={() => setMobileSidebarOpen((prev) => !prev)}
+                className={styles.hamburgerBtn}
+                aria-label={mobileSidebarOpen ? 'Close navigation sidebar' : 'Open navigation sidebar'}
+                aria-expanded={mobileSidebarOpen}
+                title={mobileSidebarOpen ? 'Close navigation' : 'Open navigation'}
+              >
+                {mobileSidebarOpen ? (
+                  <svg className={styles.hamburgerIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                ) : (
+                  <svg className={styles.hamburgerIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 6h18M3 12h18M3 18h18" />
+                  </svg>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate(-1)}
                 className={styles.backBtn}
                 aria-label="Go back"

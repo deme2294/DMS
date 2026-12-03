@@ -23,8 +23,8 @@
 }
 
 .form {
-  max-width: var(--form-max-width, 920px);
-  margin: 0 auto;
+  max-width: var(--form-max-width, 100%);
+  margin: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -323,4 +323,4 @@
   background: rgba(16, 185, 129, 0.15) !important;
   border-color: rgba(16, 185, 129, 0.35) !important;
   color: #86efac !important;
-}
+}

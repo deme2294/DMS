@@ -30,13 +30,23 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
-  // Auto-resize textarea height dynamically
+  // Auto-resize textarea height dynamically without synchronous reflow during React commit
   useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      const scrollHeight = textareaRef.current.scrollHeight;
-      textareaRef.current.style.height = `${Math.min(Math.max(scrollHeight, 40), 130)}px`;
+    const el = textareaRef.current;
+    if (!el) return;
+
+    if (!messageText) {
+      el.style.height = '40px';
+      return;
     }
+
+    const rafId = requestAnimationFrame(() => {
+      el.style.height = 'auto';
+      const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 130);
+      el.style.height = `${nextHeight}px`;
+    });
+
+    return () => cancelAnimationFrame(rafId);
   }, [messageText]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

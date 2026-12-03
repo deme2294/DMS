@@ -390,10 +390,10 @@
 }
 
 .filterInputsRow {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.45fr) repeat(2, minmax(175px, 1fr)) minmax(340px, 1.55fr);
   align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
+  gap: 12px;
   width: 100%;
 }
 
@@ -410,6 +410,8 @@
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
 
 .searchInputWrapper:hover,
@@ -427,15 +429,13 @@
 }
 
 .searchInputWrapper {
-  flex: 3 1 300px;
-  min-width: 260px;
+  min-width: 0;
   max-width: 100%;
   position: relative;
 }
 
 .selectWrapper {
-  flex: 1.2 1 200px;
-  min-width: 190px;
+  min-width: 0;
   position: relative;
 }
 
@@ -466,11 +466,12 @@
 }
 
 .dateRangeGroup {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto minmax(150px, 1fr);
   align-items: center;
   gap: 8px;
-  flex: 1.8 1 320px;
-  min-width: 300px;
+  width: 100%;
+  min-width: 0;
 }
 
 .dateInputWrapper {
@@ -484,8 +485,8 @@
   border-radius: 10px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  flex: 1 1 140px;
-  min-width: 135px;
+  width: 100%;
+  min-width: 145px;
   box-sizing: border-box;
 }
 
@@ -502,11 +503,25 @@
   border: none !important;
   background: transparent !important;
   outline: none !important;
-  font-size: 0.88rem;
+  font-size: 0.875rem !important;
   font-weight: 500;
   color: #0f172a;
   width: 100%;
+  min-width: 0;
+  min-height: 36px !important;
+  padding: 0 !important;
   box-shadow: none !important;
+}
+
+@media (max-width: 1240px) {
+  .filterInputsRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .searchInputWrapper,
+  .dateRangeGroup {
+    grid-column: 1 / -1;
+  }
 }
 
 .searchInput {
@@ -1459,11 +1474,14 @@
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22) !important;
 }
 
-:global([data-theme="dark"]) .searchInput,
-:global([data-theme="dark"]) .selectInput,
-:global([data-theme="dark"]) .dateInput {
+:global([data-theme="dark"]) .filterInputsRow .searchInputWrapper .searchInput,
+:global([data-theme="dark"]) .filterInputsRow .selectWrapper .selectInput,
+:global([data-theme="dark"]) .filterInputsRow .dateInputWrapper .dateInput {
   color: #f8fafc !important;
   background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 :global([data-theme="dark"]) .selectInput option {
@@ -1862,31 +1880,29 @@
   }
 
   .filterInputsRow {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 
   .searchInputWrapper,
   .selectWrapper,
   .dateRangeGroup {
     width: 100%;
-    flex: 1 1 100%;
     min-width: 0;
+    grid-column: auto;
     box-sizing: border-box;
   }
 
   .dateRangeGroup {
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 8px;
   }
 
   .dateInputWrapper {
-    flex: 1 1 0;
     min-width: 0;
-    width: auto;
+    width: 100%;
     box-sizing: border-box;
   }
 
@@ -1898,6 +1914,17 @@
 
   .paginationControls {
     justify-content: space-between;
+  }
+}
+
+@media (max-width: 540px) {
+  .dateRangeGroup {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .dateDivider {
+    text-align: center;
   }
 }
 

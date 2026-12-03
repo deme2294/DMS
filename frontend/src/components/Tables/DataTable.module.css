@@ -73,12 +73,12 @@
 }
 
 /* ── Professional Action Buttons in Tables ────────────────────────────────── */
-.table td button:not([class*="actionBtn"]):not([class*="View"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
-.table td a[class*="action"]:not([class*="actionBtn"]):not([class*="View"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
-.table td a[class*="btn"]:not([class*="actionBtn"]):not([class*="View"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
+.table td button:not([class*="actionBtn"]):not([class*="Contact"]):not([class*="View"]):not([class*="Edit"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Deactivate"]):not([class*="Activate"]):not([class*="Reset"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
+.table td a[class*="action"]:not([class*="actionBtn"]):not([class*="Contact"]):not([class*="View"]):not([class*="Edit"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Deactivate"]):not([class*="Activate"]):not([class*="Reset"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
+.table td a[class*="btn"]:not([class*="actionBtn"]):not([class*="Contact"]):not([class*="View"]):not([class*="Edit"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Deactivate"]):not([class*="Activate"]):not([class*="Reset"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
 .table td [class*="actionBtn"],
-.table td [class*="actions"] button:not([class*="actionBtn"]):not([class*="View"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
-.table td [class*="actions"] a:not([class*="actionBtn"]):not([class*="View"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]) {
+.table td [class*="actions"] button:not([class*="actionBtn"]):not([class*="Contact"]):not([class*="View"]):not([class*="Edit"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Deactivate"]):not([class*="Activate"]):not([class*="Reset"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
+.table td [class*="actions"] a:not([class*="actionBtn"]):not([class*="Contact"]):not([class*="View"]):not([class*="Edit"]):not([class*="Dept"]):not([class*="Staff"]):not([class*="Deactivate"]):not([class*="Activate"]):not([class*="Reset"]):not([class*="Delete"]):not([class*="Directive"]):not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -419,6 +419,141 @@
   stroke: #ffffff !important;
 }
 
+/* ── 8. Contact Action Button (Professional Teal) ── */
+.table td [class*="actionBtnContact"],
+.table td [class*="actions"] [class*="actionBtnContact"] {
+  background: #f0fdfa !important;
+  color: #0f766e !important;
+  border: 1.5px solid #5eead4 !important;
+  box-shadow: 0 1px 3px rgba(15, 118, 110, 0.12) !important;
+}
+
+.table td [class*="actionBtnContact"] svg {
+  color: #0d9488 !important;
+  stroke: #0d9488 !important;
+}
+
+.table td [class*="actionBtnContact"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0d9488, #0f766e) !important;
+  border-color: #0f766e !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35) !important;
+}
+
+.table td [class*="actionBtnContact"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  transform: scale(1.1);
+}
+
+/* ── 9. Edit Action Button (Professional Indigo) ── */
+.table td [class*="actionBtnEdit"],
+.table td [class*="actions"] [class*="actionBtnEdit"] {
+  background: #eef2ff !important;
+  color: #4338ca !important;
+  border: 1.5px solid #a5b4fc !important;
+  box-shadow: 0 1px 3px rgba(67, 56, 202, 0.12) !important;
+}
+
+.table td [class*="actionBtnEdit"] svg {
+  color: #4f46e5 !important;
+  stroke: #4f46e5 !important;
+}
+
+.table td [class*="actionBtnEdit"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4f46e5, #4338ca) !important;
+  border-color: #4338ca !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35) !important;
+}
+
+.table td [class*="actionBtnEdit"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  transform: scale(1.1);
+}
+
+/* ── 10. Deactivate Action Button (Warm Amber) ── */
+.table td [class*="actionBtnDeactivate"],
+.table td [class*="actions"] [class*="actionBtnDeactivate"] {
+  background: #fffbeb !important;
+  color: #b45309 !important;
+  border: 1.5px solid #fcd34d !important;
+  box-shadow: 0 1px 3px rgba(180, 83, 9, 0.12) !important;
+}
+
+.table td [class*="actionBtnDeactivate"] svg {
+  color: #d97706 !important;
+  stroke: #d97706 !important;
+}
+
+.table td [class*="actionBtnDeactivate"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+  border-color: #b45309 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.35) !important;
+}
+
+.table td [class*="actionBtnDeactivate"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  transform: scale(1.1);
+}
+
+/* ── 11. Activate Action Button (Emerald Green) ── */
+.table td [class*="actionBtnActivate"],
+.table td [class*="actions"] [class*="actionBtnActivate"] {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1.5px solid #86efac !important;
+  box-shadow: 0 1px 3px rgba(4, 120, 87, 0.12) !important;
+}
+
+.table td [class*="actionBtnActivate"] svg {
+  color: #059669 !important;
+  stroke: #059669 !important;
+}
+
+.table td [class*="actionBtnActivate"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35) !important;
+}
+
+.table td [class*="actionBtnActivate"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  transform: scale(1.1);
+}
+
+/* ── 12. Reset Password Action Button (Rich Violet) ── */
+.table td [class*="actionBtnReset"],
+.table td [class*="actions"] [class*="actionBtnReset"] {
+  background: #f5f3ff !important;
+  color: #6d28d9 !important;
+  border: 1.5px solid #c4b5fd !important;
+  box-shadow: 0 1px 3px rgba(109, 40, 217, 0.12) !important;
+}
+
+.table td [class*="actionBtnReset"] svg {
+  color: #7c3aed !important;
+  stroke: #7c3aed !important;
+}
+
+.table td [class*="actionBtnReset"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #7c3aed, #6d28d9) !important;
+  border-color: #6d28d9 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35) !important;
+}
+
+.table td [class*="actionBtnReset"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  transform: scale(1.1);
+}
+
 /* Action Groups inside table cells */
 .table td [class*="actions"],
 .table td [class*="actionGroup"],
@@ -597,6 +732,121 @@
 
 :global([data-theme="dark"]) .table td [class*="actionBtnDelete"]:hover:not(:disabled) svg,
 :global([data-theme="dark"]) .table td [class*="Delete"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnContact"] {
+  background: rgba(13, 148, 136, 0.2) !important;
+  color: #5eead4 !important;
+  border: 1.5px solid rgba(45, 212, 191, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnContact"] svg {
+  color: #2dd4bf !important;
+  stroke: #2dd4bf !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnContact"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0d9488, #0f766e) !important;
+  border-color: #99f6e4 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(13, 148, 136, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnContact"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnEdit"] {
+  background: rgba(99, 102, 241, 0.2) !important;
+  color: #a5b4fc !important;
+  border: 1.5px solid rgba(129, 140, 248, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnEdit"] svg {
+  color: #818cf8 !important;
+  stroke: #818cf8 !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnEdit"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4f46e5, #4338ca) !important;
+  border-color: #c7d2fe !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(79, 70, 229, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnEdit"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnDeactivate"] {
+  background: rgba(245, 158, 11, 0.2) !important;
+  color: #fcd34d !important;
+  border: 1.5px solid rgba(251, 191, 36, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnDeactivate"] svg {
+  color: #fbbf24 !important;
+  stroke: #fbbf24 !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnDeactivate"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #d97706, #b45309) !important;
+  border-color: #fde68a !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(217, 119, 6, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnDeactivate"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnActivate"] {
+  background: rgba(16, 185, 129, 0.2) !important;
+  color: #6ee7b7 !important;
+  border: 1.5px solid rgba(52, 211, 153, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnActivate"] svg {
+  color: #34d399 !important;
+  stroke: #34d399 !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnActivate"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  border-color: #a7f3d0 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnActivate"]:hover:not(:disabled) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnReset"] {
+  background: rgba(124, 58, 237, 0.2) !important;
+  color: #c4b5fd !important;
+  border: 1.5px solid rgba(167, 139, 250, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnReset"] svg {
+  color: #a78bfa !important;
+  stroke: #a78bfa !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnReset"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #7c3aed, #6d28d9) !important;
+  border-color: #ddd6fe !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.5) !important;
+}
+
+:global([data-theme="dark"]) .table td [class*="actionBtnReset"]:hover:not(:disabled) svg {
   color: #ffffff !important;
   stroke: #ffffff !important;
 }

@@ -1,6 +1,6 @@
 .form {
-  max-width: 960px;
-  margin: 0 auto;
+  max-width: var(--form-max-width, 100%);
+  margin: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -83,7 +83,7 @@
   font-weight: 700;
 }
 
-.form input,
+.form input:not([type="checkbox"]):not([type="radio"]),
 .form select,
 .form textarea {
   width: 100%;
@@ -99,7 +99,7 @@
   box-sizing: border-box;
 }
 
-.form input:focus,
+.form input:not([type="checkbox"]):not([type="radio"]):focus,
 .form select:focus,
 .form textarea:focus {
   outline: none;

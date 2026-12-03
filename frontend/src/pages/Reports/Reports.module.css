@@ -404,25 +404,25 @@
 }
 
 .inputFieldIcon {
-  position: absolute !important;
-  left: 14px !important;
-  top: 50% !important;
-  transform: translateY(-50%) !important;
+  position: static !important;
+  transform: none !important;
+  flex-shrink: 0 !important;
   width: 18px !important;
   height: 18px !important;
-  color: #94a3b8 !important;
+  color: #64748b !important;
   pointer-events: none !important;
-  z-index: 5 !important;
 }
 
 .dateInput {
-  padding: 9px 12px 9px 42px !important;
-  min-width: 175px !important;
+  padding: 0 12px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  min-width: 168px !important;
   border: 1px solid #cbd5e1 !important;
   border-radius: 9px !important;
   background: #ffffff !important;
   color: #1e293b !important;
-  font-size: 0.88rem !important;
+  font-size: 0.875rem !important;
   font-weight: 500 !important;
   outline: none !important;
   transition: all 0.15s ease !important;
@@ -435,13 +435,13 @@
 }
 
 .dateInput::-webkit-datetime-edit {
-  padding-left: 2px !important;
+  padding-left: 0 !important;
 }
 
 .dateInput::-webkit-calendar-picker-indicator {
   cursor: pointer !important;
   opacity: 0.75 !important;
-  margin-right: 2px !important;
+  margin-left: 6px !important;
 }
 
 .dateDivider {
@@ -451,48 +451,79 @@
 }
 
 .selectWrapper {
-  position: relative !important;
   display: inline-flex !important;
   align-items: center !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+  gap: 10px !important;
+  height: 42px !important;
+  padding: 0 12px !important;
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 9px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: all 0.15s ease !important;
+  box-sizing: border-box !important;
+}
+
+.selectWrapper:focus-within {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
 }
 
 .deptSelect {
-  padding: 9px 36px 9px 42px !important;
-  min-width: 210px !important;
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 9px !important;
-  background: #ffffff !important;
+  flex: 1 !important;
+  padding: 0 28px 0 0 !important;
+  min-width: 170px !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
   color: #1e293b !important;
-  font-size: 0.88rem !important;
+  font-size: 0.875rem !important;
   font-weight: 500 !important;
   outline: none !important;
+  box-shadow: none !important;
   cursor: pointer !important;
   appearance: none !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
-  background-position: right 12px center !important;
+  background-position: right 4px center !important;
   transition: all 0.15s ease !important;
   box-sizing: border-box !important;
 }
 
 .deptSelect:focus {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.deptSelect option {
+  background: #ffffff;
+  color: #1e293b;
 }
 
 :global([data-theme="dark"]) .dateInput,
-:global([data-theme="dark"]) .deptSelect {
+:global([data-theme="dark"]) .selectWrapper {
   background: #141c2c !important;
   border: 1px solid #27344b !important;
   color: #f8fafc !important;
   color-scheme: dark !important;
 }
 
+:global([data-theme="dark"]) .deptSelect {
+  background-color: transparent !important;
+  border: none !important;
+  color: #f8fafc !important;
+  box-shadow: none !important;
+}
+
+:global([data-theme="dark"]) .deptSelect option {
+  background: #141c2c !important;
+  color: #f8fafc !important;
+}
+
 :global([data-theme="dark"]) .dateInput:focus,
-:global([data-theme="dark"]) .deptSelect:focus {
+:global([data-theme="dark"]) .selectWrapper:focus-within {
   border-color: #3b82f6 !important;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25) !important;
 }
@@ -1488,11 +1519,17 @@
     align-items: stretch;
   }
 
+  .dateInputWrapper,
+  .selectWrapper,
   .dateInput,
   .deptSelect,
   .refreshBtn {
     width: 100%;
     box-sizing: border-box;
+  }
+
+  .dateDivider {
+    text-align: center;
   }
 
   .statsGrid {
@@ -2259,15 +2296,22 @@
 }
 
 :global([data-theme="dark"]) .dateInput,
-:global([data-theme="dark"]) .deptSelect {
+:global([data-theme="dark"]) .selectWrapper {
   background: #141c2c !important;
   border: 1px solid #334460 !important;
   color: #f8fafc !important;
   color-scheme: dark !important;
 }
 
+:global([data-theme="dark"]) .deptSelect {
+  background-color: transparent !important;
+  border: none !important;
+  color: #f8fafc !important;
+  box-shadow: none !important;
+}
+
 :global([data-theme="dark"]) .dateInput:focus,
-:global([data-theme="dark"]) .deptSelect:focus {
+:global([data-theme="dark"]) .selectWrapper:focus-within {
   border-color: #60a5fa !important;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25) !important;
 }

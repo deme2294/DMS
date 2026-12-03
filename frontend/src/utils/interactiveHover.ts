@@ -43,6 +43,8 @@ interface ActiveItem {
   glareX: number;
   glareY: number;
   isHovered: boolean;
+  cachedRect: DOMRect | null;
+  rectEpoch: number;
 }
 
 let activeItems = new WeakMap<HTMLElement, ActiveItem>();
@@ -73,6 +75,8 @@ function getItem(element: HTMLElement): ActiveItem {
       glareX: 50,
       glareY: 50,
       isHovered: false,
+      cachedRect: null,
+      rectEpoch: -1,
     };
     activeItems.set(element, item);
   }
@@ -124,31 +128,40 @@ export function initInteractiveMovable(): () => void {
   isInitialized = true;
 
   let currentTarget: HTMLElement | null = null;
+  let layoutEpoch = 0;
+  let moveRafId: number | null = null;
+  let pendingTarget: HTMLElement | null = null;
+  let pendingIsInteractive = false;
+  let pendingClientX = 0;
+  let pendingClientY = 0;
 
-  const handlePointerMove = (e: PointerEvent) => {
-    const target = (e.target as HTMLElement)?.closest<HTMLElement>(MOVABLE_SELECTORS);
-    if (!target) {
-      if (currentTarget) {
-        resetTarget(currentTarget);
-        currentTarget = null;
-      }
-      return;
-    }
+  const invalidateLayoutCache = () => {
+    layoutEpoch += 1;
+  };
 
-    // Do not tilt interactive inputs or dropdown menus directly inside cards
-    const isInteractiveChild = (e.target as HTMLElement)?.closest('input, textarea, select, a, button');
-    
-    setupElement(target);
-    currentTarget = target;
-
-    const rect = target.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-
-    // Relative mouse position from -0.5 to 0.5
-    const relX = (e.clientX - rect.left) / rect.width - 0.5;
-    const relY = (e.clientY - rect.top) / rect.height - 0.5;
+  const flushPointerMove = () => {
+    moveRafId = null;
+    const target = pendingTarget;
+    if (!target || !target.isConnected) return;
 
     const item = getItem(target);
+
+    // Phase 1 (READ ONLY): measure bounds before any DOM class/style mutation to avoid forced reflows
+    if (!item.cachedRect || item.rectEpoch !== layoutEpoch) {
+      item.cachedRect = target.getBoundingClientRect();
+      item.rectEpoch = layoutEpoch;
+    }
+
+    const rect = item.cachedRect;
+    if (!rect || rect.width === 0 || rect.height === 0) return;
+
+    // Relative mouse position from -0.5 to 0.5
+    const relX = (pendingClientX - rect.left) / rect.width - 0.5;
+    const relY = (pendingClientY - rect.top) / rect.height - 0.5;
+
+    // Phase 2 (DOM/STYLE WRITES)
+    setupElement(target);
+    currentTarget = target;
     item.isHovered = true;
 
     // Tilt limits: maximum 5.5 degrees, maximum 4.5px move
@@ -156,18 +169,45 @@ export function initInteractiveMovable(): () => void {
     const maxMove = target.dataset.moveMax ? parseFloat(target.dataset.moveMax) : 4.5;
 
     // When hovering over interactive buttons inside, reduce tilt intensity for easier clicking
-    const multiplier = isInteractiveChild ? 0.35 : 1.0;
+    const multiplier = pendingIsInteractive ? 0.35 : 1.0;
 
     item.targetTiltX = -relY * maxTilt * multiplier;
     item.targetTiltY = relX * maxTilt * multiplier;
     item.targetMoveX = relX * maxMove * multiplier;
     item.targetMoveY = relY * maxMove * multiplier;
 
-    item.glareX = ((e.clientX - rect.left) / rect.width) * 100;
-    item.glareY = ((e.clientY - rect.top) / rect.height) * 100;
+    item.glareX = ((pendingClientX - rect.left) / rect.width) * 100;
+    item.glareY = ((pendingClientY - rect.top) / rect.height) * 100;
 
     if (!item.rafId) {
       item.rafId = requestAnimationFrame(() => animateItem(item));
+    }
+  };
+
+  const handlePointerMove = (e: PointerEvent) => {
+    const rawTarget = e.target as HTMLElement | null;
+    const target = rawTarget?.closest<HTMLElement>(MOVABLE_SELECTORS) ?? null;
+    if (!target) {
+      pendingTarget = null;
+      if (currentTarget) {
+        resetTarget(currentTarget);
+        currentTarget = null;
+      }
+      return;
+    }
+
+    if (currentTarget && currentTarget !== target) {
+      resetTarget(currentTarget);
+      currentTarget = null;
+    }
+
+    pendingTarget = target;
+    pendingIsInteractive = Boolean(rawTarget?.closest('input, textarea, select, a, button'));
+    pendingClientX = e.clientX;
+    pendingClientY = e.clientY;
+
+    if (moveRafId === null) {
+      moveRafId = requestAnimationFrame(flushPointerMove);
     }
   };
 
@@ -190,15 +230,21 @@ export function initInteractiveMovable(): () => void {
     if (currentTarget && (!related || !currentTarget.contains(related))) {
       resetTarget(currentTarget);
       currentTarget = null;
+      pendingTarget = null;
     }
   };
 
   document.addEventListener('pointermove', handlePointerMove, { passive: true });
   document.addEventListener('pointerout', handlePointerOut, { passive: true });
+  window.addEventListener('resize', invalidateLayoutCache, { passive: true });
+  window.addEventListener('scroll', invalidateLayoutCache, { passive: true, capture: true });
 
   return () => {
+    if (moveRafId !== null) cancelAnimationFrame(moveRafId);
     document.removeEventListener('pointermove', handlePointerMove);
     document.removeEventListener('pointerout', handlePointerOut);
+    window.removeEventListener('resize', invalidateLayoutCache);
+    window.removeEventListener('scroll', invalidateLayoutCache, { capture: true });
     isInitialized = false;
   };
 }

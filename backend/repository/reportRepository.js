@@ -1,4 +1,19 @@
 import pool from '../config/db.js';
+import { normalizeDateRangeBounds } from '../utils/dateValidation.js';
+
+function appendDateConditions(filters, column, params) {
+  const { start, end } = normalizeDateRangeBounds(filters.startDate, filters.endDate);
+  let clause = '';
+  if (start) {
+    clause += ` AND ${column} >= ?`;
+    params.push(start);
+  }
+  if (end) {
+    clause += ` AND ${column} <= ?`;
+    params.push(end);
+  }
+  return clause;
+}
 
 // ── Helper: fetch department IDs for a manager ─────────────────────────────
 export const getManagerDepartmentIds = async (userId) => {
@@ -14,16 +29,7 @@ export const getTicketReports = async (filters, managerDeptIds = null) => {
   let where = 'WHERE 1=1';
   const params = [];
 
-  if (filters.startDate) {
-    const sDate = filters.startDate.length === 10 ? `${filters.startDate} 00:00:00` : filters.startDate;
-    where += ' AND t.created_at >= ?';
-    params.push(sDate);
-  }
-  if (filters.endDate) {
-    const eDate = filters.endDate.length === 10 ? `${filters.endDate} 23:59:59` : filters.endDate;
-    where += ' AND t.created_at <= ?';
-    params.push(eDate);
-  }
+  where += appendDateConditions(filters, 't.created_at', params);
   if (filters.departmentId) {
     where += ' AND t.department_id = ?';
     params.push(filters.departmentId);
@@ -129,16 +135,7 @@ export const getDepartmentReports = async (filters, managerDeptIds = null) => {
   let where = 'WHERE 1=1';
   const params = [];
 
-  if (filters.startDate) {
-    const sDate = filters.startDate.length === 10 ? `${filters.startDate} 00:00:00` : filters.startDate;
-    where += ' AND t.created_at >= ?';
-    params.push(sDate);
-  }
-  if (filters.endDate) {
-    const eDate = filters.endDate.length === 10 ? `${filters.endDate} 23:59:59` : filters.endDate;
-    where += ' AND t.created_at <= ?';
-    params.push(eDate);
-  }
+  where += appendDateConditions(filters, 't.created_at', params);
   if (filters.departmentId) {
     where += ' AND d.id = ?';
     params.push(filters.departmentId);
@@ -181,16 +178,7 @@ export const getStaffReports = async (filters, managerDeptIds = null) => {
   let where = 'WHERE 1=1';
   const params = [];
 
-  if (filters.startDate) {
-    const sDate = filters.startDate.length === 10 ? `${filters.startDate} 00:00:00` : filters.startDate;
-    where += ' AND t.created_at >= ?';
-    params.push(sDate);
-  }
-  if (filters.endDate) {
-    const eDate = filters.endDate.length === 10 ? `${filters.endDate} 23:59:59` : filters.endDate;
-    where += ' AND t.created_at <= ?';
-    params.push(eDate);
-  }
+  where += appendDateConditions(filters, 't.created_at', params);
   if (filters.departmentId) {
     where += ' AND t.department_id = ?';
     params.push(filters.departmentId);
@@ -234,16 +222,7 @@ export const getTenantReports = async (filters, managerDeptIds = null) => {
   let where = 'WHERE 1=1';
   const params = [];
 
-  if (filters.startDate) {
-    const sDate = filters.startDate.length === 10 ? `${filters.startDate} 00:00:00` : filters.startDate;
-    where += ' AND t.created_at >= ?';
-    params.push(sDate);
-  }
-  if (filters.endDate) {
-    const eDate = filters.endDate.length === 10 ? `${filters.endDate} 23:59:59` : filters.endDate;
-    where += ' AND t.created_at <= ?';
-    params.push(eDate);
-  }
+  where += appendDateConditions(filters, 't.created_at', params);
   if (filters.tenantId) {
     where += ' AND t.tenant_id = ?';
     params.push(filters.tenantId);

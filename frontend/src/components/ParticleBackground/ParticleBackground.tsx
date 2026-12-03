@@ -56,20 +56,28 @@ export default function ParticleBackground({ className, id }: ParticleBackground
       { color: 'rgb(45, 212, 191)', glow: 'rgba(45, 212, 191, 0.95)' },   // Emerald Teal
     ];
 
+    let logicalWidth = window.innerWidth;
+    let logicalHeight = window.innerHeight;
+    let canvasLeft = 0;
+    let canvasTop = 0;
+
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const width = canvas.offsetWidth || window.innerWidth;
-      const height = canvas.offsetHeight || window.innerHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.scale(dpr, dpr);
+      const rect = canvas.getBoundingClientRect();
+      logicalWidth = canvas.offsetWidth || rect.width || window.innerWidth;
+      logicalHeight = canvas.offsetHeight || rect.height || window.innerHeight;
+      canvasLeft = rect.left;
+      canvasTop = rect.top;
+      canvas.width = logicalWidth * dpr;
+      canvas.height = logicalHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     const createParticles = () => {
       particles = [];
       dataPulses = [];
-      const width = canvas.offsetWidth || window.innerWidth;
-      const height = canvas.offsetHeight || window.innerHeight;
+      const width = logicalWidth;
+      const height = logicalHeight;
 
       // Balanced count for smooth enterprise performance and elegant spacing
       const count = Math.max(55, Math.min(120, Math.floor((width * height) / 11000)));
@@ -104,9 +112,8 @@ export default function ParticleBackground({ className, id }: ParticleBackground
     };
 
     const handleMouseMove = (e: MouseEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - rect.left;
-      mouse.y = e.clientY - rect.top;
+      mouse.x = e.clientX - canvasLeft;
+      mouse.y = e.clientY - canvasTop;
     };
 
     const handleMouseLeave = () => {
@@ -115,8 +122,8 @@ export default function ParticleBackground({ className, id }: ParticleBackground
     };
 
     const animate = () => {
-      const width = canvas.offsetWidth || window.innerWidth;
-      const height = canvas.offsetHeight || window.innerHeight;
+      const width = logicalWidth;
+      const height = logicalHeight;
 
       ctx.clearRect(0, 0, width, height);
 

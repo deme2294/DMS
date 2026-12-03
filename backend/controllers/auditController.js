@@ -2,6 +2,7 @@ import * as auditService from '../services/auditService.js';
 import pool from '../config/db.js';
 import { HTTP } from '../config/constants.js';
 import { generateDomainWorkbook } from '../services/excelReportService.js';
+import { normalizeDateRangeBounds } from '../utils/dateValidation.js';
 
 export const formatUserActivityDescription = (log) => {
   const act = (log.action || '').toLowerCase();
@@ -97,13 +98,14 @@ export const getAuditLogs = async (req, res, next) => {
       where += ' AND al.entity_type = ?';
       params.push(targetEntity);
     }
-    if (startDate) {
+    const { start: normalizedStart, end: normalizedEnd } = normalizeDateRangeBounds(startDate, endDate);
+    if (normalizedStart) {
       where += ' AND al.created_at >= ?';
-      params.push(startDate);
+      params.push(normalizedStart);
     }
-    if (endDate) {
+    if (normalizedEnd) {
       where += ' AND al.created_at <= ?';
-      params.push(endDate);
+      params.push(normalizedEnd);
     }
 
     const [countRows] = await pool.query(
@@ -337,8 +339,9 @@ export const exportAuditLogs = async (req, res, next) => {
     if (action) { where += ' AND al.action LIKE ?'; params.push(`%${action}%`); }
     const targetEntity = entityType || entity;
     if (targetEntity) { where += ' AND al.entity_type = ?'; params.push(targetEntity); }
-    if (startDate) { where += ' AND al.created_at >= ?'; params.push(startDate); }
-    if (endDate) { where += ' AND al.created_at <= ?'; params.push(endDate); }
+    const { start: normalizedStart, end: normalizedEnd } = normalizeDateRangeBounds(startDate, endDate);
+    if (normalizedStart) { where += ' AND al.created_at >= ?'; params.push(normalizedStart); }
+    if (normalizedEnd) { where += ' AND al.created_at <= ?'; params.push(normalizedEnd); }
 
     const [rows] = await pool.query(
       `SELECT al.id, al.user_id, u.username, u.first_name, u.last_name, u.email, u.user_code,

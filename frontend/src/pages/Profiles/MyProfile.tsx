@@ -548,6 +548,7 @@ export default function MyProfile() {
                     type="text"
                     className={styles.inputField}
                     placeholder="First Name"
+                    autoComplete="given-name"
                     {...register('firstName', { required: true })}
                   />
                 </div>
@@ -564,6 +565,7 @@ export default function MyProfile() {
                     type="text"
                     className={styles.inputField}
                     placeholder="Last Name"
+                    autoComplete="family-name"
                     {...register('lastName', { required: true })}
                   />
                 </div>
@@ -582,6 +584,7 @@ export default function MyProfile() {
                     type="text"
                     className={styles.inputField}
                     placeholder="Username"
+                    autoComplete="username"
                     {...register('username', { required: true, minLength: 3, maxLength: 80 })}
                   />
                 </div>
@@ -598,6 +601,7 @@ export default function MyProfile() {
                     type="email"
                     className={styles.inputField}
                     placeholder="name@company.com"
+                    autoComplete="email"
                     {...register('email', { required: true })}
                   />
                 </div>
@@ -612,6 +616,7 @@ export default function MyProfile() {
                   type="tel"
                   className={styles.inputField}
                   placeholder="+1 (555) 000-0000"
+                  autoComplete="tel"
                   {...register('phone')}
                 />
               </div>
@@ -773,6 +778,7 @@ export default function MyProfile() {
                   type={showCurrentPassword ? 'text' : 'password'}
                   className={styles.inputField}
                   placeholder="Enter current password to authorize changes"
+                  autoComplete="current-password"
                   {...register('currentPassword')}
                 />
                 <button
@@ -795,6 +801,7 @@ export default function MyProfile() {
                     type={showNewPassword ? 'text' : 'password'}
                     className={styles.inputField}
                     placeholder="Min 8 characters"
+                    autoComplete="new-password"
                     {...register('newPassword', { minLength: 8 })}
                   />
                   <button
@@ -816,6 +823,7 @@ export default function MyProfile() {
                     type={showConfirmPassword ? 'text' : 'password'}
                     className={styles.inputField}
                     placeholder="Re-type new password"
+                    autoComplete="new-password"
                     {...register('confirmPassword')}
                   />
                   <button

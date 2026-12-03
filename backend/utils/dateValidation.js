@@ -113,7 +113,31 @@ export function isNotPastExpirationDate(value, meta) {
   return true;
 }
 
+/**
+ * Normalizes query start/end date bounds into inclusive SQL datetime boundaries.
+ * Converts YYYY-MM-DD inputs into 'YYYY-MM-DD 00:00:00' / 'YYYY-MM-DD 23:59:59'
+ * and swaps bounds if startDate is after endDate.
+ *
+ * @param {string|undefined|null} startDate
+ * @param {string|undefined|null} endDate
+ * @returns {{ start?: string, end?: string }}
+ */
+export function normalizeDateRangeBounds(startDate, endDate) {
+  let rawStart = typeof startDate === 'string' ? startDate.trim() : '';
+  let rawEnd = typeof endDate === 'string' ? endDate.trim() : '';
+
+  if (rawStart && rawEnd && rawStart.slice(0, 10) > rawEnd.slice(0, 10)) {
+    [rawStart, rawEnd] = [rawEnd, rawStart];
+  }
+
+  return {
+    start: rawStart ? (rawStart.length === 10 ? `${rawStart} 00:00:00` : rawStart) : undefined,
+    end: rawEnd ? (rawEnd.length === 10 ? `${rawEnd} 23:59:59` : rawEnd) : undefined,
+  };
+}
+
 export default {
   validateExpirationDate,
   isNotPastExpirationDate,
+  normalizeDateRangeBounds,
 };

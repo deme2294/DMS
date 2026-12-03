@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowDownTrayIcon,
   ArrowPathIcon,
-  CalendarDaysIcon,
   FunnelIcon,
   TicketIcon,
   BuildingOffice2Icon,
@@ -278,14 +277,20 @@ export default function CeoReports() {
 
           <div className={styles.filterInputsRow}>
             <div className={styles.dateInputWrapper}>
-              <CalendarDaysIcon className={styles.inputFieldIcon} />
               <input
                 type="date"
+                aria-label="Start Date"
                 className={styles.dateInput}
                 value={filter.startDate ?? ''}
+                max={filter.endDate || undefined}
                 onChange={(e) => {
+                  const val = e.target.value || undefined;
                   setActivePreset('custom');
-                  setFilter((prev) => ({ ...prev, startDate: e.target.value || undefined }));
+                  setFilter((prev) => ({
+                    ...prev,
+                    startDate: val,
+                    endDate: val && prev.endDate && val > prev.endDate ? val : prev.endDate,
+                  }));
                 }}
                 title="Start Date"
               />
@@ -294,14 +299,20 @@ export default function CeoReports() {
             <span className={styles.dateDivider}>to</span>
 
             <div className={styles.dateInputWrapper}>
-              <CalendarDaysIcon className={styles.inputFieldIcon} />
               <input
                 type="date"
+                aria-label="End Date"
                 className={styles.dateInput}
                 value={filter.endDate ?? ''}
+                min={filter.startDate || undefined}
                 onChange={(e) => {
+                  const val = e.target.value || undefined;
                   setActivePreset('custom');
-                  setFilter((prev) => ({ ...prev, endDate: e.target.value || undefined }));
+                  setFilter((prev) => ({
+                    ...prev,
+                    endDate: val,
+                    startDate: val && prev.startDate && val < prev.startDate ? val : prev.startDate,
+                  }));
                 }}
                 title="End Date"
               />

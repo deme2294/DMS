@@ -68,7 +68,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
   /* Standard Enterprise Layout & Proportion Tokens */
   --app-max-width: 1440px;
-  --form-max-width: 980px;
+  --form-max-width: 100%;
   --detail-max-width: 1280px;
   --card-radius: 16px;
   --input-radius: 10px;
@@ -1058,10 +1058,8 @@ select {
   box-sizing: border-box;
 }
 
-/* Universal Search Inputs across all pages: generous left padding (46px) so search icons and placeholder text NEVER overlap */
-input[type="text"][class*="search" i],
+/* Universal Search Inputs with sibling/wrapper icons across all pages */
 input[type="search"],
-input[class*="search" i],
 [class*="searchBox"] input,
 [class*="searchContainer"] input,
 [class*="searchBar"] input,
@@ -1069,20 +1067,21 @@ input[class*="search" i],
 [class*="userSearchInputWrapper"] input,
 [class*="filterSearch"] input,
 [class*="feedbackSearchInput"],
-[class*="searchInput"] {
+[class*="searchInput" i] {
   padding-left: 46px !important;
   padding-right: 38px !important;
   box-sizing: border-box !important;
 }
 
-/* Flex-wrapper search inputs in Audit and other pages stay clean without nested borders or background boxes */
+/* Flex-wrapper search inputs stay clean without nested borders or background boxes */
 [class*="searchInputWrapper"] input {
   padding-left: 6px !important;
   padding-right: 6px !important;
   font-size: 0.88rem !important;
-  min-height: 38px !important;
+  min-height: 36px !important;
   border: none !important;
   background: transparent !important;
+  background-color: transparent !important;
   outline: none !important;
   box-shadow: none !important;
 }
@@ -1261,7 +1260,7 @@ code {
 h1:not(input):not(button), h2:not(input):not(button), h3:not(input):not(button),
 h4:not(input):not(button), h5:not(input):not(button), h6:not(input):not(button),
 p:not(input), span:not([class*="badge" i]):not([class*="pill" i]):not([class*="tag" i]):not([class*="chip" i]):not([class*="btn" i]):not([class*="button" i]),
-label:not(input):not(select):not(textarea):not([class*="badge" i]):not([class*="pill" i]),
+label:not(input):not(select):not(textarea):not([class*="badge" i]):not([class*="pill" i]):not([class*="item" i]):not([class*="card" i]):not([class*="check" i]):not([class*="drop" i]):not([class*="upload" i]):not([class*="option" i]):not([class*="btn" i]),
 strong:not([class*="badge" i]):not([class*="pill" i]), b, em, i,
 [class*="title" i]:not([class*="Btn" i]):not([class*="Button" i]):not([class*="pill" i]):not([class*="badge" i]):not([class*="tab" i]):not([class*="Card" i]):not([class*="card" i]),
 [class*="Title" i]:not([class*="Btn" i]):not([class*="Button" i]):not([class*="pill" i]):not([class*="badge" i]):not([class*="tab" i]):not([class*="Card" i]):not([class*="card" i]),
@@ -1370,9 +1369,7 @@ strong:not([class*="badge" i]):not([class*="pill" i]), b, em, i,
 [class*="formField" i],
 [class*="fieldGroup" i],
 [class*="inputWrap" i],
-[class*="inputWrapper" i],
-[class*="selectWrapper" i],
-[class*="dateInputWrapper" i],
+[class*="inputWrapper" i]:not([class*="searchInputWrapper" i]):not([class*="dateInputWrapper" i]),
 [class*="textareaWrapper" i],
 [class*="dateRangeGroup" i],
 [class*="timeFormRow" i] {
@@ -3402,8 +3399,8 @@ div:has(> table) {
 
 .app-form-card {
   width: 100%;
-  max-width: var(--form-max-width, 980px);
-  margin: 0 auto;
+  max-width: var(--form-max-width, 100%);
+  margin: 0;
   background: var(--bg-card, #ffffff);
   border: 1.5px solid var(--border-light, #e2e8f0);
   border-radius: var(--card-radius, 16px);

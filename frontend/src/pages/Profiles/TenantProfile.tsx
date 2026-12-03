@@ -118,6 +118,7 @@ export default function TenantProfile() {
                     type="text"
                     className={styles.inputField}
                     placeholder="Contact full name"
+                    autoComplete="name"
                     {...register('contactPerson', { required: true })}
                   />
                 </div>
@@ -131,6 +132,7 @@ export default function TenantProfile() {
                     type="tel"
                     className={styles.inputField}
                     placeholder="+1 (555) 000-0000"
+                    autoComplete="tel"
                     {...register('phone')}
                   />
                 </div>
@@ -145,6 +147,7 @@ export default function TenantProfile() {
                   type="text"
                   className={styles.inputField}
                   placeholder="Street address, City, Country"
+                  autoComplete="street-address"
                   {...register('address')}
                 />
               </div>
