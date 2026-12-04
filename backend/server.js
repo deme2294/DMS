@@ -744,8 +744,22 @@ function setupSocket(httpServer) {
         }
 
         // ===================== TICKET EVENTS =====================
-        socket.on('join-ticket', (ticketId) => {
-            socket.join(`ticket:${ticketId}`);
+        socket.on('join-ticket', async (ticketId) => {
+            try {
+                if (!ticketId) return;
+                const [{ canAccessTicket }, ticketRepo] = await Promise.all([
+                    import('./services/ticketService.js'),
+                    import('./repository/ticketRepository.js'),
+                ]);
+                const ticket = (await ticketRepo.findById(ticketId)) || (await ticketRepo.findByIdOrRef(ticketId));
+                if (!ticket) return;
+                if (await canAccessTicket(user, ticket)) {
+                    socket.join(`ticket:${ticketId}`);
+                    if (ticket.id !== ticketId) socket.join(`ticket:${ticket.id}`);
+                }
+            } catch {
+                // Deny silent join on error
+            }
         });
 
         socket.on('leave-ticket', (ticketId) => {
@@ -753,9 +767,17 @@ function setupSocket(httpServer) {
         });
 
         // ===================== CHAT ROOM EVENTS =====================
-        socket.on('join-room', (roomId) => {
-            socket.join(`room:${roomId}`);
-            console.log(`${user.username} joined room: ${roomId}`);
+        socket.on('join-room', async (roomId) => {
+            try {
+                if (!roomId) return;
+                const chatRepo = await import('./repository/chatRepository.js');
+                const participant = await chatRepo.findParticipant(roomId, user.id);
+                if (participant && participant.is_active) {
+                    socket.join(`room:${roomId}`);
+                }
+            } catch {
+                // Ignore unauthorized room join
+            }
         });
 
         socket.on('leave-room', (roomId) => {
@@ -854,20 +876,28 @@ function setupSocket(httpServer) {
         });
 
         // ===================== IN-APP WEBRTC VIDEO CONFERENCE =====================
-        socket.on('video-join', ({ roomId, peerInfo }) => {
-            const videoRoom = `video:${roomId}`;
-            socket.data.videoRoom = videoRoom;
-            socket.join(videoRoom);
-            console.log(`Video peer joined ${videoRoom}: ${user.username} (${socket.id})`);
-            socket.to(videoRoom).emit('video-user-joined', {
-                socketId: socket.id,
-                userId: user.id,
-                username: user.username,
-                firstName: user.first_name,
-                lastName: user.last_name,
-                role: user.role,
-                peerInfo: peerInfo || {}
-            });
+        socket.on('video-join', async ({ roomId, peerInfo }) => {
+            try {
+                if (!roomId) return;
+                const chatRepo = await import('./repository/chatRepository.js');
+                const participant = await chatRepo.findParticipant(roomId, user.id);
+                if (!participant || !participant.is_active) return;
+
+                const videoRoom = `video:${roomId}`;
+                socket.data.videoRoom = videoRoom;
+                socket.join(videoRoom);
+                socket.to(videoRoom).emit('video-user-joined', {
+                    socketId: socket.id,
+                    userId: user.id,
+                    username: user.username,
+                    firstName: user.first_name,
+                    lastName: user.last_name,
+                    role: user.role,
+                    peerInfo: peerInfo || {}
+                });
+            } catch {
+                // Ignore unauthorized video join
+            }
         });
 
         socket.on('video-signal', ({ to, signal, peerInfo }) => {
@@ -957,19 +987,6 @@ const startServerOnPort = (port) => {
                 setupSocket(newServer);
             } catch (e) {
                 console.error('❌ setupSocket failed:', e);
-            }
-
-            // Seed default system roles on startup (safe — uses ON DUPLICATE KEY UPDATE)
-            try {
-                import('./controllers/roleController.js').then((module) => {
-                    if (module && typeof module.seedDefaultRoles === 'function') {
-                        module.seedDefaultRoles();
-                    }
-                }).catch(() => {
-                    // Safe fallback if roleController.js doesn't exist
-                });
-            } catch (e) {
-                console.error('[ROLES] Failed to seed default roles:', e);
             }
 
             resolve({ server: newServer, port });

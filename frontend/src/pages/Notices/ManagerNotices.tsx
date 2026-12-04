@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo, startTransition } from 'react';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import {
   getMyNotices,
@@ -22,7 +22,6 @@ import Modal from '../../components/Modal/Modal';
 import { buildAttachmentUrl } from '../../utils/attachmentUtils';
 import { validateExpirationDate, getNowDateTimeString, dateErrorStyles } from '../../utils/dateValidation';
 import styles from './Notices.module.css';
-import { button } from 'framer-motion/client';
 
 interface Notice {
   id: string;
@@ -327,15 +326,16 @@ export default function ManagerNotices() {
   const [modalExpiryError, setModalExpiryError] = useState('');
 
   const openExpiryModal = (notice: any) => {
-    setExpiryModalNotice(notice);
-    setModalExpiryError('');
+    let nextValue = '';
     if (notice.expires_at) {
       const d = new Date(notice.expires_at);
-      const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-      setExpiryValue(localIso);
-    } else {
-      setExpiryValue('');
+      nextValue = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     }
+    startTransition(() => {
+      setExpiryModalNotice(notice);
+      setModalExpiryError('');
+      setExpiryValue(nextValue);
+    });
   };
 
   const handleSaveExpiry = async (e: React.FormEvent) => {
@@ -375,14 +375,18 @@ export default function ManagerNotices() {
     }
   };
 
-  const handleViewReplies = async (noticeId: string) => {
-    setSelectedNoticeId(noticeId);
-    await loadReplies(noticeId);
+  const handleViewReplies = (noticeId: string) => {
+    startTransition(() => {
+      setSelectedNoticeId(noticeId);
+    });
+    void loadReplies(noticeId);
   };
 
   const handleCloseReplies = () => {
-    setSelectedNoticeId(null);
-    setReplies([]);
+    startTransition(() => {
+      setSelectedNoticeId(null);
+      setReplies([]);
+    });
   };
 
   const handleSubmitReply = async (e: React.FormEvent) => {
@@ -428,18 +432,20 @@ export default function ManagerNotices() {
       }
     }
 
-    setEditFormData({
-      title: notice.title || '',
-      description: notice.description || '',
-      priority: (notice.priority as any) || 'medium',
-      targetAudience: notice.target_audience || 'staff',
-      departmentId: notice.department_id || (departments.length > 0 ? departments[0].id : ''),
-      assignedTo: notice.assigned_to || '',
-      expiresAt: formattedExpiresAt,
-      status: notice.status || 'published',
+    startTransition(() => {
+      setEditFormData({
+        title: notice.title || '',
+        description: notice.description || '',
+        priority: (notice.priority as any) || 'medium',
+        targetAudience: notice.target_audience || 'staff',
+        departmentId: notice.department_id || (departments.length > 0 ? departments[0].id : ''),
+        assignedTo: notice.assigned_to || '',
+        expiresAt: formattedExpiresAt,
+        status: notice.status || 'published',
+      });
+      setEditTarget(notice);
+      setEditExpiryError('');
     });
-    setEditTarget(notice);
-    setEditExpiryError('');
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -487,7 +493,9 @@ export default function ManagerNotices() {
   };
 
   const handleOpenDelete = (notice: any) => {
-    setDeleteTarget(notice);
+    startTransition(() => {
+      setDeleteTarget(notice);
+    });
   };
 
   const handleConfirmDelete = async () => {
@@ -544,15 +552,24 @@ export default function ManagerNotices() {
     return labels[creatorRole] || 'System';
   };
 
-  const selectedNotice = notices.find((n) => n.id === selectedNoticeId);
+  const selectedNotice = useMemo(
+    () => notices.find((n) => n.id === selectedNoticeId),
+    [notices, selectedNoticeId]
+  );
 
   const isExpired = (expiresAt: string | null | undefined) => {
     if (!expiresAt) return false;
     return new Date(expiresAt).getTime() <= Date.now();
   };
 
-  const filteredNotices = notices.filter((notice) => !isExpired(notice.expires_at));
-  const visibleCreatedNotices = createdNotices.filter((notice) => !isExpired(notice.expires_at));
+  const filteredNotices = useMemo(
+    () => notices.filter((notice) => !isExpired(notice.expires_at)),
+    [notices]
+  );
+  const visibleCreatedNotices = useMemo(
+    () => createdNotices.filter((notice) => !isExpired(notice.expires_at)),
+    [createdNotices]
+  );
 
   return (
     <div className={styles.page}>
@@ -564,21 +581,21 @@ export default function ManagerNotices() {
       <div className={styles.tabs}>
         <button
           className={`${styles.tab} ${activeTab === 'notices' ? styles.tabActive : ''}`}
-          onClick={() => setActiveTab('notices')}
+          onClick={() => startTransition(() => setActiveTab('notices'))}
         >
           <span className={styles.tabIcon}>📬</span>
           <span className={styles.tabText}>Notices &amp; Assignments</span>
         </button>
         <button
           className={`${styles.tab} ${activeTab === 'created' ? styles.tabActive : ''}`}
-          onClick={() => setActiveTab('created')}
+          onClick={() => startTransition(() => setActiveTab('created'))}
         >
           <span className={styles.tabIcon}>📝</span>
           <span className={styles.tabText}>My Created Notices</span>
         </button>
         <button
           className={`${styles.tab} ${activeTab === 'create' ? styles.tabActive : ''}`}
-          onClick={() => setActiveTab('create')}
+          onClick={() => startTransition(() => setActiveTab('create'))}
         >
           <span className={styles.tabIcon}>➕</span>
           <span className={styles.tabText}>Create Notice</span>

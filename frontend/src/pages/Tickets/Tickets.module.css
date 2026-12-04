@@ -4241,23 +4241,61 @@
 
 .statGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 24px;
 }
 
 .statCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
   background: var(--tk-card-bg);
   border: 1px solid var(--tk-border-light);
   border-radius: var(--tk-radius-md);
   padding: 16px 18px;
   text-align: left;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
   box-shadow: var(--tk-shadow-xs);
   position: relative;
   overflow: hidden;
   user-select: none;
+  box-sizing: border-box;
+}
+
+.statMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.statIconWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.statIcon {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2;
+}
+
+.statCard:hover .statIconWrap {
+  transform: scale(1.06);
+}
+
+.statCard:focus-visible {
+  outline: 2px solid var(--tk-primary);
+  outline-offset: 2px;
 }
 
 .statCard::before {
@@ -4293,7 +4331,7 @@
 }
 
 .statValue {
-  font-size: 1.8rem;
+  font-size: 1.75rem;
   font-weight: 800;
   color: var(--tk-text-main);
   letter-spacing: -0.02em;
@@ -4301,37 +4339,67 @@
 }
 
 .statLabel {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: var(--tk-text-muted);
   margin-top: 6px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Individual Stat Card color accents */
+/* Individual Stat Card color accents & semantic icon badges */
 .statOverdue::before { background: #dc2626 !important; }
 .statOverdue .statValue { color: #dc2626; }
+.statOverdue .statIconWrap { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+
 .statClosed::before { background: #64748b !important; }
 .statClosed .statValue { color: #64748b; }
+.statClosed .statIconWrap { background: rgba(100, 116, 139, 0.12); color: #475569; }
+
 .statResolved::before { background: #059669 !important; }
 .statResolved .statValue { color: #059669; }
+.statResolved .statIconWrap { background: rgba(5, 150, 105, 0.12); color: #059669; }
+
 .statCompleted::before { background: #10b981 !important; }
 .statCompleted .statValue { color: #10b981; }
+.statCompleted .statIconWrap { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+
 .statEscalated::before { background: #ea580c !important; }
 .statEscalated .statValue { color: #ea580c; }
+.statEscalated .statIconWrap { background: rgba(234, 88, 12, 0.12); color: #ea580c; }
+
 .statInProgress::before { background: #d97706 !important; }
 .statInProgress .statValue { color: #d97706; }
+.statInProgress .statIconWrap { background: rgba(217, 119, 6, 0.12); color: #d97706; }
+
 .statOpen::before { background: #2563eb !important; }
 .statOpen .statValue { color: #2563eb; }
+.statOpen .statIconWrap { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+
 .statAssigned::before { background: #6366f1 !important; }
 .statAssigned .statValue { color: #6366f1; }
+.statAssigned .statIconWrap { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
+
 .statPending::before { background: #f59e0b !important; }
-.statPending .statValue { color: #f59e0b; }
+.statPending .statValue { color: #d97706; }
+.statPending .statIconWrap { background: rgba(245, 158, 11, 0.14); color: #d97706; }
+
 .statReopened::before { background: #f43f5e !important; }
-.statReopened .statValue { color: #f43f5e; }
+.statReopened .statValue { color: #e11d48; }
+.statReopened .statIconWrap { background: rgba(244, 63, 94, 0.12); color: #e11d48; }
+
 .statTotal::before { background: #0284c7 !important; }
 .statTotal .statValue { color: #0284c7; }
+.statTotal .statIconWrap { background: rgba(2, 132, 199, 0.12); color: #0284c7; }
+
+@media (max-width: 1120px) {
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 /* ── FILTERS CARD & TOOLBAR ────────────────────────────────────────────────── */
 
@@ -6654,12 +6722,23 @@
 
   .statGrid,
   .statsGrid {
-    grid-template-columns: 1fr !important;
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
   }
 
   .statCard {
     padding: 12px 14px;
+  }
+
+  .statIconWrap {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .statIcon {
+    width: 18px;
+    height: 18px;
   }
 
   .filtersCard {
@@ -8618,7 +8697,7 @@
 
 .linkedCardsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
   gap: 12px;
 }
 

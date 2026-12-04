@@ -177,7 +177,7 @@ export const createTicketRoom = async (ticketId, createdBy, timing = 'now', io =
         roomId,
         senderId: createdBy,
         message: routingAnnouncement,
-        messageType: 'system',
+        messageType: 'text',
       });
       if (io && systemMsg) {
         io.to(`room:${roomId}`).emit('new-message', systemMsg);
@@ -559,6 +559,13 @@ export const addParticipantToRoom = async (roomId, userId, addedBy) => {
   if (!room) {
     throw Object.assign(new Error('Chat room not found'), { statusCode: 404 });
   }
+
+  if (addedBy) {
+    const actor = await chatRepo.findParticipant(roomId, addedBy);
+    if (!actor || !actor.is_active) {
+      throw Object.assign(new Error('Only active room participants can add new members'), { statusCode: 403 });
+    }
+  }
   
   // Check if already participant
   const existing = await chatRepo.findParticipant(roomId, userId);
@@ -739,12 +746,12 @@ export const markMessagesAsRead = async (roomId, userId, messageIds = []) => {
       await chatRepo.markAsRead(messageId, userId);
     }
   } else {
-    // Mark all unread messages in room (unread = no record in message_read_status)
+    // Mark all unread messages in room (missing read row or read_at IS NULL)
     const [messages] = await pool.query(
       `SELECT cm.id FROM chat_messages cm
        LEFT JOIN message_read_status mrs ON mrs.message_id = cm.id AND mrs.user_id = ?
        WHERE cm.room_id = ? AND cm.sender_id != ? AND cm.is_deleted = FALSE
-       AND mrs.id IS NULL`,
+       AND (mrs.id IS NULL OR mrs.read_at IS NULL)`,
       [userId, roomId, userId]
     );
     
@@ -760,10 +767,10 @@ export const getUnreadCount = async (userId) => {
   const [rows] = await pool.query(
     `SELECT COUNT(*) AS total_unread
      FROM chat_messages cm
-     INNER JOIN chat_participants cp ON cp.room_id = cm.room_id AND cp.user_id = ?
+     INNER JOIN chat_participants cp ON cp.room_id = cm.room_id AND cp.user_id = ? AND cp.is_active = TRUE
      LEFT JOIN message_read_status mrs ON mrs.message_id = cm.id AND mrs.user_id = ?
      WHERE cm.sender_id != ? AND cm.is_deleted = FALSE
-     AND mrs.id IS NULL`,
+     AND (mrs.id IS NULL OR mrs.read_at IS NULL)`,
     [userId, userId, userId]
   );
   return rows[0].total_unread || 0;
@@ -862,7 +869,7 @@ export const getTicketChatMembers = async (ticketId) => {
 /**
  * Get all active registered users across roles for Google Meet invitation selection
  */
-export const getRegisteredContactsForMeeting = async (currentUserId) => {
+export const getRegisteredContactsForMeeting = async (currentUserId, currentUserRole = null) => {
   const [users] = await pool.query(
     `SELECT u.id, u.username, u.email, u.first_name, u.last_name, u.tenant_id,
             r.name as role, COALESCE(uos.is_online, 0) as is_online, uos.last_seen
@@ -873,7 +880,7 @@ export const getRegisteredContactsForMeeting = async (currentUserId) => {
      ORDER BY u.first_name, u.last_name`,
     [currentUserId]
   );
-  return users;
+  return currentUserRole ? users.filter((u) => canContact(currentUserRole, u.role)) : users;
 };
 
 /**
@@ -954,7 +961,7 @@ export const sendMeetingInvite = async (data, senderId, io = null) => {
 
   // 4. Validate that all target recipients are active registered users in DMS
   const emailList = Array.from(targetEmails);
-  const [recipients] = await pool.query(
+  const [allMatchedRecipients] = await pool.query(
     `SELECT u.id, u.email, u.first_name, u.last_name, r.name as role
      FROM users u
      JOIN roles r ON r.id = u.role_id
@@ -962,13 +969,17 @@ export const sendMeetingInvite = async (data, senderId, io = null) => {
     [emailList]
   );
 
-  const foundEmailSet = new Set(recipients.map((r) => r.email.toLowerCase()));
+  const recipients = allMatchedRecipients.filter((rec) => canContact(sender.role, rec.role));
+  const foundEmailSet = new Set(allMatchedRecipients.map((r) => r.email.toLowerCase()));
   const unregistered = emailList.filter((em) => !foundEmailSet.has(em));
   if (unregistered.length > 0) {
     throw Object.assign(
       new Error(`The following emails are not active registered users in the system: ${unregistered.join(', ')}. Only registered users can be invited.`),
       { statusCode: 404 }
     );
+  }
+  if (recipients.length === 0) {
+    throw Object.assign(new Error('You do not have permission to send meeting invitations to the selected recipients'), { statusCode: 403 });
   }
 
   // 5. Resolve target room
@@ -977,7 +988,8 @@ export const sendMeetingInvite = async (data, senderId, io = null) => {
 
   if (targetRoomId) {
     const room = await chatRepo.findRoomById(targetRoomId);
-    if (room) {
+    const senderInRoom = room ? await chatRepo.findParticipant(targetRoomId, senderId) : null;
+    if (room && senderInRoom && senderInRoom.is_active) {
       roomName = room.name || 'Chat Room';
       // Ensure all invited recipients are added as participants
       for (const rec of recipients) {

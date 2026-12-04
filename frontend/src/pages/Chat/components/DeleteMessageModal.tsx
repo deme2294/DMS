@@ -12,7 +12,7 @@ interface DeleteMessageModalProps {
   onConfirmDelete: (deleteType: 'everyone' | 'for_me') => void;
 }
 
-export const DeleteMessageModal: React.FC<DeleteMessageModalProps> = ({
+export const DeleteMessageModal: React.FC<DeleteMessageModalProps> = React.memo(({
   show,
   message,
   currentUserId,
@@ -282,5 +282,5 @@ export const DeleteMessageModal: React.FC<DeleteMessageModalProps> = ({
       </div>
     </div>
   );
-};
+});
 export default DeleteMessageModal;

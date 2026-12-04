@@ -161,11 +161,25 @@ function styleHeaderRow(row) {
 }
 
 /**
+ * Prevents spreadsheet formula injection (CSV/Excel formula payloads starting with =, +, -, @, \t, \r)
+ */
+function sanitizeExcelCellValue(val) {
+  if (typeof val !== 'string') return val;
+  if (/^[=+\-@\t\r]/.test(val)) {
+    return `'${val}`;
+  }
+  return val;
+}
+
+/**
  * Style a data row with optional zebra striping
  */
 function styleDataRow(row, isZebra = false) {
   row.height = 22;
   row.eachCell((cell) => {
+    if (typeof cell.value === 'string') {
+      cell.value = sanitizeExcelCellValue(cell.value);
+    }
     cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.DARK_TEXT } };
     if (isZebra) {
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.LIGHT_BG } };

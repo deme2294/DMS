@@ -600,7 +600,7 @@
     grid-template-columns: 1fr;
   }
 
-  .actions {
+  .form .actions {
     flex-direction: column-reverse;
   }
 
@@ -1566,7 +1566,7 @@
   transform: scale(0.98);
 }
 
-.actionBtn {
+.modalFooterActions .actionBtn {
   height: 42px;
   padding: 0 20px;
   border-radius: 11px;
@@ -1583,15 +1583,15 @@
   white-space: nowrap;
 }
 
-.actionBtn:hover:not(:disabled) {
+.modalFooterActions .actionBtn:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 
-.actionBtn:active:not(:disabled) {
+.modalFooterActions .actionBtn:active:not(:disabled) {
   transform: scale(0.98);
 }
 
-.actionIcon {
+.modalFooterActions .actionIcon {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
@@ -1612,7 +1612,7 @@
   }
 
   .modalBtnSecondary,
-  .actionBtn {
+  .modalFooterActions .actionBtn {
     width: 100%;
     justify-content: center;
   }

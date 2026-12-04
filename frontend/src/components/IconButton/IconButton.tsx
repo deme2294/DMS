@@ -79,6 +79,7 @@ export default function IconButton({
 }: IconButtonProps) {
   return (
     <button
+      type="button"
       className={`${styles.iconButton} ${styles[variant]} ${styles[size]} ${className}`}
       onClick={onClick}
       disabled={disabled}

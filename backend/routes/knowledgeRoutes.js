@@ -5,6 +5,7 @@ import { authenticate } from '../middleware/authMiddleware.js';
 import { authorize } from '../middleware/roleMiddleware.js';
 import { validate } from '../middleware/validationMiddleware.js';
 import { uploadKnowledgeAttachment } from '../config/multer.js';
+import { handleUploadError } from '../middleware/uploadMiddleware.js';
 
 const router = Router();
 
@@ -304,6 +305,7 @@ router.post(
   authenticate,
   authorize('knowledge.create', 'knowledge.update', 'knowledge.submit', 'knowledge.review', 'knowledge.approve', 'knowledge.request_revision', 'knowledge.publish', 'knowledge.manage', 'knowledge.read'),
   uploadKnowledgeAttachment.single('file'),
+  handleUploadError,
   [param('id').isString().notEmpty(), validate],
   knowledgeController.uploadAttachment
 );

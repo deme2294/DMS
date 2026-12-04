@@ -87,7 +87,7 @@ router.post(
     body('notes').optional().trim(),
     body('status').optional().isIn(['active', 'inactive', 'pending']),
     body('username').trim().isLength({ min: 3, max: 100 }),
-    body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+    body('password').trim().isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
     body('confirmPassword').trim().isLength({ min: 8 }),
     validate,
   ],

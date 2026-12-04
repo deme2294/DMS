@@ -167,7 +167,7 @@ export default function TenantDetail() {
       </div>
 
       <div className={styles.card}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
           <h3 style={{ margin: 0 }}>Registered Tenant Users</h3>
           <span className={styles.filterChipCount} style={{ fontSize: '0.82rem', padding: '3px 10px', background: 'rgba(37,99,235,0.1)', color: '#2563eb' }}>
             {tenant.users?.length ?? 0} {tenant.users?.length === 1 ? 'user registered' : 'users registered'}

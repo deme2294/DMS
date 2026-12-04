@@ -10,7 +10,7 @@ export const ConnectionStatus: React.FC = () => {
       className={`${styles.badge} ${connected ? styles.connected : styles.disconnected}`}
       role="status"
       aria-live="polite"
-      title={connected ? 'Connected to live API server' : 'Disconnected from server'}
+      title={connected ? 'Connected to help desk live updates' : 'Reconnecting to help desk server'}
     >
       <div className={styles.dotWrapper}>
         <span className={styles.ping} />
@@ -20,16 +20,12 @@ export const ConnectionStatus: React.FC = () => {
 
       <div className={styles.tooltip}>
         <div className={styles.tooltipRow}>
-          <span className={styles.tooltipLabel}>API Server:</span>
-          <span className={styles.tooltipValue}>{connected ? 'Online' : 'Offline'}</span>
+          <span className={styles.tooltipLabel}>Service:</span>
+          <span className={styles.tooltipValue}>{connected ? 'Connected' : 'Reconnecting'}</span>
         </div>
         <div className={styles.tooltipRow}>
-          <span className={styles.tooltipLabel}>Port:</span>
-          <span className={styles.tooltipValue}>5005</span>
-        </div>
-        <div className={styles.tooltipRow}>
-          <span className={styles.tooltipLabel}>WebSocket:</span>
-          <span className={styles.tooltipValue}>{connected ? 'Connected' : 'Disconnected'}</span>
+          <span className={styles.tooltipLabel}>Live Updates:</span>
+          <span className={styles.tooltipValue}>{connected ? 'Active' : 'Paused'}</span>
         </div>
       </div>
     </div>

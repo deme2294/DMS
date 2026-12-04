@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef, useId, startTransition } from 'react';
 import { fetchAdminAnalytics, fetchManagerAnalytics } from '../../api/dashboardApi';
 import type { AdminAnalyticsData } from '../../api/dashboardApi';
 import { STATUS_LABELS, type TicketStatus } from '../../types/ticket';
@@ -35,7 +35,170 @@ import {
   XMarkIcon,
   BoltIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from '@heroicons/react/24/outline';
+
+/** Client-side slice pagination helper for analytics cards and tables. */
+function usePaginatedSlice<T>(items: T[], defaultLimit = 5, resetKey?: string) {
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(defaultLimit);
+
+  useEffect(() => {
+    setPage(1);
+  }, [resetKey, items.length]);
+
+  const totalItems = items.length;
+  const effectiveLimit = limit === 0 ? Math.max(totalItems, 1) : limit;
+  const totalPages = Math.max(1, Math.ceil(totalItems / effectiveLimit));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * effectiveLimit;
+  const endIndex = Math.min(startIndex + effectiveLimit, totalItems);
+
+  const pagedItems = useMemo(
+    () => items.slice(startIndex, endIndex),
+    [items, startIndex, endIndex]
+  );
+
+  const handleSetPage = (next: number) => {
+    startTransition(() => setPage(next));
+  };
+
+  const handleSetLimit = (nextLimit: number) => {
+    startTransition(() => {
+      setLimit(nextLimit);
+      setPage(1);
+    });
+  };
+
+  return {
+    pagedItems,
+    page: safePage,
+    limit,
+    totalItems,
+    totalPages,
+    startIndex,
+    endIndex,
+    setPage: handleSetPage,
+    setLimit: handleSetLimit,
+  };
+}
+
+/** Shared enterprise pagination footer for AdminAnalytics sections. */
+function AnalyticsPaginationBar({
+  page,
+  limit,
+  totalItems,
+  totalPages,
+  startIndex,
+  endIndex,
+  itemLabel,
+  pageSizeOptions = [2, 5, 10, 20],
+  onPageChange,
+  onLimitChange,
+}: {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  startIndex: number;
+  endIndex: number;
+  itemLabel: string;
+  pageSizeOptions?: number[];
+  onPageChange: (nextPage: number) => void;
+  onLimitChange: (nextLimit: number) => void;
+}) {
+  const selectId = useId();
+  if (totalItems === 0) return null;
+
+  const pageNumbers: (number | 'ellipsis')[] = [];
+  if (totalPages <= 5) {
+    for (let i = 1; i <= totalPages; i++) pageNumbers.push(i);
+  } else {
+    pageNumbers.push(1);
+    if (page > 3) pageNumbers.push('ellipsis');
+    const winStart = Math.max(2, page - 1);
+    const winEnd = Math.min(totalPages - 1, page + 1);
+    for (let i = winStart; i <= winEnd; i++) pageNumbers.push(i);
+    if (page < totalPages - 2) pageNumbers.push('ellipsis');
+    pageNumbers.push(totalPages);
+  }
+
+  return (
+    <div className={styles.paginationBar}>
+      <div className={styles.paginationLeft}>
+        <span className={styles.paginationInfo}>
+          Showing <span className={styles.paginationHighlight}>{startIndex + 1}</span>–
+          <span className={styles.paginationHighlight}>{endIndex}</span> of{' '}
+          <span className={styles.paginationHighlight}>{totalItems}</span> {itemLabel}
+        </span>
+
+        <div className={styles.pageSizeWrapper}>
+          <label htmlFor={selectId} className={styles.pageSizeLabel}>
+            Show:
+          </label>
+          <select
+            id={selectId}
+            className={styles.pageSizeSelect}
+            value={limit}
+            onChange={(e) => onLimitChange(Number(e.target.value))}
+          >
+            {pageSizeOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt} / page
+              </option>
+            ))}
+            <option value={0}>All ({totalItems})</option>
+          </select>
+        </div>
+      </div>
+
+      <div className={styles.paginationControls}>
+        <button
+          type="button"
+          className={styles.pageNavBtn}
+          disabled={page <= 1}
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          aria-label="Previous page"
+        >
+          <ChevronLeftIcon className={styles.pageNavIcon} />
+          <span>Prev</span>
+        </button>
+
+        <div className={styles.pageNumbers}>
+          {pageNumbers.map((num, idx) =>
+            num === 'ellipsis' ? (
+              <span key={`e-${idx}`} className={styles.pageEllipsis}>
+                …
+              </span>
+            ) : (
+              <button
+                key={num}
+                type="button"
+                className={`${styles.pageNumberBtn} ${num === page ? styles.pageNumberActive : ''}`}
+                onClick={() => onPageChange(num)}
+                aria-current={num === page ? 'page' : undefined}
+              >
+                {num}
+              </button>
+            )
+          )}
+        </div>
+
+        <button
+          type="button"
+          className={styles.pageNavBtn}
+          disabled={page >= totalPages}
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          aria-label="Next page"
+        >
+          <span>Next</span>
+          <ChevronRightIcon className={styles.pageNavIcon} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 // ---- Color Palettes ------------------------------------------------------------------------------------------------------------------------
 const STATUS_COLORS: Record<string, string> = {
@@ -1085,17 +1248,17 @@ function DepartmentPerformanceLeaderboard({
   return (
     <div className={styles.deptSectionCard}>
       <div className={styles.deptSectionHeader}>
-        <div>
+        <div className={styles.deptSectionHeadingWrap}>
           <h3 className={styles.deptSectionTitle}>
             {isManager ? (
               <>
-                <ShieldCheckIcon style={{ width: 22, height: 22, color: '#2563eb', display: 'inline', verticalAlign: 'middle', marginRight: 8 }} />
-                Department Performance & SLA Health Overview
+                <ShieldCheckIcon className={styles.deptSectionIcon} style={{ width: 22, height: 22, color: '#2563eb' }} />
+                <span>Department Performance &amp; SLA Health Overview</span>
               </>
             ) : (
               <>
-                <TrophyIcon className="w-6 h-6 text-amber-500 inline mr-2" />
-                Department Performance Ranking & Leaderboard
+                <TrophyIcon className={styles.deptSectionIcon} style={{ width: 22, height: 22, color: '#f59e0b' }} />
+                <span>Department Performance Ranking &amp; Leaderboard</span>
               </>
             )}
           </h3>
@@ -1304,13 +1467,16 @@ function DepartmentEfficiencyChart({
     return list;
   }, [departments, sortBy]);
 
+  const efficiencyPagination = usePaginatedSlice(sortedDepts, 5, sortBy);
+
   return (
     <div className={styles.deptSectionCard}>
       {/* Header */}
       <div className={styles.deptSectionHeader}>
-        <div>
+        <div className={styles.deptSectionHeadingWrap}>
           <h3 className={styles.deptSectionTitle}>
-            <TrophyIcon style={{ width: 22, height: 22, color: '#f59e0b', display: 'inline', verticalAlign: 'middle', marginRight: 6 }} /> Department Problem-Solving & SLA Delivery Performance
+            <TrophyIcon className={styles.deptSectionIcon} style={{ width: 22, height: 22, color: '#f59e0b' }} />
+            <span>Department Problem-Solving &amp; SLA Delivery Performance</span>
           </h3>
           <div className={styles.deptSectionSubtitle}>
             {isManager && departments[0]
@@ -1321,21 +1487,13 @@ function DepartmentEfficiencyChart({
 
         {/* Sort Controls (hidden for single department manager) */}
         {(!isManager || departments.length > 1) && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)' }}>Sort by:</span>
+          <div className={styles.deptSortControl}>
+            <label htmlFor="dept-efficiency-sort" className={styles.deptSortLabel}>Sort by:</label>
             <select
+              id="dept-efficiency-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                padding: '6px 12px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color, #cbd5e1)',
-                background: 'var(--bg-surface, #f8fafc)',
-                color: 'var(--text-primary, #0f172a)',
-                cursor: 'pointer',
-              }}
+              className={styles.deptSortSelect}
             >
               <option value="score">Highest Performance Score (Strict SLA)</option>
               <option value="early">Most Early Resolutions (Ahead of SLA)</option>
@@ -1420,7 +1578,7 @@ function DepartmentEfficiencyChart({
         {!sortedDepts.length ? (
           <p className={styles.emptyState}>No department problem resolution records found</p>
         ) : (
-          sortedDepts.map((dept) => {
+          efficiencyPagination.pagedItems.map((dept) => {
             const isNoActivity = dept.totalTickets === 0;
             const isElite = !isNoActivity && dept.resolutionRate >= 80;
             const isHigh = !isNoActivity && dept.resolutionRate >= 65 && dept.resolutionRate < 80;
@@ -1601,6 +1759,18 @@ function DepartmentEfficiencyChart({
           })
         )}
       </div>
+
+      <AnalyticsPaginationBar
+        page={efficiencyPagination.page}
+        limit={efficiencyPagination.limit}
+        totalItems={efficiencyPagination.totalItems}
+        totalPages={efficiencyPagination.totalPages}
+        startIndex={efficiencyPagination.startIndex}
+        endIndex={efficiencyPagination.endIndex}
+        itemLabel="departments"
+        onPageChange={efficiencyPagination.setPage}
+        onLimitChange={efficiencyPagination.setLimit}
+      />
     </div>
   );
 }
@@ -1637,13 +1807,16 @@ function DepartmentSolvedVolumeChart({
     return list;
   }, [departments, sortBy]);
 
+  const volumePagination = usePaginatedSlice(sortedDepts, 5, sortBy);
+
   return (
     <div className={styles.deptSectionCard}>
       {/* Header */}
       <div className={styles.deptSectionHeader}>
-        <div>
+        <div className={styles.deptSectionHeadingWrap}>
           <h3 className={styles.deptSectionTitle}>
-            <ChartBarIcon style={{ width: 20, height: 20, color: '#2563eb', display: 'inline', verticalAlign: 'middle', marginRight: 6 }} /> Department Solved Tickets vs. Total Workload
+            <ChartBarIcon className={styles.deptSectionIcon} style={{ width: 20, height: 20, color: '#2563eb' }} />
+            <span>Department Solved Tickets vs. Total Workload</span>
           </h3>
           <div className={styles.deptSectionSubtitle}>
             {isManager && departments[0]
@@ -1654,21 +1827,13 @@ function DepartmentSolvedVolumeChart({
 
         {/* Sort Controls (hidden for single department manager) */}
         {(!isManager || departments.length > 1) && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)' }}>Sort by:</span>
+          <div className={styles.deptSortControl}>
+            <label htmlFor="dept-volume-sort" className={styles.deptSortLabel}>Sort by:</label>
             <select
+              id="dept-volume-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                padding: '5px 10px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color, #cbd5e1)',
-                background: 'var(--bg-surface, #f8fafc)',
-                color: 'var(--text-primary, #0f172a)',
-                cursor: 'pointer',
-              }}
+              className={styles.deptSortSelect}
             >
               <option value="solved">Most Solved Tickets</option>
               <option value="total">Highest Routed Workload</option>
@@ -1750,7 +1915,7 @@ function DepartmentSolvedVolumeChart({
         {!sortedDepts.length ? (
           <p className={styles.emptyState}>No workload records recorded</p>
         ) : (
-          sortedDepts.map((dept) => {
+          volumePagination.pagedItems.map((dept) => {
             const activeBacklog = dept.openTickets + dept.inProgressTickets;
             const earlyWidth = maxVolume > 0 ? ((dept.earlyResolvedTickets ?? 0) / maxVolume) * 100 : 0;
             const onTimeWidth = maxVolume > 0 ? ((dept.onTimeResolvedTickets ?? 0) / maxVolume) * 100 : 0;
@@ -1907,6 +2072,18 @@ function DepartmentSolvedVolumeChart({
           })
         )}
       </div>
+
+      <AnalyticsPaginationBar
+        page={volumePagination.page}
+        limit={volumePagination.limit}
+        totalItems={volumePagination.totalItems}
+        totalPages={volumePagination.totalPages}
+        startIndex={volumePagination.startIndex}
+        endIndex={volumePagination.endIndex}
+        itemLabel="departments"
+        onPageChange={volumePagination.setPage}
+        onLimitChange={volumePagination.setLimit}
+      />
     </div>
   );
 }
@@ -1924,6 +2101,8 @@ function CategoryRankedBarChart({
     if (!categories.length) return 10;
     return Math.max(...categories.map((c) => c.count), 5);
   }, [categories]);
+
+  const catPagination = usePaginatedSlice(categories, 5, deptName || 'all');
 
   return (
     <div className={styles.chartCard}>
@@ -1943,9 +2122,10 @@ function CategoryRankedBarChart({
         {!categories.length ? (
           <p className={styles.emptyState}>No category data found</p>
         ) : (
-          categories.map((cat, i) => {
+          catPagination.pagedItems.map((cat, i) => {
+            const colorIdx = catPagination.startIndex + i;
             const pct = maxVal > 0 ? (cat.count / maxVal) * 100 : 0;
-            const grad = GRADIENTS[i % GRADIENTS.length];
+            const grad = GRADIENTS[colorIdx % GRADIENTS.length];
             const isHovered = hoveredCategory === cat.categoryName;
 
             return (
@@ -1959,7 +2139,7 @@ function CategoryRankedBarChart({
                   <div className={styles.hBarTitle}>
                     <span
                       className={styles.hBarDot}
-                      style={{ background: PALETTE[i % PALETTE.length] }}
+                      style={{ background: PALETTE[colorIdx % PALETTE.length] }}
                     />
                     <span style={{ fontWeight: 700 }}>{cat.categoryName}</span>
                   </div>
@@ -2012,6 +2192,19 @@ function CategoryRankedBarChart({
           })
         )}
       </div>
+
+      <AnalyticsPaginationBar
+        page={catPagination.page}
+        limit={catPagination.limit}
+        totalItems={catPagination.totalItems}
+        totalPages={catPagination.totalPages}
+        startIndex={catPagination.startIndex}
+        endIndex={catPagination.endIndex}
+        itemLabel="categories"
+        pageSizeOptions={[5, 10, 15, 25]}
+        onPageChange={catPagination.setPage}
+        onLimitChange={catPagination.setLimit}
+      />
     </div>
   );
 }
@@ -2066,6 +2259,12 @@ export default function AdminAnalytics({
       return deptTableSortAsc ? diff : -diff;
     });
   }, [data?.departmentAnalytics, deptTableSort, deptTableSortAsc]);
+
+  const matrixPagination = usePaginatedSlice(
+    sortedTableDepts,
+    5,
+    `${deptTableSort}:${deptTableSortAsc}:${timeframe}:${departmentId}`
+  );
 
   const loadAnalytics = async () => {
     setLoading(true);
@@ -2762,12 +2961,12 @@ export default function AdminAnalytics({
                 <tbody>
                   {!sortedTableDepts.length ? (
                     <tr>
-                      <td colSpan={11} className={styles.emptyState}>
+                      <td colSpan={12} className={styles.emptyState}>
                         No department problem resolution records found
                       </td>
                     </tr>
                   ) : (
-                    sortedTableDepts.map((dept) => {
+                    matrixPagination.pagedItems.map((dept) => {
                       const assignedTot = dept.assignedTickets ?? dept.totalTickets;
                       const assignedRes = dept.assignedResolvedTickets ?? dept.resolvedTickets;
                       const assignedPct = dept.assignedResolutionRate ?? dept.resolutionRate;
@@ -2942,6 +3141,18 @@ export default function AdminAnalytics({
                 </tbody>
               </table>
             </div>
+
+            <AnalyticsPaginationBar
+              page={matrixPagination.page}
+              limit={matrixPagination.limit}
+              totalItems={matrixPagination.totalItems}
+              totalPages={matrixPagination.totalPages}
+              startIndex={matrixPagination.startIndex}
+              endIndex={matrixPagination.endIndex}
+              itemLabel="departments"
+              onPageChange={matrixPagination.setPage}
+              onLimitChange={matrixPagination.setLimit}
+            />
           </div>
         </>
       ) : null}

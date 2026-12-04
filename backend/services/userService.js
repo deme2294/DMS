@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import * as userRepo from '../repository/userRepository.js';
 import * as tenantRepo from '../repository/tenantRepository.js';
+import * as authRepo from '../repository/authRepository.js';
 import { sanitizeUser } from '../models/User.js';
 import * as auditService from './auditService.js';
 import { sendWelcomeEmail, sendPasswordResetEmail } from './emailService.js';
@@ -168,7 +169,9 @@ export const deactivateUser = async (id, currentUserId) => {
   if (currentUserId && (actualId === currentUserId || String(id) === String(currentUserId))) {
     throw Object.assign(new Error('You cannot deactivate your own account'), { statusCode: 400 });
   }
-  return updateUser(actualId, { status: 'inactive' }, currentUserId);
+  const updated = await updateUser(actualId, { status: 'inactive' }, currentUserId);
+  await authRepo.revokeAllRefreshTokensForUser(actualId).catch(() => {});
+  return updated;
 };
 
 export const resetUserPassword = async (id, newPassword, actorId) => {
@@ -178,6 +181,7 @@ export const resetUserPassword = async (id, newPassword, actorId) => {
 
   const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
   await userRepo.updatePassword(actualId, passwordHash);
+  await authRepo.revokeAllRefreshTokensForUser(actualId).catch(() => {});
 
   sendPasswordResetEmail({
     email: existing.email,

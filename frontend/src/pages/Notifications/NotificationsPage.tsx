@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader/PageHeader';
+import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -114,6 +115,8 @@ export default function NotificationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterType>('all');
   const [markingAll, setMarkingAll] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<NotificationItem | null>(null);
+  const [deletingNotification, setDeletingNotification] = useState(false);
   const [notifPage, setNotifPage] = useState(1);
   const [notifPageSize, setNotifPageSize] = useState(20);
   const NOTIF_PAGE_OPTIONS = [10, 20, 50];
@@ -261,15 +264,26 @@ export default function NotificationsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this notification?')) return;
-    await deleteNotification(id);
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-    setUnreadCount((c) => {
-      const target = notifications.find((n) => n.id === id);
-      if (target && !target.readAt) return Math.max(0, c - 1);
-      return c;
-    });
+  const handleDelete = (id: string) => {
+    const target = notifications.find((n) => n.id === id) || null;
+    if (target) setDeleteTarget(target);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletingNotification(true);
+    try {
+      await deleteNotification(deleteTarget.id);
+      setNotifications((prev) => prev.filter((n) => n.id !== deleteTarget.id));
+      if (!deleteTarget.readAt) {
+        setUnreadCount((c) => Math.max(0, c - 1));
+      }
+    } catch {
+      setError('Unable to remove notification. Please try again.');
+    } finally {
+      setDeletingNotification(false);
+      setDeleteTarget(null);
+    }
   };
 
   const filterCounts = useMemo(() => ({
@@ -507,6 +521,17 @@ export default function NotificationsPage() {
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete Notification"
+        message="Are you sure you want to remove this notification?"
+        confirmLabel="Delete"
+        variant="danger"
+        loading={deletingNotification}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

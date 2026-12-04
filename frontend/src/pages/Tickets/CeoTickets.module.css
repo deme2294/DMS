@@ -110,6 +110,10 @@
 }
 
 .statCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   background: var(--ceo-card-bg);
   border: 1px solid var(--ceo-border);
   border-radius: var(--ceo-radius-md);
@@ -120,6 +124,28 @@
   box-shadow: var(--ceo-shadow-sm);
   position: relative;
   overflow: hidden;
+}
+
+.statMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.statIconWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.statIcon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
 }
 
 .statCard::before {
@@ -172,7 +198,9 @@
 .statOverdue .statValue { color: #dc2626; }
 .statClosed .statValue { color: #64748b; }
 .statResolved .statValue { color: #059669; }
+.statEscalated::before { background: #ea580c !important; }
 .statEscalated .statValue { color: #ea580c; }
+.statEscalated .statIconWrap { background: rgba(234, 88, 12, 0.12); color: #ea580c; }
 .statPending .statValue { color: #8b5cf6; }
 .statInProgress .statValue { color: #0284c7; }
 
@@ -2968,7 +2996,7 @@
 
 .chartGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 20px;
   margin-top: 24px;
 }
@@ -6323,7 +6351,7 @@
 
 .linkedCardsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
   gap: 12px;
 }
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import DataTable from '../../components/Tables/DataTable';
 import Modal from '../../components/Modal/Modal';
+import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import ContactModal, { ContactTarget } from '../../components/ContactModal/ContactModal';
 import DuplicateDetectionModal from '../../components/DuplicateTickets/DuplicateDetectionModal';
 import { canNotifyTenant } from '../../utils/permissionUtils';
@@ -31,7 +32,17 @@ import {
   PhoneIcon,
   UserIcon,
   ExclamationTriangleIcon,
+  TicketIcon,
+  FolderOpenIcon,
+  UserCircleIcon,
+  ClockIcon,
+  ArrowPathIcon,
+  CheckCircleIcon,
+  ArchiveBoxIcon,
+  ArrowUturnLeftIcon,
+  FireIcon,
 } from '@heroicons/react/24/outline';
+import { type ComponentType, type SVGProps } from 'react';
 import { exportTableToExcel } from '../../utils/excelExportUtils';
 import styles from './Tickets.module.css';
 
@@ -55,17 +66,19 @@ const dashboardPaths: Record<string, string> = {
   tenant: '/tenant/dashboard',
 };
 
-const STAT_CARDS: { key: keyof TicketStatistics; label: string; cls?: string }[] = [
-  { key: 'total', label: 'Total', cls: 'statTotal' },
-  { key: 'open', label: 'Open', cls: 'statOpen' },
-  { key: 'assigned', label: 'Assigned', cls: 'statAssigned' },
-  { key: 'pending', label: 'Pending', cls: 'statPending' },
-  { key: 'inProgress', label: 'In Progress', cls: 'statInProgress' },
-  { key: 'resolved', label: 'Resolved', cls: 'statResolved' },
-  { key: 'closed', label: 'Closed', cls: 'statClosed' },
-  { key: 'reopened', label: 'Reopened', cls: 'statReopened' },
-  { key: 'escalated', label: 'Escalated', cls: 'statEscalated' },
-  { key: 'overdue', label: 'Overdue', cls: 'statOverdue' },
+type StatIcon = ComponentType<SVGProps<SVGSVGElement>>;
+
+const STAT_CARDS: { key: keyof TicketStatistics; label: string; cls: string; icon: StatIcon }[] = [
+  { key: 'total', label: 'Total', cls: 'statTotal', icon: TicketIcon },
+  { key: 'open', label: 'Open', cls: 'statOpen', icon: FolderOpenIcon },
+  { key: 'assigned', label: 'Assigned', cls: 'statAssigned', icon: UserCircleIcon },
+  { key: 'pending', label: 'Pending', cls: 'statPending', icon: ClockIcon },
+  { key: 'inProgress', label: 'In Progress', cls: 'statInProgress', icon: ArrowPathIcon },
+  { key: 'resolved', label: 'Resolved', cls: 'statResolved', icon: CheckCircleIcon },
+  { key: 'closed', label: 'Closed', cls: 'statClosed', icon: ArchiveBoxIcon },
+  { key: 'reopened', label: 'Reopened', cls: 'statReopened', icon: ArrowUturnLeftIcon },
+  { key: 'escalated', label: 'Escalated', cls: 'statEscalated', icon: FireIcon },
+  { key: 'overdue', label: 'Overdue', cls: 'statOverdue', icon: ExclamationTriangleIcon },
 ];
 
 export default function TicketList() {
@@ -99,6 +112,8 @@ export default function TicketList() {
   const [selectedStaff, setSelectedStaff] = useState('');
   const [assignNotes, setAssignNotes] = useState('');
   const [assignTicket, setAssignTicket] = useState<Ticket | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Ticket | null>(null);
+  const [deletingTicket, setDeletingTicket] = useState(false);
   const [contactTarget, setContactTarget] = useState<ContactTarget | null>(null);
   const [contactSubject, setContactSubject] = useState('');
   const [stats, setStats] = useState<TicketStatistics | null>(null);
@@ -204,18 +219,26 @@ export default function TicketList() {
     });
   }, [staffModal, assignTicket?.departmentId]);
 
-  const handleDelete = async (ticket: Ticket) => {
-    if (!window.confirm(`Delete ticket ${ticket.referenceNumber}?`)) return;
+  const handleDelete = (ticket: Ticket) => {
+    setDeleteTarget(ticket);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletingTicket(true);
     try {
-      await deleteTicket(ticket.id);
-      const msg = `Ticket ${ticket.referenceNumber} deleted successfully`;
+      await deleteTicket(deleteTarget.id);
+      const msg = `Ticket ${deleteTarget.referenceNumber} was deleted successfully.`;
       setMessage(msg);
       showSuccess(msg, 'Ticket Deleted');
       loadTickets();
     } catch (err: any) {
-      const errMsg = err?.response?.data?.message || 'Failed to delete ticket';
+      const errMsg = err?.response?.data?.message || 'Unable to delete the ticket. Please try again.';
       setError(errMsg);
       showError(errMsg, 'Delete Failed');
+    } finally {
+      setDeletingTicket(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -315,18 +338,27 @@ export default function TicketList() {
 
       {user?.role === 'admin' && stats && (
         <div className={styles.statGrid}>
-          {STAT_CARDS.map((c) => (
-            <button
-              key={String(c.key)}
-              type="button"
-              className={`${styles.statCard} ${c.cls ? styles[c.cls] : ''} ${activeFilter === c.key ? styles.active : ''}`}
-              onClick={() => setStatFilter(c.key)}
-              title={`Filter by ${c.label}`}
-            >
-              <div className={styles.statValue}>{stats[c.key] ?? 0}</div>
-              <div className={styles.statLabel}>{c.label}</div>
-            </button>
-          ))}
+          {STAT_CARDS.map((c) => {
+            const Icon = c.icon;
+            return (
+              <button
+                key={String(c.key)}
+                type="button"
+                className={`${styles.statCard} ${styles[c.cls]} ${activeFilter === c.key ? styles.active : ''}`}
+                onClick={() => setStatFilter(c.key)}
+                title={`Filter by ${c.label}`}
+                aria-pressed={activeFilter === c.key}
+              >
+                <div className={styles.statMeta}>
+                  <div className={styles.statValue}>{stats[c.key] ?? 0}</div>
+                  <div className={styles.statLabel}>{c.label}</div>
+                </div>
+                <span className={styles.statIconWrap} aria-hidden="true">
+                  <Icon className={styles.statIcon} />
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -905,6 +937,21 @@ export default function TicketList() {
         onMergedSuccess={() => {
           loadTickets();
         }}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete Ticket"
+        message={
+          deleteTarget
+            ? `Are you sure you want to permanently delete ticket "${deleteTarget.referenceNumber}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Ticket"
+        variant="danger"
+        loading={deletingTicket}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
       />
     </div>
   );

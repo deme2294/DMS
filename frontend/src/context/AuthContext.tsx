@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, ReactNode } from 'react';
 import { getMe, login as loginApi, logout as logoutApi, MeResponse } from '../api/authApi';
 
 type User = MeResponse;
@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => { cancelled = true; };
   }, []);
 
-  const login = async (identifier: string, password: string, rememberMe = false): Promise<User> => {
+  const login = useCallback(async (identifier: string, password: string, rememberMe = false): Promise<User> => {
     sessionStorage.clear();
     const res = await loginApi({ identifier, password, rememberMe });
     const { accessToken, refreshToken, user: userData } = res.data.data;
@@ -51,23 +51,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem('role', userData.role);
     setUser(userData);
     return userData;
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try { await logoutApi(); } catch { /* ignore network errors on logout */ }
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('role');
     sessionStorage.clear();
     setUser(null);
-  };
+  }, []);
 
-  const updateUser = (data: Partial<User>) => {
+  const updateUser = useCallback((data: Partial<User>) => {
     setUser((prev) => prev ? { ...prev, ...data } : prev);
-  };
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, loading, login, logout, updateUser }),
+    [user, loading, login, logout, updateUser]
+  );
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

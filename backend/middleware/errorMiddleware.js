@@ -6,14 +6,14 @@ export const notFound = (req, res) => {
 
 export const errorHandler = (err, _req, res, _next) => {
   console.error(`[Error] ${err.name || 'Error'}: ${err.message}`);
-  
+
   let status = err.statusCode || HTTP.SERVER_ERROR;
   let message = err.message || 'Internal server error';
 
   // Handle JWT Errors
   if (['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(err.name)) {
     status = HTTP.UNAUTHORIZED;
-    message = 'Invalid or expired token';
+    message = 'Your session has expired. Please sign in again.';
   }
 
   // Handle Multer Errors
@@ -25,13 +25,20 @@ export const errorHandler = (err, _req, res, _next) => {
   // Handle CORS Errors
   if (err.message && err.message.includes('Not allowed by CORS')) {
     status = HTTP.FORBIDDEN;
-    message = 'Cross-Origin Resource Sharing policy does not allow access from this origin.';
+    message = 'Access from this origin is not permitted by security policy.';
+  }
+
+  // Never leak raw SQL or internal unhandled 500 error details to clients
+  const isSqlError = Boolean(err.sql || err.sqlState || (typeof err.code === 'string' && err.code.startsWith('ER_')));
+  if (status >= 500 && (isSqlError || !err.statusCode || process.env.NODE_ENV === 'production')) {
+    status = HTTP.SERVER_ERROR;
+    message = 'Something went wrong on our end. Please try again later.';
   }
 
   res.status(status).json({
     success: false,
     message,
     errors: err.errors || undefined,
-    stack: process.env.NODE_ENV === 'production' ? null : err.stack,
+    ...(process.env.NODE_ENV !== 'production' ? { stack: err.stack } : {}),
   });
 };

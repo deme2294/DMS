@@ -4,6 +4,7 @@
 
 .page {
   padding: 24px 32px 60px;
+  width: 100%;
   max-width: 1600px;
   margin: 0 auto;
   min-height: 100vh;
@@ -11,6 +12,9 @@
   flex-direction: column;
   gap: 24px;
   color: var(--text-main, #0f172a);
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 /* --------------------------------------------------------------------------
@@ -795,7 +799,7 @@
    -------------------------------------------------------------------------- */
 .statsRow {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -819,7 +823,7 @@
 
 .detailGrid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 20px;
   margin-bottom: 24px;
 }
@@ -830,6 +834,9 @@
   border-radius: 16px;
   padding: 22px;
   box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .card h3 {
@@ -843,6 +850,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   padding: 10px 0;
   border-bottom: 1px solid var(--border-color, #f1f5f9);
   font-size: 0.88rem;
@@ -855,11 +863,17 @@
 .infoLabel {
   color: var(--text-muted, #64748b);
   font-weight: 500;
+  flex-shrink: 0;
 }
 
 .infoValue {
   color: var(--text-main, #0f172a);
   font-weight: 600;
+  min-width: 0;
+  max-width: 100%;
+  text-align: right;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .userList {
@@ -888,6 +902,9 @@
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .userCard:hover {
@@ -992,6 +1009,8 @@
   gap: 8px;
   font-size: 0.85rem;
   color: var(--text-muted, #64748b);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .userMetaItem svg {
@@ -1109,8 +1128,9 @@
 .emailActionButton {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 5px 12px;
+  padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid rgba(37, 99, 235, 0.25);
   background: rgba(37, 99, 235, 0.08);
@@ -1119,6 +1139,15 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
+  max-width: 100%;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.emailActionButton span:first-of-type {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .emailActionButton:hover {
@@ -1416,7 +1445,7 @@
    -------------------------------------------------------------------------- */
 @media (max-width: 900px) {
   .detailGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1446,9 +1475,39 @@
   }
 }
 
+@media (max-width: 640px) {
+  .infoRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .infoValue {
+    width: 100%;
+    text-align: left;
+  }
+
+  .emailActionButton {
+    width: 100%;
+    justify-content: space-between;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+
+  .userCardActionsRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .userCardActionEmail,
+  .userCardActionVisit {
+    width: 100%;
+  }
+}
+
 @media (max-width: 480px) {
   .page {
-    padding: 10px 6px 28px;
+    padding: 10px 8px 28px;
   }
 
   .statsGrid {

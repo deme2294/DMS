@@ -37,9 +37,9 @@ export const getFeedbackById = async (feedbackId) => {
 };
 
 export const createFeedback = async (data, user) => {
-  const tenantId = user.tenant_id ?? user.tenantId ?? null;
+  const tenantId = user?.tenant_id ?? user?.tenantId ?? null;
 
-  if (user.role === 'tenant' && !tenantId) {
+  if (user?.role === 'tenant' && !tenantId) {
     throw Object.assign(new Error('No tenant account linked to this user'), { statusCode: 400 });
   }
 

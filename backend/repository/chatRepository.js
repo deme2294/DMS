@@ -42,7 +42,7 @@ export const findRoomsByUser = async (userId) => {
        (SELECT COUNT(*) FROM chat_messages cm3 
         LEFT JOIN message_read_status mrs ON mrs.message_id = cm3.id AND mrs.user_id = ?
         WHERE cm3.room_id = cr.id AND cm3.sender_id != ? AND cm3.is_deleted = FALSE 
-        AND mrs.id IS NULL) AS unread_count
+        AND (mrs.id IS NULL OR mrs.read_at IS NULL)) AS unread_count
      FROM chat_rooms cr
      INNER JOIN chat_participants cp ON cp.room_id = cr.id
      LEFT JOIN chat_participants cp_other ON cp_other.room_id = cr.id AND cp_other.user_id != ? AND cr.room_type = 'direct'
@@ -381,10 +381,11 @@ export const createReadStatus = async (status) => {
 };
 
 export const markAsRead = async (messageId, userId) => {
-  // Insert a record to mark as read (presence of record = read)
+  // Ensure existing unread tracking rows (read_at IS NULL) are marked with a timestamp instead of ignored
   await pool.query(
-    `INSERT IGNORE INTO message_read_status (id, message_id, user_id, read_at)
-     VALUES (UUID(), ?, ?, NOW())`,
+    `INSERT INTO message_read_status (id, message_id, user_id, read_at)
+     VALUES (UUID(), ?, ?, NOW())
+     ON DUPLICATE KEY UPDATE read_at = COALESCE(read_at, VALUES(read_at))`,
     [messageId, userId]
   );
 };
@@ -395,7 +396,7 @@ export const getUnreadCount = async (roomId, userId) => {
      FROM chat_messages cm
      LEFT JOIN message_read_status mrs ON mrs.message_id = cm.id AND mrs.user_id = ?
      WHERE cm.room_id = ? AND cm.sender_id != ? AND cm.is_deleted = FALSE
-     AND mrs.id IS NULL`,
+     AND (mrs.id IS NULL OR mrs.read_at IS NULL)`,
     [userId, roomId, userId]
   );
   return rows[0].unread_count || 0;

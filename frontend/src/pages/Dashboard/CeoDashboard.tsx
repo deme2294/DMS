@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, startTransition } from 'react';
 import { Link } from 'react-router-dom';
 import {
   fetchCeoDashboard,
@@ -570,7 +570,7 @@ export default function CeoDashboard() {
             <button
               type="button"
               className={`${styles.tabBtn} ${metricTab === 'all' ? styles.tabActive : ''}`}
-              onClick={() => setMetricTab('all')}
+              onClick={() => startTransition(() => setMetricTab('all'))}
             >
               <SparklesIcon className={styles.tabBtnIcon} />
               <span>All ({ALL_METRIC_CARDS.length})</span>
@@ -578,7 +578,7 @@ export default function CeoDashboard() {
             <button
               type="button"
               className={`${styles.tabBtn} ${metricTab === 'tickets' ? styles.tabActive : ''}`}
-              onClick={() => setMetricTab('tickets')}
+              onClick={() => startTransition(() => setMetricTab('tickets'))}
             >
               <TicketIcon className={styles.tabBtnIcon} />
               <span>Ticket & SLA</span>
@@ -586,7 +586,7 @@ export default function CeoDashboard() {
             <button
               type="button"
               className={`${styles.tabBtn} ${metricTab === 'org' ? styles.tabActive : ''}`}
-              onClick={() => setMetricTab('org')}
+              onClick={() => startTransition(() => setMetricTab('org'))}
             >
               <BuildingOffice2Icon className={styles.tabBtnIcon} />
               <span>Workforce & Org</span>
@@ -594,7 +594,7 @@ export default function CeoDashboard() {
             <button
               type="button"
               className={`${styles.tabBtn} ${metricTab === 'engagement' ? styles.tabActive : ''}`}
-              onClick={() => setMetricTab('engagement')}
+              onClick={() => startTransition(() => setMetricTab('engagement'))}
             >
               <ChatBubbleLeftRightIcon className={styles.tabBtnIcon} />
               <span>Engagement</span>
@@ -752,7 +752,7 @@ export default function CeoDashboard() {
             </span>
           </div>
         </div>
-        <div className={styles.tableWrap}>
+        <div className={`${styles.tableWrap} ${styles.desktopTableWrap}`}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -830,6 +830,80 @@ export default function CeoDashboard() {
             </tbody>
           </table>
         </div>
+
+        <div className={styles.mobileCardList}>
+          {deptPerf.map((d) => {
+            const perfNum = Number(d.performance) || 0;
+            let fillGrad = 'linear-gradient(90deg, #ef4444, #dc2626)';
+            if (perfNum >= 80) fillGrad = 'linear-gradient(90deg, #10b981, #059669)';
+            else if (perfNum >= 60) fillGrad = 'linear-gradient(90deg, #3b82f6, #2563eb)';
+            else if (perfNum >= 40) fillGrad = 'linear-gradient(90deg, #f59e0b, #d97706)';
+
+            return (
+              <div key={d.id} className={styles.mobileDataCard}>
+                <div className={styles.mobileCardHeader}>
+                  <div className={styles.mobileCardTitleBlock}>
+                    <div className={styles.mobileCardTitle}>{d.department_name}</div>
+                    <div className={styles.mobileCardSub}>Manager: {d.manager_name || '—'}</div>
+                  </div>
+                  <span
+                    className={`${styles.rankBadge} ${
+                      d.rank === 1
+                        ? styles.rankGold
+                        : d.rank === 2
+                        ? styles.rankSilver
+                        : d.rank === 3
+                        ? styles.rankBronze
+                        : ''
+                    }`}
+                  >
+                    {d.rank === 1 ? '🥇 #1' : d.rank === 2 ? '🥈 #2' : d.rank === 3 ? '🥉 #3' : `#${d.rank}`}
+                  </span>
+                </div>
+
+                <div className={styles.mobilePerfRow}>
+                  <span className={styles.mobileStatLabel}>Performance Score</span>
+                  <div className={`${styles.perfBar} ${styles.mobilePerfBar}`}>
+                    <div className={styles.perfFill} style={{ width: `${perfNum}%`, background: fillGrad }} />
+                    <span className={styles.perfText}>{perfNum}%</span>
+                  </div>
+                </div>
+
+                <div className={styles.mobileStatGrid}>
+                  <div className={styles.mobileStatItem}>
+                    <span className={styles.mobileStatLabel}>Open</span>
+                    <span className={styles.ticketCountBadge}>{d.open_tickets}</span>
+                  </div>
+                  <div className={styles.mobileStatItem}>
+                    <span className={styles.mobileStatLabel}>Resolved</span>
+                    <span className={`${styles.ticketCountBadge} ${styles.badgeGreen}`}>
+                      {d.resolved_tickets}
+                    </span>
+                  </div>
+                  <div className={styles.mobileStatItem}>
+                    <span className={styles.mobileStatLabel}>Pending</span>
+                    <span className={`${styles.ticketCountBadge} ${styles.badgeAmber}`}>
+                      {d.pending_tickets}
+                    </span>
+                  </div>
+                  <div className={styles.mobileStatItem}>
+                    <span className={styles.mobileStatLabel}>Avg Res.</span>
+                    <span className={`${styles.mobileStatValue} ${styles.monospace}`}>
+                      {d.avg_resolution_hours ? `${Number(d.avg_resolution_hours).toFixed(1)}h` : '—'}
+                    </span>
+                  </div>
+                  <div className={styles.mobileStatItem}>
+                    <span className={styles.mobileStatLabel}>Staff</span>
+                    <span className={styles.mobileStatValue}>{d.employee_count}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {!deptPerf.length && (
+            <div className={styles.mobileEmptyCard}>No department data available</div>
+          )}
+        </div>
       </div>
 
       {/* ── Staff Performance Table ── */}
@@ -848,7 +922,7 @@ export default function CeoDashboard() {
             </span>
           </div>
         </div>
-        <div className={styles.tableWrap}>
+        <div className={`${styles.tableWrap} ${styles.desktopTableWrap}`}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -902,6 +976,54 @@ export default function CeoDashboard() {
             </tbody>
           </table>
         </div>
+
+        <div className={styles.mobileCardList}>
+          {staffPerf.map((s) => (
+            <div key={s.id} className={styles.mobileDataCard}>
+              <div className={styles.mobileCardHeader}>
+                <div className={styles.userCell}>
+                  <span className={styles.userInitial}>
+                    {(s.first_name || 'S')[0].toUpperCase()}
+                  </span>
+                  <div className={styles.mobileCardTitleBlock}>
+                    <div className={styles.mobileCardTitle}>
+                      {s.first_name} {s.last_name}
+                    </div>
+                    <div className={styles.mobileCardSub}>{s.department_name || '—'}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.mobileStatGrid2}>
+                <div className={styles.mobileStatItem}>
+                  <span className={styles.mobileStatLabel}>Assigned</span>
+                  <span className={styles.ticketCountBadge}>{s.assigned_tickets}</span>
+                </div>
+                <div className={styles.mobileStatItem}>
+                  <span className={styles.mobileStatLabel}>Completed</span>
+                  <span className={`${styles.ticketCountBadge} ${styles.badgeGreen}`}>
+                    {s.completed_tickets}
+                  </span>
+                </div>
+                <div className={styles.mobileStatItem}>
+                  <span className={styles.mobileStatLabel}>Pending</span>
+                  <span className={`${styles.ticketCountBadge} ${styles.badgeAmber}`}>
+                    {s.pending_tickets}
+                  </span>
+                </div>
+                <div className={styles.mobileStatItem}>
+                  <span className={styles.mobileStatLabel}>Avg Res.</span>
+                  <span className={`${styles.mobileStatValue} ${styles.monospace}`}>
+                    {s.avg_resolution_hours ? `${Number(s.avg_resolution_hours).toFixed(1)}h` : '—'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+          {!staffPerf.length && (
+            <div className={styles.mobileEmptyCard}>No staff performance data recorded</div>
+          )}
+        </div>
       </div>
 
       {/* ── Tenant Statistics + System Activity Grid ── */}
@@ -920,7 +1042,7 @@ export default function CeoDashboard() {
               <span className={styles.sectionSubtitle}>Account status and volume</span>
             </div>
           </div>
-          <div className={styles.tableWrap}>
+          <div className={`${styles.tableWrap} ${styles.desktopTableWrap}`}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -960,6 +1082,43 @@ export default function CeoDashboard() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div className={styles.mobileCardList}>
+            {tenantStats.map((t) => (
+              <div key={t.id} className={styles.mobileDataCard}>
+                <div className={styles.mobileCardHeader}>
+                  <div className={styles.mobileCardTitle}>{t.organization_name}</div>
+                  <span
+                    className={`${styles.badge} ${
+                      t.status === 'active' ? styles.ok : styles.warn
+                    }`}
+                  >
+                    {t.status}
+                  </span>
+                </div>
+
+                <div className={styles.mobileStatGrid3}>
+                  <div className={styles.mobileStatItem}>
+                    <span className={styles.mobileStatLabel}>Submitted</span>
+                    <span className={styles.mobileStatValue}>{t.tickets_submitted}</span>
+                  </div>
+                  <div className={styles.mobileStatItem}>
+                    <span className={styles.mobileStatLabel}>Closed</span>
+                    <span className={styles.mobileStatValue}>{t.tickets_closed}</span>
+                  </div>
+                  <div className={styles.mobileStatItem}>
+                    <span className={styles.mobileStatLabel}>Avg Res.</span>
+                    <span className={`${styles.mobileStatValue} ${styles.monospace}`}>
+                      {t.avg_resolution_hours ? `${Number(t.avg_resolution_hours).toFixed(1)}h` : '—'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {!tenantStats.length && (
+              <div className={styles.mobileEmptyCard}>No tenant records found</div>
+            )}
           </div>
         </div>
 

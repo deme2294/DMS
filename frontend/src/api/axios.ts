@@ -6,12 +6,86 @@ const api = axios.create({
 });
 
 // Shared refresh state — keeps one in-flight refresh promise shared across
-// all concurrent 401 responses so we never send duplicate refresh requests.
+// all concurrent requests so we never send duplicate refresh requests.
 let refreshPromise: Promise<string> | null = null;
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+function isTokenExpiringSoon(token: string, bufferSeconds = 30): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '='));
+    const payload = JSON.parse(json) as { exp?: number };
+    if (typeof payload.exp !== 'number') return false;
+    return Date.now() >= (payload.exp - bufferSeconds) * 1000;
+  } catch {
+    return true;
+  }
+}
+
+async function performTokenRefresh(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = (async (): Promise<string> => {
+      try {
+        const storedRefreshToken = localStorage.getItem('refreshToken');
+        if (!storedRefreshToken || storedRefreshToken === 'null' || storedRefreshToken === 'undefined') {
+          throw new Error('No refresh token available');
+        }
+        const { data } = await axios.post(
+          '/api/auth/refresh',
+          { refreshToken: storedRefreshToken },
+          { withCredentials: true }
+        );
+        const newAccessToken: string = data.data.accessToken;
+        localStorage.setItem('accessToken', newAccessToken);
+        if (data.data.refreshToken) {
+          localStorage.setItem('refreshToken', data.data.refreshToken);
+        }
+        return newAccessToken;
+      } catch (err) {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('role');
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+        throw err;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
+api.interceptors.request.use(async (config) => {
+  const url: string = config.url ?? '';
+  let token = localStorage.getItem('accessToken');
+  if (token === 'null' || token === 'undefined') {
+    token = null;
+  }
+
+  // Proactively refresh expiring/expired access token before firing protected requests
+  // when a refresh token exists, avoiding unnecessary 401 console errors.
+  const isAuthEndpoint = url.includes('/auth/login') || url.includes('/auth/refresh') || url.includes('/auth/logout');
+  if (!isAuthEndpoint && token && isTokenExpiringSoon(token)) {
+    const storedRefresh = localStorage.getItem('refreshToken');
+    if (storedRefresh && storedRefresh !== 'null' && storedRefresh !== 'undefined') {
+      try {
+        token = await performTokenRefresh();
+      } catch {
+        // Fallback to response interceptor if proactive refresh fails
+      }
+    }
+  }
+
+  if (token) {
+    if (config.headers?.set) {
+      config.headers.set('Authorization', `Bearer ${token}`);
+    } else {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
   return config;
 });
 
@@ -28,39 +102,8 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !error.config._retry) {
       error.config._retry = true;
 
-      // Start a single shared refresh if one isn't already in flight
-      if (!refreshPromise) {
-        refreshPromise = (async (): Promise<string> => {
-          try {
-            const storedRefreshToken = localStorage.getItem('refreshToken');
-            if (!storedRefreshToken) {
-              throw new Error('No refresh token available');
-            }
-            const { data } = await axios.post('/api/auth/refresh', { refreshToken: storedRefreshToken }, { withCredentials: true });
-            const newAccessToken: string = data.data.accessToken;
-            localStorage.setItem('accessToken', newAccessToken);
-            // Also persist new refresh token if the server rotates it
-            if (data.data.refreshToken) {
-              localStorage.setItem('refreshToken', data.data.refreshToken);
-            }
-            return newAccessToken;
-          } catch (err) {
-            // Refresh failed — clear session and redirect to login
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('refreshToken');
-            localStorage.removeItem('role');
-            window.location.href = '/login';
-            throw err;
-          } finally {
-            // Clear only after settling so concurrent waiters can all resolve
-            refreshPromise = null;
-          }
-        })();
-      }
-
       try {
-        const newToken = await refreshPromise;
-        // Retry the original request with the new token
+        const newToken = await performTokenRefresh();
         if (error.config.headers?.set) {
           error.config.headers.set('Authorization', `Bearer ${newToken}`);
         } else {

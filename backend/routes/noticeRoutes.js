@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, query } from 'express-validator';
 import * as noticeController from '../controllers/noticeController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
-import { authorize } from '../middleware/roleMiddleware.js';
+import { authorize, requireRole } from '../middleware/roleMiddleware.js';
 import { validate, idParam, uuidBody, departmentIdBody } from '../middleware/validationMiddleware.js';
 import { isNotPastExpirationDate } from '../utils/dateValidation.js';
 
@@ -87,6 +87,7 @@ router.post(
     body('targetAudience').optional().isIn(['all', 'admin', 'manager', 'staff', 'tenant', 'department', 'ceo']),
     body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
     departmentIdBody('departmentId'),
+    uuidBody('tenantId'),
     uuidBody('assignedTo'),
     validate,
   ],
@@ -102,6 +103,7 @@ router.put(
     body('title').optional().trim().notEmpty(),
     body('priority').optional().isIn(['low', 'medium', 'high']),
     body('status').optional().isIn(['draft', 'published', 'archived']),
+    uuidBody('tenantId'),
     body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
     validate,
   ],
@@ -114,6 +116,7 @@ router.patch(
   authorize('notices.read'),
   [
     idParam(),
+    uuidBody('tenantId'),
     body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
     validate,
   ],
@@ -132,10 +135,10 @@ router.post(
   noticeController.assignNoticeToStaff
 );
 
-// Route notice to System Admin (manager action)
+// Route notice to System Admin (manager/staff/admin action)
 router.post(
   '/:id/route-to-admin',
-  authorize('notices.read', 'notices.create'),
+  requireRole('manager', 'admin', 'ceo'),
   [
     idParam(),
     body('remarks').optional().trim(),
@@ -221,6 +224,7 @@ router.post(
   authorize('notices.create'),
   [
     body('title').trim().notEmpty().withMessage('Title is required'),
+    uuidBody('tenantId'),
     body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
     validate,
   ],
@@ -231,17 +235,18 @@ router.put(
   authorize('notices.update', 'notices.create'),
   [
     idParam(),
+    uuidBody('tenantId'),
     body('expiresAt').optional({ nullable: true }).custom(isNotPastExpirationDate),
     validate,
   ],
   noticeController.updateNotice
 );
-router.delete('/:id', authorize('notices.delete', 'notices.create', 'notices.read'), noticeController.deleteNotice);
+router.delete('/:id', authorize('notices.delete', 'notices.create'), noticeController.deleteNotice);
 
-// Recipient acknowledgement + admin oversight (authenticated)
+// Recipient acknowledgement + admin/manager oversight (authenticated)
 router.post('/:id/acknowledge', authorize('notices.read'), noticeController.acknowledgeNotice);
-router.get('/:id/recipients', authorize('notices.read'), noticeController.getNoticeRecipients);
-router.get('/:id/recipients/counts', authorize('notices.read'), noticeController.getNoticeRecipientCounts);
+router.get('/:id/recipients', requireRole('admin', 'ceo', 'manager'), noticeController.getNoticeRecipients);
+router.get('/:id/recipients/counts', requireRole('admin', 'ceo', 'manager'), noticeController.getNoticeRecipientCounts);
 
 // Manual trigger for the expiry/warning job (admin convenience)
 router.post('/process-expirations', authorize('notices.manage'), noticeController.processExpirations);

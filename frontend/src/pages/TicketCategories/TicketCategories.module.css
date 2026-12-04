@@ -22,6 +22,23 @@
   color: #6ee7b7;
 }
 
+.toastError {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  padding: 10px 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+:global([data-theme="dark"]) .toastError {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+
 /* ── Badges ───────────────────────────────────────────────────────────── */
 .statusPending {
   display: inline-flex;
@@ -454,7 +471,7 @@
 /* ── Grid & Cards ─────────────────────────────────────────────────────── */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 24px;
   align-items: stretch;
 }
@@ -468,9 +485,27 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   min-height: 380px;
   height: 100%;
   box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 14px 12px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .card {
+    padding: 16px 14px;
+    min-height: auto;
+  }
 }
 
 .card:hover {

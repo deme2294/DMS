@@ -52,11 +52,13 @@ export default function Reports() {
   const [filter, setFilter] = useState<ReportFilter>({});
   const [activePreset, setActivePreset] = useState<'all' | 'today' | '7d' | '30d' | 'month' | 'last_month' | 'custom'>('all');
   const [exportingType, setExportingType] = useState<string | null>(null);
+  const [reportError, setReportError] = useState('');
 
   const isManager = user?.role === 'manager';
 
   const loadReports = useCallback(async () => {
     setLoading(true);
+    setReportError('');
     try {
       const [tickets, depts, staff, tenants] = await Promise.all([
         fetchTicketReport(filter),
@@ -70,6 +72,7 @@ export default function Reports() {
       setTenantReport(tenants.data.data);
     } catch (err) {
       console.error('[Reports] Error fetching reports:', err);
+      setReportError('Unable to load report data right now. Please try refreshing.');
       setTicketReport(null);
       setDepartmentReport(null);
       setStaffReport(null);
@@ -386,6 +389,30 @@ export default function Reports() {
       </div>
 
       {/* Filter Status Notice Banner */}
+      {reportError && (
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            padding: '12px 16px',
+            marginBottom: '16px',
+            borderRadius: '10px',
+            background: 'rgba(239, 68, 68, 0.1)',
+            border: '1px solid rgba(239, 68, 68, 0.3)',
+            color: '#dc2626',
+            fontWeight: 600,
+          }}
+        >
+          <span>{reportError}</span>
+          <button type="button" className={styles.refreshBtn} onClick={loadReports}>
+            Retry
+          </button>
+        </div>
+      )}
+
       {hasActiveFilters && (
         <div className={`${styles.activeFilterNotice} ${totalTickets === 0 ? styles.activeFilterNoticeEmpty : ''}`}>
           <div className={styles.activeFilterNoticeLeft}>

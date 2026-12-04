@@ -81,7 +81,11 @@ export default function ManagerMatrixView() {
         {loadingGrid || !grid ? (
           <div className={styles.loading}>Loading matrix...</div>
         ) : (
-          <div className={styles.gridWrapper}>
+          <>
+            <div className={styles.mobileScrollHint}>
+              <span>↔ Swipe departments horizontally to view all columns</span>
+            </div>
+            <div className={styles.gridWrapper}>
             <table className={styles.matrixTable}>
               <thead>
                 <tr>
@@ -132,6 +136,7 @@ export default function ManagerMatrixView() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

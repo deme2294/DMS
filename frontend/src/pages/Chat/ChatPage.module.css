@@ -186,6 +186,15 @@
   display: none !important;
 }
 
+.mobileSidebarBackdrop {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 45;
+}
+
 .chatConversationArea {
   flex: 1;
   display: flex;
@@ -678,8 +687,11 @@
    5. SIDEBAR & ROOMS LIST
    -------------------------------------------------------------------------- */
 .chatSidebar {
-  width: 380px;
-  min-width: 340px;
+  width: clamp(290px, 26vw, 330px);
+  min-width: 270px;
+  max-width: 100%;
+  flex-shrink: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--border-light);
@@ -689,11 +701,11 @@
 }
 
 .sidebarHeader {
-  padding: 16px 18px 14px 18px;
+  padding: 14px 14px 12px 14px;
   border-bottom: 1px solid var(--border-light);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   background: var(--bg-sidebar-header);
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
@@ -702,6 +714,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   width: 100%;
 }
 
@@ -709,6 +722,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .sidebarIcon {
@@ -717,30 +731,51 @@
 
 .sidebarTitleGroup h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.08rem;
   font-weight: 800;
   color: var(--text-main);
   letter-spacing: -0.01em;
 }
 
+.mobileSidebarCloseBtn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.mobileSidebarCloseBtn:hover {
+  background: var(--bg-active);
+  color: var(--text-main);
+}
+
 .newChatBtn {
   flex: 1;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 11px 18px;
+  gap: 6px;
+  padding: 0 12px;
   border-radius: 10px;
   background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-blue-hover) 100%);
   color: #ffffff;
   border: none;
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
-  min-height: 44px;
+  min-height: 38px;
 }
 
 .newChatBtn:hover {
@@ -778,32 +813,32 @@
 
 .searchIcon {
   position: absolute;
-  left: 14px;
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 1.05rem;
+  width: 16px;
+  height: 16px;
   color: var(--text-dim);
   pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  line-height: 1;
   z-index: 2;
 }
 
 .searchBox input,
 .searchInput {
   width: 100%;
-  padding: 11px 38px 11px 46px !important;
+  padding: 8px 34px 8px 36px !important;
   border: 1px solid var(--border-light);
   border-radius: 10px;
   background: var(--bg-input);
-  font-size: 1rem;
+  font-size: 0.88rem;
   color: var(--text-main);
   outline: none;
   transition: all 0.15s ease;
   box-sizing: border-box;
-  min-height: 48px;
+  min-height: 40px;
 }
 
 .searchBox input::placeholder {
@@ -831,32 +866,38 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   box-sizing: border-box;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
 }
 
 .filterPill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 14px;
+  gap: 5px;
+  padding: 5px 10px;
   background: var(--bg-hover);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-full);
-  font-size: 0.94rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
   user-select: none;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   box-sizing: border-box;
-  min-height: 38px;
+  min-height: 30px;
+}
+
+.filterPillIcon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .filterPill:hover {
@@ -867,11 +908,12 @@
 
 .pillCount {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 1px 6px;
   background: rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
-  font-size: 0.86rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
   font-weight: 700;
+  line-height: 1.3;
   transition: all 0.15s ease;
 }
 
@@ -914,28 +956,30 @@
 .sidebarActionsGroup {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
+  min-width: 0;
 }
 
 .newConferenceBtn {
   flex: 1;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 11px 18px;
+  gap: 6px;
+  padding: 0 12px;
   border-radius: 10px;
   background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
   color: #ffffff;
   border: none;
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(124, 58, 237, 0.35);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
-  min-height: 44px;
+  min-height: 38px;
 }
 
 .newConferenceBtn:hover {
@@ -948,15 +992,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 11px 14px;
+  padding: 0 10px;
   border-radius: 10px;
   background: var(--bg-card);
   border: 1px solid var(--border-light);
   color: var(--text-muted);
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  min-height: 44px;
+  min-height: 38px;
 }
 
 .newConferenceScheduleBtn:hover {
@@ -1050,15 +1095,29 @@
 
 .roomItem {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px;
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   border: 1px solid transparent;
   position: relative;
   background: transparent;
+}
+
+.sidebarRoomAvatar {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  font-size: 0.95rem !important;
+  margin-top: 2px;
+}
+
+.sidebarAvatarIcon {
+  width: 18px;
+  height: 18px;
 }
 
 .roomItem:hover {
@@ -1139,24 +1198,33 @@
 
 .roomName {
   font-weight: 700;
-  font-size: 1.02rem;
+  font-size: 0.92rem;
   color: var(--text-main);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex-shrink: 1;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
+.roomPreviewCluster {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .roomTypeBadge {
-  font-size: 0.8rem;
+  font-size: 0.65rem;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: var(--radius-full);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   flex-shrink: 0;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .badgeDirect {
@@ -1178,7 +1246,8 @@
 }
 
 .roomTime {
-  font-size: 0.85rem;
+  font-size: 0.74rem;
+  font-weight: 600;
   color: var(--text-dim);
   flex-shrink: 0;
   white-space: nowrap;
@@ -1194,7 +1263,7 @@
 
 .lastMessagePreview {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1207,9 +1276,9 @@
 .unreadBadge {
   background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
   color: #ffffff;
-  padding: 2px 8px;
+  padding: 1px 6px;
   border-radius: 10px;
-  font-size: 0.82rem;
+  font-size: 0.72rem;
   font-weight: 700;
   flex-shrink: 0;
   box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
@@ -1219,10 +1288,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 4px;
   padding-top: 6px;
   border-top: 1px dashed var(--border-light);
-  opacity: 0.92;
+  opacity: 0.94;
   transition: all 0.2s ease;
 }
 
@@ -1236,10 +1305,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 0.85rem;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid var(--border-light);
@@ -1247,7 +1316,7 @@
   color: var(--text-main);
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   white-space: nowrap;
-  min-height: 34px;
+  min-height: 28px;
 }
 
 .roomDirectBtn:hover {
@@ -2979,7 +3048,7 @@
 .inAppVideoGrid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 14px;
   overflow-y: auto;
   align-content: center;
@@ -3523,13 +3592,22 @@
   border-radius: var(--radius-xl);
   width: 100%;
   max-width: 600px;
-  max-height: 88vh;
+  max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 25px 60px -12px rgba(15, 23, 42, 0.35);
   animation: slideUpModal 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
   position: relative;
+}
+
+.modalForm {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .modalContent::before {
@@ -3558,6 +3636,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   padding: 20px 24px 18px 24px;
   border-bottom: 1px solid var(--border-light);
   background: #ffffff;
@@ -3632,8 +3711,9 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 18px;
-  max-height: calc(85vh - 140px);
 }
 
 .modalBody::-webkit-scrollbar {
@@ -4722,6 +4802,8 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 10px;
   padding: 16px 24px;
   border-top: 1px solid var(--border-light);
@@ -4731,8 +4813,12 @@
 .modalCancelBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 9px 18px;
+  padding: 10px 18px;
+  min-height: 40px;
+  height: auto;
+  line-height: 1.3;
   border: 1.5px solid var(--border-light);
   border-radius: 10px;
   background: #ffffff;
@@ -4741,6 +4827,7 @@
   font-size: 0.88rem;
   cursor: pointer;
   transition: all 0.15s ease;
+  box-sizing: border-box;
 }
 
 .modalCancelBtn:hover:not(:disabled) {
@@ -4751,8 +4838,13 @@
 .modalSubmitBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  padding: 9px 22px;
+  padding: 10px 20px;
+  min-height: 40px;
+  height: auto;
+  line-height: 1.3;
+  text-align: center;
   border: none;
   border-radius: 10px;
   background: linear-gradient(135deg, #2563eb, #1d4ed8);
@@ -4762,6 +4854,7 @@
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
   transition: all 0.15s ease;
+  box-sizing: border-box;
 }
 
 .modalSubmitBtn:hover:not(:disabled) {
@@ -7450,6 +7543,10 @@
 }
 
 @media (max-width: 1200px) {
+  .chatSidebar {
+    width: 285px !important;
+    min-width: 255px !important;
+  }
   .modeText {
     display: none !important;
   }
@@ -7479,19 +7576,26 @@
     max-width: 130px !important;
   }
   .chatSidebar {
-    width: 270px !important;
-    min-width: 230px !important;
+    width: 265px !important;
+    min-width: 245px !important;
   }
 }
 
 @media (max-width: 768px) {
+  .mobileSidebarBackdrop {
+    display: block;
+  }
+  .mobileSidebarCloseBtn {
+    display: inline-flex !important;
+  }
   .chatSidebar {
     position: absolute;
     top: 0;
     bottom: 0;
     left: 0;
-    width: 280px !important;
-    box-shadow: 0 0 20px rgba(0, 0, 0, 0.25);
+    width: min(340px, 88vw) !important;
+    min-width: 0 !important;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.28);
     transform: translateX(-100%);
     z-index: 50;
   }
@@ -7821,5 +7925,39 @@
     height: 40px !important;
     min-width: 44px !important;
     min-height: 40px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .modalBackdrop {
+    padding: 10px;
+  }
+
+  .modalContent {
+    max-height: 94vh;
+    max-height: 94dvh;
+    border-radius: 14px;
+  }
+
+  .modalHeader {
+    padding: 14px 16px 12px 16px;
+  }
+
+  .modalBody {
+    padding: 14px 16px;
+    gap: 14px;
+  }
+
+  .modalFooter {
+    padding: 12px 14px;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .modalCancelBtn,
+  .modalSubmitBtn {
+    width: 100%;
+    white-space: normal;
   }
 }

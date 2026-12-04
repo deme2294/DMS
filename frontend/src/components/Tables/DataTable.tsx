@@ -27,10 +27,16 @@ export default function DataTable<T extends { id: string }>({
   emptySubtitle,
   emptyIcon,
 }: Props<T>) {
-  if (loading) return <div className={styles.loading}>Loading...</div>;
+  if (loading) {
+    return (
+      <div className={styles.loading} role="status" aria-busy="true" aria-live="polite">
+        Loading records...
+      </div>
+    );
+  }
 
-  const title = emptyTitle || emptyMessage || 'No records found';
-  const subtitle = emptySubtitle || (emptyTitle ? emptyMessage : 'There are no entries to display at this time.');
+  const title = emptyTitle || emptyMessage || 'No records are available yet';
+  const subtitle = emptySubtitle || (emptyTitle ? emptyMessage : 'There are no matching items to display right now.');
 
   return (
     <div className={styles.wrapper}>

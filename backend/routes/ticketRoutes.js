@@ -48,7 +48,7 @@ router.delete('/notifications/:id', authorize('tickets.read', 'tickets.create'),
 // Department managers — declared before '/:id' to avoid shadowing by ticket id
 router.get(
   '/departments/:departmentId/managers',
-  authorize('tickets.read', 'tickets.assign'),
+  requireRole('admin', 'ceo', 'manager', 'staff'),
   [
     param('departmentId').custom((v) => /^[0-9a-zA-Z_-]{1,36}$/i.test(v)).withMessage('Valid departmentId required'),
     validate,

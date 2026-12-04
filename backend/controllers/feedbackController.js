@@ -63,6 +63,13 @@ export const getFeedbackById = async (req, res, next) => {
         message: 'Feedback not found' 
       });
     }
+
+    if (req.user?.role === 'tenant' && feedback.tenantId !== req.user.tenant_id) {
+      return res.status(HTTP.FORBIDDEN).json({
+        success: false,
+        message: 'You do not have permission to view this feedback',
+      });
+    }
     
     res.status(HTTP.OK).json({ success: true, data: feedback });
   } catch (err) {
@@ -227,11 +234,21 @@ export const getReplies = async (req, res, next) => {
   try {
     const feedbackId = req.params.id;
     let replies = [];
+
+    const regularFeedback = await feedbackService.getFeedbackById(feedbackId).catch(() => null);
+    if (regularFeedback && req.user?.role === 'tenant' && regularFeedback.tenantId !== req.user.tenant_id) {
+      return res.status(HTTP.FORBIDDEN).json({
+        success: false,
+        message: 'You do not have permission to view these replies',
+      });
+    }
     
-    try {
-      replies = await feedbackService.getFeedbackReplies(feedbackId);
-    } catch (regularError) {
-      console.log('[getReplies] Regular feedback replies not found, trying office feedback...');
+    if (regularFeedback) {
+      try {
+        replies = await feedbackService.getFeedbackReplies(feedbackId);
+      } catch (regularError) {
+        console.log('[getReplies] Regular feedback replies not found, trying office feedback...');
+      }
     }
     
     if ((!replies || replies.length === 0) && (req.user?.role === 'admin' || req.user?.role === 'ceo')) {
@@ -255,8 +272,18 @@ export const addReply = async (req, res, next) => {
 
     const regularFeedback = await feedbackService.getFeedbackById(feedbackId);
     if (regularFeedback) {
+      if (req.user?.role === 'tenant' && regularFeedback.tenantId !== req.user.tenant_id) {
+        return res.status(HTTP.FORBIDDEN).json({
+          success: false,
+          message: 'You can only reply to your organization feedback',
+        });
+      }
       const reply = await feedbackService.replyFeedback(feedbackId, req.user.id, message);
       return res.status(HTTP.CREATED).json({ success: true, message: 'Reply added', data: reply });
+    }
+
+    if (req.user?.role === 'tenant') {
+      return res.status(HTTP.NOT_FOUND).json({ success: false, message: 'Feedback not found' });
     }
 
     const reply = await officeFeedbackService.replyOfficeFeedback(feedbackId, req.user.id, message);

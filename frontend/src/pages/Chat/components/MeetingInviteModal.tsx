@@ -48,7 +48,7 @@ interface MeetingInviteModalProps {
   onStartInAppVideo: () => void;
 }
 
-export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
+export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = React.memo(({
   show,
   meetTitle,
   meetNotes,
@@ -754,6 +754,6 @@ export const MeetingInviteModal: React.FC<MeetingInviteModalProps> = ({
       </div>
     </div>
   );
-};
+});
 
 export default MeetingInviteModal;

@@ -14,6 +14,8 @@ export const mapNotice = (row) => {
   const targetAudience = row.target_audience || row.targetAudience || 'all';
   const departmentId = row.department_id || row.departmentId || null;
   const departmentName = row.department_name || row.departmentName || null;
+  const tenantId = row.tenant_id || row.tenantId || null;
+  const tenantName = row.tenant_name || row.tenantName || null;
   const assignedTo = row.assigned_to || row.assignedTo || null;
   const assignedBy = row.assigned_by || row.assignedBy || null;
   const creatorRole = row.creator_role || row.creatorRole || null;
@@ -42,6 +44,10 @@ export const mapNotice = (row) => {
     department_id: departmentId,
     departmentName,
     department_name: departmentName,
+    tenantId,
+    tenant_id: tenantId,
+    tenantName,
+    tenant_name: tenantName,
     assignedTo,
     assigned_to: assignedTo,
     assignedBy,
@@ -85,6 +91,7 @@ export const findById = async (id) => {
   const [rows] = await pool.query(
     `SELECT notices.*,
             d.name AS department_name,
+            t.organization_name AS tenant_name,
             u.first_name AS creator_first_name,
             u.last_name AS creator_last_name,
             u.username AS creator_username,
@@ -92,6 +99,7 @@ export const findById = async (id) => {
             assigned_user.last_name AS assigned_last_name
      FROM notices
      LEFT JOIN departments d ON d.id = notices.department_id
+     LEFT JOIN tenants t ON t.id = notices.tenant_id
      LEFT JOIN users u ON u.id = notices.created_by
      LEFT JOIN users assigned_user ON assigned_user.id = notices.assigned_to
      WHERE notices.id = ? LIMIT 1`,
@@ -100,7 +108,7 @@ export const findById = async (id) => {
   return mapNotice(rows[0]);
 };
 
-export const findAll = async ({ search, status, priority, targetAudience, departmentId, includeExpired = false, page = 1, limit = 10 }) => {
+export const findAll = async ({ search, status, priority, targetAudience, departmentId, tenantId, includeExpired = false, page = 1, limit = 10 }) => {
   const offset = (page - 1) * limit;
   let where = 'WHERE 1=1';
   const params = [];
@@ -130,11 +138,16 @@ export const findAll = async ({ search, status, priority, targetAudience, depart
     where += ' AND notices.department_id = ?';
     params.push(departmentId);
   }
+  if (tenantId) {
+    where += ' AND notices.tenant_id = ?';
+    params.push(tenantId);
+  }
 
   const [countRows] = await pool.query(`SELECT COUNT(*) AS total FROM notices ${where}`, params);
   const [rows] = await pool.query(
     `SELECT notices.*,
             d.name AS department_name,
+            t.organization_name AS tenant_name,
             u.first_name AS creator_first_name,
             u.last_name AS creator_last_name,
             u.username AS creator_username,
@@ -144,6 +157,7 @@ export const findAll = async ({ search, status, priority, targetAudience, depart
             (SELECT COUNT(*) FROM notice_recipients nr WHERE nr.notice_id = notices.id AND nr.acknowledged_at IS NOT NULL) AS recipient_acknowledged
      FROM notices
      LEFT JOIN departments d ON d.id = notices.department_id
+     LEFT JOIN tenants t ON t.id = notices.tenant_id
      LEFT JOIN users u ON u.id = notices.created_by
      LEFT JOIN users assigned_user ON assigned_user.id = notices.assigned_to
      ${where} ORDER BY notices.created_at DESC LIMIT ? OFFSET ?`,
@@ -164,7 +178,7 @@ export const findAll = async ({ search, status, priority, targetAudience, depart
 export const create = async (notice) => {
   const {
     id, title, description, image, attachment, attachmentName,
-    priority, status, targetAudience, departmentId, assignedTo,
+    priority, status, targetAudience, departmentId, tenantId, assignedTo,
     assignedBy, creatorRole, expiresAt, createdBy, publishedAt
   } = notice;
   const isPub = status === 'published';
@@ -173,13 +187,13 @@ export const create = async (notice) => {
   await pool.query(
     `INSERT INTO notices (
       id, title, description, image, attachment, attachment_name,
-      priority, status, target_audience, department_id, assigned_to,
+      priority, status, target_audience, department_id, tenant_id, assigned_to,
       assigned_by, creator_role, expires_at, published_at, created_by, created_at, updated_at
     )
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
     [
       id, title, description, image ?? null, attachment ?? null, attachmentName ?? null,
-      priority, status, targetAudience, departmentId ?? null, assignedTo ?? null,
+      priority, status, targetAudience, departmentId ?? null, tenantId ?? null, assignedTo ?? null,
       assignedBy ?? null, creatorRole ?? null, expiresAt ?? null, pubTime, createdBy
     ]
   );
@@ -191,6 +205,7 @@ export const update = async (id, fields) => {
   const fieldMapping = {
     targetAudience: 'target_audience',
     departmentId: 'department_id',
+    tenantId: 'tenant_id',
     assignedTo: 'assigned_to',
     assignedBy: 'assigned_by',
     expiresAt: 'expires_at',
@@ -249,6 +264,28 @@ export const addRecipients = async (noticeId, userIds = []) => {
      VALUES ?`,
     [values]
   );
+};
+
+export const clearRecipients = async (noticeId) => {
+  await pool.query('DELETE FROM notice_recipients WHERE notice_id = ?', [noticeId]);
+};
+
+export const getTenantUsers = async (tenantId) => {
+  const [rows] = await pool.query(
+    `SELECT u.id,
+            COALESCE(NULLIF(TRIM(u.email), ''), t.email) AS email,
+            u.first_name,
+            u.last_name,
+            u.username,
+            r.name AS role
+     FROM users u
+     JOIN roles r ON r.id = u.role_id
+     LEFT JOIN tenants t ON t.id = u.tenant_id
+     WHERE u.tenant_id = ? AND r.name = 'tenant' AND u.status = 'active'
+     ORDER BY u.first_name ASC`,
+    [tenantId]
+  );
+  return rows;
 };
 
 export const getRecipients = async (noticeId) => {
@@ -366,12 +403,21 @@ export const findNoticesForUser = async (userId, userRole, userDepartmentIds = [
 
   const audienceConditions = [
     "notices.target_audience = 'all'",
-    '(notices.target_audience = ? AND notices.department_id IS NULL)',
+    '(notices.target_audience = ? AND notices.department_id IS NULL AND notices.tenant_id IS NULL)',
     'notices.assigned_to = ?',
     'EXISTS (SELECT 1 FROM notice_recipients nr WHERE nr.notice_id = notices.id AND nr.user_id = ?)',
     'notices.created_by = ?'
   ];
   params.push(userRole, userId, userId, userId);
+
+  if (userRole === 'tenant') {
+    const [tenantRows] = await pool.query('SELECT tenant_id FROM users WHERE id = ? LIMIT 1', [userId]);
+    const userTenantId = tenantRows[0]?.tenant_id || null;
+    if (userTenantId) {
+      audienceConditions.push("(notices.target_audience = 'tenant' AND notices.tenant_id = ?)");
+      params.push(userTenantId);
+    }
+  }
 
   const deptIds = Array.isArray(userDepartmentIds) ? userDepartmentIds.filter(Boolean) : (userDepartmentIds ? [userDepartmentIds] : []);
   if (deptIds.length > 0) {
@@ -396,6 +442,7 @@ export const findNoticesForUser = async (userId, userRole, userDepartmentIds = [
             u.first_name AS creator_first_name,
             u.last_name AS creator_last_name,
             d.name AS department_name,
+            t.organization_name AS tenant_name,
             assigned_user.first_name AS assigned_first_name,
             assigned_user.last_name AS assigned_last_name,
             nr.acknowledged_at,
@@ -403,6 +450,7 @@ export const findNoticesForUser = async (userId, userRole, userDepartmentIds = [
      FROM notices
      LEFT JOIN users u ON u.id = notices.created_by
      LEFT JOIN departments d ON d.id = notices.department_id
+     LEFT JOIN tenants t ON t.id = notices.tenant_id
      LEFT JOIN users assigned_user ON assigned_user.id = notices.assigned_to
      LEFT JOIN notice_recipients nr ON nr.notice_id = notices.id AND nr.user_id = ?
      ${where}
@@ -443,6 +491,7 @@ export const findNoticesByCreator = async (creatorId, { page = 1, limit = 10, in
   const [rows] = await pool.query(
     `SELECT notices.*,
             d.name AS department_name,
+            t.organization_name AS tenant_name,
             assigned_user.first_name AS assigned_first_name,
             assigned_user.last_name AS assigned_last_name,
             (SELECT COUNT(*) FROM notice_recipients nr WHERE nr.notice_id = notices.id) AS recipient_total,
@@ -450,6 +499,7 @@ export const findNoticesByCreator = async (creatorId, { page = 1, limit = 10, in
             (SELECT COUNT(*) FROM notice_replies WHERE notice_id = notices.id) AS reply_count
      FROM notices
      LEFT JOIN departments d ON d.id = notices.department_id
+     LEFT JOIN tenants t ON t.id = notices.tenant_id
      LEFT JOIN users assigned_user ON assigned_user.id = notices.assigned_to
      ${where}
      ORDER BY COALESCE(notices.published_at, notices.created_at) DESC
@@ -483,6 +533,7 @@ export const createTargetedNotice = async (notice) => {
     status,
     targetAudience,
     departmentId,
+    tenantId,
     assignedTo,
     assignedBy,
     expiresAt,
@@ -496,11 +547,11 @@ export const createTargetedNotice = async (notice) => {
   await pool.query(
     `INSERT INTO notices (
       id, title, description, image, attachment, attachment_name,
-      priority, status, target_audience, department_id, assigned_to,
+      priority, status, target_audience, department_id, tenant_id, assigned_to,
       assigned_by, expires_at, published_at, created_by, creator_role,
       created_at, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
     [
       id,
       title,
@@ -512,6 +563,7 @@ export const createTargetedNotice = async (notice) => {
       status,
       targetAudience,
       departmentId ?? null,
+      tenantId ?? null,
       assignedTo ?? null,
       assignedBy ?? null,
       expiresAt ?? null,
@@ -534,6 +586,7 @@ export const updateTargetedNotice = async (id, fields) => {
   const fieldMapping = {
     targetAudience: 'target_audience',
     departmentId: 'department_id',
+    tenantId: 'tenant_id',
     assignedTo: 'assigned_to',
     assignedBy: 'assigned_by',
     expiresAt: 'expires_at',
@@ -583,6 +636,7 @@ export const findByIdWithDetails = async (id) => {
             creator.email AS creator_email,
             creator_role_table.name AS creator_role_name,
             d.name AS department_name,
+            t.organization_name AS tenant_name,
             assigned_user.first_name AS assigned_first_name,
             assigned_user.last_name AS assigned_last_name,
             assigned_user.email AS assigned_email,
@@ -592,6 +646,7 @@ export const findByIdWithDetails = async (id) => {
      LEFT JOIN users creator ON creator.id = notices.created_by
      LEFT JOIN roles creator_role_table ON creator_role_table.id = creator.role_id
      LEFT JOIN departments d ON d.id = notices.department_id
+     LEFT JOIN tenants t ON t.id = notices.tenant_id
      LEFT JOIN users assigned_user ON assigned_user.id = notices.assigned_to
      LEFT JOIN users assigner ON assigner.id = notices.assigned_by
      WHERE notices.id = ?

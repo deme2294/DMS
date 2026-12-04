@@ -1,3 +1,4 @@
+import { useEffect, useId } from 'react';
 import styles from './Modal.module.css';
 
 type Props = {
@@ -31,6 +32,19 @@ export default function Modal({
   className,
   headerExtra,
 }: Props) {
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const resolvedMaxWidth = maxWidth || (size ? SIZE_MAP[size] : '680px');
@@ -38,16 +52,19 @@ export default function Modal({
   return (
     <div className={styles.backdrop} onClick={onClose}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={`${styles.modal} ${className || ''}`}
         style={{ maxWidth: resolvedMaxWidth }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.header}>
           <div className={styles.headerTitleWrap}>
-            <h2>{title}</h2>
+            <h2 id={titleId}>{title}</h2>
             {headerExtra && <div className={styles.headerExtra}>{headerExtra}</div>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close">×</button>
+          <button type="button" onClick={onClose} aria-label="Close modal">×</button>
         </div>
         <div className={styles.body}>
           {children}

@@ -4,6 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { fetchNotice, updateNotice } from '../../api/noticeApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
+import { fetchTenants } from '../../api/tenantApi';
+import type { Tenant } from '../../types/tenant';
 import { toShortNoticeId } from '../../utils/idUtils';
 import { validateExpirationDate, getNowDateTimeString, dateErrorStyles } from '../../utils/dateValidation';
 import styles from './Notices.module.css';
@@ -15,6 +17,7 @@ type NoticeFormValues = {
   status: 'draft' | 'published' | 'archived';
   targetAudience: 'all' | 'admin' | 'manager' | 'staff' | 'tenant' | 'department';
   departmentId?: string;
+  tenantId?: string;
   expiresAt?: string;
 };
 
@@ -33,6 +36,7 @@ export default function NoticesEdit() {
   const [serverError, setServerError] = useState('');
   const [departments, setDepartments] = useState<{ id: string; name: string; code: string }[]>([]);
   const [creatorDepartments, setCreatorDepartments] = useState<{ id: string; name: string; code: string }[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
   const [creatorInfo, setCreatorInfo] = useState<{ name?: string; role?: string; dept?: string }>({});
 
   const {
@@ -51,6 +55,9 @@ export default function NoticesEdit() {
     fetchActiveDepartments()
       .then((res) => setDepartments(res.data.data || []))
       .catch((err) => console.error('Failed to load departments:', err));
+    fetchTenants({ limit: 1000, sortBy: 'organization_name', sortOrder: 'ASC' })
+      .then((res) => setTenants(res.data.data || []))
+      .catch((err) => console.error('Failed to load tenants:', err));
   }, []);
 
   useEffect(() => {
@@ -64,6 +71,7 @@ export default function NoticesEdit() {
         }
         const targetAudience = n.targetAudience ?? (n as any).target_audience ?? 'all';
         const departmentId = n.departmentId ?? (n as any).department_id ?? '';
+        const tenantId = n.tenantId ?? (n as any).tenant_id ?? '';
         const expiresAt = n.expiresAt ?? (n as any).expires_at;
 
         let creatorDepts = (n as any).creatorDepartments || [];
@@ -85,6 +93,7 @@ export default function NoticesEdit() {
           status: n.status as NoticeFormValues['status'],
           targetAudience: targetAudience as NoticeFormValues['targetAudience'],
           departmentId: departmentId,
+          tenantId: tenantId,
           expiresAt: expiresAt ? formatDateForInput(expiresAt) : '',
         });
       })
@@ -93,6 +102,9 @@ export default function NoticesEdit() {
   }, [id, reset]);
 
   useEffect(() => {
+    if (selectedAudience !== 'tenant') {
+      setValue('tenantId', '');
+    }
     if (selectedAudience === 'department') {
       if (creatorDepartments.length === 1) {
         setValue('departmentId', creatorDepartments[0].id);
@@ -133,6 +145,7 @@ export default function NoticesEdit() {
         status: values.status,
         targetAudience: values.targetAudience,
         departmentId: values.departmentId || null,
+        tenantId: values.targetAudience === 'tenant' ? (values.tenantId || null) : null,
       };
       if (values.expiresAt) {
         const dateCheck = validateExpirationDate(values.expiresAt);
@@ -289,6 +302,21 @@ export default function NoticesEdit() {
                 </span>
               </div>
             )
+          ) : selectedAudience === 'tenant' ? (
+            <div className={styles.formGroup}>
+              <label htmlFor="tenantId">Tenant Organization (All or Specific Tenant)</label>
+              <select id="tenantId" {...register('tenantId')}>
+                <option value="">All Tenants (All Registered Organizations)</option>
+                {tenants.map((tenant) => (
+                  <option key={tenant.id} value={tenant.id}>
+                    {tenant.organizationName}{tenant.status !== 'active' ? ` (${tenant.status})` : ''}
+                  </option>
+                ))}
+              </select>
+              <span className={styles.helperText}>
+                Leave as &quot;All Tenants&quot; to send to every tenant, or select a specific organization name.
+              </span>
+            </div>
           ) : (selectedAudience === 'staff' || selectedAudience === 'manager') ? (
             <div className={styles.formGroup}>
               <label htmlFor="departmentId">Department (Optional / All if unselected)</label>

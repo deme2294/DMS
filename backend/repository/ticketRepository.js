@@ -883,7 +883,16 @@ export const getPrimaryTicketForMerged = async (ticketId) => {
     `SELECT pt.id AS primary_id, pt.reference_number AS primary_reference,
             pt.track_number AS primary_track_number, pt.title AS primary_title,
             pt.status AS primary_status,
-            pt.resolution_notes AS primary_resolution_notes,
+            (
+              SELECT tsh.notes
+              FROM ticket_status_history tsh
+              WHERE tsh.ticket_id COLLATE utf8mb4_general_ci = pt.id COLLATE utf8mb4_general_ci
+                AND tsh.to_status IN ('resolved', 'closed', 'under_review', 'pending_tenant_confirmation', 'completed')
+                AND tsh.notes IS NOT NULL
+                AND tsh.notes <> ''
+              ORDER BY tsh.created_at DESC
+              LIMIT 1
+            ) AS primary_resolution_notes,
             pt.resolved_at AS primary_resolved_at,
             pt.closed_at AS primary_closed_at,
             pt.department_id AS primary_department_id,
@@ -925,7 +934,16 @@ export const findMergedTicketsLedger = async (departmentFilter = null) => {
       COALESCE(pt.status, 'assigned') AS primaryStatus,
       pd.name AS primaryDepartmentName,
       NULLIF(TRIM(CONCAT(COALESCE(pau.first_name, ''), ' ', COALESCE(pau.last_name, ''))), '') AS primaryAssignedToName,
-      pt.resolution_notes AS primaryResolutionNotes,
+      (
+        SELECT tsh.notes
+        FROM ticket_status_history tsh
+        WHERE tsh.ticket_id COLLATE utf8mb4_general_ci = pt.id COLLATE utf8mb4_general_ci
+          AND tsh.to_status IN ('resolved', 'closed', 'under_review', 'pending_tenant_confirmation', 'completed')
+          AND tsh.notes IS NOT NULL
+          AND tsh.notes <> ''
+        ORDER BY tsh.created_at DESC
+        LIMIT 1
+      ) AS primaryResolutionNotes,
       tm.original_status AS originalStatus,
       tm.original_sla_status AS originalSlaStatus,
       tm.similarity_score AS similarityScore,
@@ -953,9 +971,14 @@ export const findMergedTicketsLedger = async (departmentFilter = null) => {
     query += ` AND (t.department_id = :departmentFilter OR pt.department_id = :departmentFilter)`;
     params.departmentFilter = departmentFilter;
   }
-  query += ` GROUP BY t.id ORDER BY COALESCE(t.merged_at, tm.created_at) DESC, t.created_at DESC`;
+  query += ` ORDER BY COALESCE(t.merged_at, tm.created_at) DESC, t.created_at DESC`;
   const [rows] = await pool.query(query, params);
-  return rows;
+  const seen = new Set();
+  return rows.filter((row) => {
+    if (!row?.id || seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
 };
 
 // Synchronize outcome from resolved or closed primary ticket to its merged tickets

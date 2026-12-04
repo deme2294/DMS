@@ -1,9 +1,12 @@
 .container {
   padding: 24px 32px;
   max-width: 1440px;
+  width: 100%;
+  box-sizing: border-box;
   margin: 0 auto;
   color: #1e293b;
   min-height: calc(100vh - 80px);
+  overflow-x: clip;
 }
 
 :global([data-theme="dark"]) .container {
@@ -514,7 +517,10 @@
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   font-size: 0.86rem;
-  width: 260px;
+  width: 100%;
+  max-width: 280px;
+  min-width: 0;
+  box-sizing: border-box;
   background: #ffffff;
   color: #0f172a;
 }
@@ -530,6 +536,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
 }
 
 .suggestionCard {
@@ -537,6 +544,9 @@
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 20px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   display: flex;
   flex-direction: column;
@@ -606,7 +616,8 @@
   border-color: rgba(124, 58, 237, 0.4);
 }
 
-.badgeCrossTenant {
+:global([data-theme="dark"]) .badgeCrossTenant,
+:global(.dark) .badgeCrossTenant {
   background: rgba(219, 39, 119, 0.2);
   color: #f472b6 !important;
   border-color: rgba(219, 39, 119, 0.4);
@@ -839,6 +850,9 @@
   border-radius: 12px;
   padding: 18px 20px;
   margin: 14px 0 10px 0;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   box-shadow: 0 4px 16px rgba(37, 99, 235, 0.07);
   display: flex;
   flex-direction: column;
@@ -857,9 +871,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   padding-bottom: 12px;
   border-bottom: 1px solid #dbeafe;
+  min-width: 0;
 }
 
 :global([data-theme="dark"]) .reasonsHeader,
@@ -869,8 +885,15 @@
 
 .reasonsHeaderLeft {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.reasonsHeaderLeft > div {
+  min-width: 0;
+  flex: 1;
 }
 
 .reasonsIconWrapper {
@@ -904,7 +927,8 @@
   color: #1e3a8a;
   letter-spacing: -0.01em;
   margin: 0;
-  line-height: 1.25;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 :global([data-theme="dark"]) .reasonsTitle,
@@ -915,8 +939,9 @@
 .reasonsSubtitle {
   font-size: 0.84rem;
   color: #475569;
-  margin: 2px 0 0 0;
-  line-height: 1.3;
+  margin: 3px 0 0 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 :global([data-theme="dark"]) .reasonsSubtitle,
@@ -933,6 +958,8 @@
   padding: 5px 12px;
   border-radius: 9999px;
   white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
   box-shadow: 0 1px 3px rgba(37, 99, 235, 0.08);
 }
 
@@ -946,8 +973,10 @@
 
 .reasonsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .reasonCard {
@@ -958,6 +987,9 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
   transition: all 0.2s ease;
 }
@@ -984,7 +1016,7 @@
 
 .reasonCardIcon {
   flex-shrink: 0;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .checkIcon {
@@ -1000,12 +1032,18 @@
 
 .reasonContent {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .reasonTextWrap {
   font-size: 0.94rem;
   line-height: 1.45;
   color: #0f172a;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 :global([data-theme="dark"]) .reasonTextWrap,
@@ -1026,6 +1064,7 @@
 .reasonBody {
   font-weight: 500;
   color: #1e293b;
+  overflow-wrap: anywhere;
 }
 
 :global([data-theme="dark"]) .reasonBody,
@@ -1035,15 +1074,17 @@
 
 .reasonHighlight {
   display: inline-block;
+  max-width: 100%;
   background: #dbeafe;
   color: #1e40af;
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   padding: 1px 7px;
   border-radius: 5px;
   border: 1px solid #bfdbfe;
-  margin: 0 3px;
+  margin: 1px 3px;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 :global([data-theme="dark"]) .reasonHighlight,
@@ -1771,8 +1812,9 @@
 
 .expandedAuditGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 14px;
+  min-width: 0;
 }
 
 .expandedAuditCard {
@@ -1783,6 +1825,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
 
 :global([data-theme="dark"]) .expandedAuditCard,
@@ -2894,4 +2940,118 @@
   background: rgba(5, 150, 105, 0.16);
   color: #6ee7b7;
   border-color: rgba(5, 150, 105, 0.35);
+}
+
+/* ── Comprehensive Mobile & Tablet Responsiveness ── */
+@media (max-width: 768px) {
+  .container {
+    padding: 16px 14px;
+  }
+
+  .suggestionCard {
+    padding: 16px 14px;
+  }
+
+  .searchInput {
+    max-width: 100%;
+  }
+
+  .reasonsBox {
+    padding: 14px 14px;
+  }
+
+  .reasonsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 12px 10px;
+  }
+
+  .suggestionCard {
+    padding: 14px 12px;
+    gap: 12px;
+  }
+
+  .ticketSide {
+    padding: 12px 12px;
+  }
+
+  .ticketSideHeader {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .ticketTitle {
+    overflow-wrap: anywhere;
+  }
+
+  .reasonsBox {
+    padding: 12px 10px;
+    gap: 10px;
+  }
+
+  .reasonsHeader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+
+  .reasonsHeaderLeft {
+    width: 100%;
+    flex: none;
+    gap: 10px;
+  }
+
+  .reasonsTitle {
+    font-size: 0.96rem;
+  }
+
+  .reasonsSubtitle {
+    font-size: 0.8rem;
+  }
+
+  .reasonsCountBadge {
+    align-self: flex-start;
+    font-size: 0.78rem;
+    padding: 4px 10px;
+  }
+
+  .reasonsGrid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .reasonCard {
+    padding: 10px 10px;
+    gap: 8px;
+  }
+
+  .reasonTextWrap {
+    font-size: 0.86rem;
+  }
+
+  .cardActions,
+  .paginationTopBar,
+  .paginationBottomBar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .container {
+    padding: 10px 8px;
+  }
+
+  .suggestionCard {
+    padding: 12px 10px;
+  }
+
+  .reasonsBox {
+    padding: 10px 8px;
+  }
 }

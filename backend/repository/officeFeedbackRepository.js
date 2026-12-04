@@ -39,10 +39,16 @@ export const create = async (feedback) => {
 export const update = async (id, fields) => {
   const sets = [];
   const params = [];
+  const allowedCols = new Set([
+    'subject', 'message', 'rating', 'status', 'admin_response', 'response_at',
+    'response_by', 'department_id', 'department_head_id', 'assigned_to_user_id',
+  ]);
   Object.entries(fields).forEach(([key, value]) => {
-    sets.push(`${key} = ?`);
+    if (!allowedCols.has(key)) return;
+    sets.push(`\`${key}\` = ?`);
     params.push(value);
   });
+  if (!sets.length) return;
   sets.push('updated_at = NOW()');
   params.push(id);
   await pool.query(`UPDATE office_feedback SET ${sets.join(', ')} WHERE id = ?`, params);

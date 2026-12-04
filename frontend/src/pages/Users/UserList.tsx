@@ -846,6 +846,7 @@ export default function UserList() {
               <div className={styles.passwordInputWrapper}>
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   className={styles.modalPasswordInput}
                   placeholder="Enter new password (min 8 chars)"
                   value={newPassword}

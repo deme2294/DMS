@@ -19,6 +19,7 @@ import {
   UserIcon,
   ShieldCheckIcon,
   UserCircleIcon,
+  FireIcon,
 } from '@heroicons/react/24/outline';
 import styles from './CeoTickets.module.css';
 
@@ -119,8 +120,13 @@ export default function CeoTicketList() {
       {/* Single Primary Metric: Escalated to Higher Authority */}
       <div className={styles.statGrid} style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
         <div className={`${styles.statCard} ${styles.statEscalated}`} style={{ maxWidth: '340px', width: '100%', cursor: 'default', boxSizing: 'border-box' }}>
-          <div className={styles.statValue}>{totalCount}</div>
-          <div className={styles.statLabel}>Escalated to Higher Authority</div>
+          <div className={styles.statMeta}>
+            <div className={styles.statValue}>{totalCount}</div>
+            <div className={styles.statLabel}>Escalated to Higher Authority</div>
+          </div>
+          <span className={styles.statIconWrap} aria-hidden="true">
+            <FireIcon className={styles.statIcon} />
+          </span>
         </div>
       </div>
 

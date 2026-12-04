@@ -16,8 +16,17 @@ export default function UserDropdown() {
         setOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -84,9 +93,10 @@ export default function UserDropdown() {
       </button>
 
       {open && (
-        <div className={styles.menu}>
+        <div className={styles.menu} role="menu">
           <button
             type="button"
+            role="menuitem"
             className={styles.menuItem}
             onClick={() => {
               setOpen(false);

@@ -4,7 +4,10 @@
 
 .page {
   padding: 24px 32px 60px;
+  width: 100%;
   max-width: 1600px;
+  min-width: 0;
+  box-sizing: border-box;
   margin: 0 auto;
   min-height: 100vh;
   display: flex;
@@ -396,6 +399,10 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .sectionTitle {
@@ -465,8 +472,19 @@
 }
 
 /* Table Wrapper with horizontal scrolling and sticky columns */
+.mobileScrollHint {
+  display: none;
+}
+
 .gridWrapper {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
   border-radius: 14px;
   border: 1px solid var(--border-color, #e2e8f0);
   background: var(--bg-card, #ffffff);
@@ -623,6 +641,8 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
 }
 
@@ -631,6 +651,7 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .userName {
@@ -638,11 +659,19 @@
   color: var(--text-main, #0f172a);
   font-size: 0.92rem;
   letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .userHandle {
   font-size: 0.76rem;
   color: var(--text-muted, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .roleMiniBadge {
@@ -1510,8 +1539,57 @@
     padding: 18px;
   }
 
-  .sectionCard {
+  .sectionCard,
+  .section {
     padding: 16px;
+  }
+
+  .mobileScrollHint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #2563eb;
+    background: rgba(37, 99, 235, 0.08);
+    border: 1px solid rgba(37, 99, 235, 0.18);
+    padding: 4px 10px;
+    border-radius: 999px;
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  :global([data-theme="dark"]) .mobileScrollHint,
+  [data-theme='dark'] .mobileScrollHint {
+    color: #93c5fd;
+    background: rgba(37, 99, 235, 0.16);
+    border-color: rgba(96, 165, 250, 0.3);
+  }
+
+  .matrixTable {
+    min-width: max-content;
+  }
+
+  .matrixTable th:first-child,
+  .matrixTable td:first-child {
+    width: 168px;
+    min-width: 158px;
+    max-width: 175px;
+    padding: 12px 10px;
+  }
+
+  .matrixTable th:not(:first-child),
+  .matrixTable td:not(:first-child) {
+    min-width: 108px;
+    padding: 12px 10px;
+  }
+
+  .userAvatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.75rem;
+    border-radius: 9px;
   }
 
   .listControlBar {
@@ -1535,15 +1613,53 @@
     border-radius: 12px;
   }
 
-  .sectionCard {
+  .sectionCard,
+  .section {
     padding: 12px;
     border-radius: 12px;
   }
 
-  .matrixTable th,
-  .matrixTable td {
-    padding: 10px 12px;
+  .matrixTable th:first-child,
+  .matrixTable td:first-child {
+    width: 146px;
+    min-width: 138px;
+    max-width: 154px;
+    padding: 10px 8px;
+  }
+
+  .matrixTable th:not(:first-child),
+  .matrixTable td:not(:first-child) {
+    min-width: 98px;
+    padding: 10px 8px;
     font-size: 0.78rem;
+  }
+
+  .userCell {
+    gap: 8px;
+  }
+
+  .userAvatar {
+    width: 28px;
+    height: 28px;
+    font-size: 0.7rem;
+    border-radius: 8px;
+  }
+
+  .userName {
+    font-size: 0.8rem;
+  }
+
+  .userHandle {
+    font-size: 0.68rem;
+  }
+
+  .roleMiniBadge {
+    font-size: 0.62rem;
+    padding: 1px 5px;
+  }
+
+  .deptNameSub {
+    max-width: 86px;
   }
 }
 
@@ -1552,8 +1668,21 @@
     padding: 8px 4px 24px;
   }
 
-  .matrixTable th,
-  .matrixTable td {
-    padding: 8px 10px;
+  .matrixTable th:first-child,
+  .matrixTable td:first-child {
+    width: 132px;
+    min-width: 126px;
+    max-width: 138px;
+    padding: 8px 6px;
+  }
+
+  .matrixTable th:not(:first-child),
+  .matrixTable td:not(:first-child) {
+    min-width: 92px;
+    padding: 8px 6px;
+  }
+
+  .userAvatar {
+    display: none;
   }
 }

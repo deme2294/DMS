@@ -207,6 +207,13 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
   const ignoreOfferRef = useRef<Map<string, boolean>>(new Map());
   const iceConfigRef = useRef<RTCConfiguration>(getIceServers());
+  const screenNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (screenNoticeTimerRef.current) clearTimeout(screenNoticeTimerRef.current);
+    };
+  }, []);
 
   // Fetch runtime ICE/TURN configuration from backend so Kubernetes / Docker env config applies without image rebuilds
   useEffect(() => {
@@ -438,38 +445,58 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
     });
 
     const dataArray = new Uint8Array(128);
+    let lastSampleTime = 0;
+    let prevLocalSpeaking = false;
+    let prevSpeakingSet = new Set<string>();
 
-    const checkAudioLevels = () => {
-      if (localAnalyser && !isMicMuted) {
-        localAnalyser.getByteFrequencyData(dataArray);
-        let sum = 0;
-        for (let i = 0; i < dataArray.length; i++) {
-          sum += dataArray[i];
-        }
-        const avg = sum / dataArray.length;
-        setIsLocalSpeaking(avg > 15);
-      } else {
-        setIsLocalSpeaking(false);
+    const setsEqual = (a: Set<string>, b: Set<string>) => {
+      if (a.size !== b.size) return false;
+      for (const item of a) {
+        if (!b.has(item)) return false;
       }
+      return true;
+    };
 
-      const activeSpeakers = new Set<string>();
-      remoteAnalysers.forEach(({ socketId, analyser }) => {
-        analyser.getByteFrequencyData(dataArray);
-        let sum = 0;
-        for (let i = 0; i < dataArray.length; i++) {
-          sum += dataArray[i];
+    const checkAudioLevels = (now: number) => {
+      // Sample audio meters at ~8Hz instead of forcing React re-renders 60 times/sec
+      if (now - lastSampleTime >= 120) {
+        lastSampleTime = now;
+
+        let localSpeaking = false;
+        if (localAnalyser && !isMicMuted) {
+          localAnalyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            sum += dataArray[i];
+          }
+          localSpeaking = sum / dataArray.length > 15;
         }
-        const avg = sum / dataArray.length;
-        if (avg > 15) {
-          activeSpeakers.add(socketId);
+        if (localSpeaking !== prevLocalSpeaking) {
+          prevLocalSpeaking = localSpeaking;
+          setIsLocalSpeaking(localSpeaking);
         }
-      });
-      setSpeakingPeers(activeSpeakers);
+
+        const activeSpeakers = new Set<string>();
+        remoteAnalysers.forEach(({ socketId, analyser }) => {
+          analyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            sum += dataArray[i];
+          }
+          if (sum / dataArray.length > 15) {
+            activeSpeakers.add(socketId);
+          }
+        });
+        if (!setsEqual(activeSpeakers, prevSpeakingSet)) {
+          prevSpeakingSet = activeSpeakers;
+          setSpeakingPeers(activeSpeakers);
+        }
+      }
 
       animId = requestAnimationFrame(checkAudioLevels);
     };
 
-    checkAudioLevels();
+    animId = requestAnimationFrame(checkAudioLevels);
 
     return () => {
       cancelAnimationFrame(animId);
@@ -1039,7 +1066,8 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
         } catch (err1: any) {
           if (err1.name === 'NotAllowedError') {
             setScreenNotice('Screen sharing prompt was dismissed. Click "Share Screen" again whenever you are ready.');
-            setTimeout(() => setScreenNotice(null), 5000);
+            if (screenNoticeTimerRef.current) clearTimeout(screenNoticeTimerRef.current);
+            screenNoticeTimerRef.current = setTimeout(() => setScreenNotice(null), 5000);
             return;
           }
           stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
@@ -1108,7 +1136,8 @@ export const InAppVideoConference: React.FC<InAppVideoConferenceProps> = ({
       } catch (err: any) {
         if (err.name === 'NotAllowedError') {
           setScreenNotice('Screen sharing was cancelled.');
-          setTimeout(() => setScreenNotice(null), 5000);
+          if (screenNoticeTimerRef.current) clearTimeout(screenNoticeTimerRef.current);
+          screenNoticeTimerRef.current = setTimeout(() => setScreenNotice(null), 5000);
         } else {
           console.warn('[InAppVideo] Screen share error:', err);
           setMediaError('Could not start screen sharing: ' + (err.message || 'Permission denied'));

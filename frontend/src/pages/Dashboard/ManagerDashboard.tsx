@@ -70,8 +70,18 @@ export default function ManagerDashboard() {
 
   if (error || !data) {
     return (
-      <div style={{ padding: '24px', background: '#fef2f2', color: '#b91c1c', borderRadius: '14px', border: '1px solid #fecaca' }}>
-        {error || 'Unable to load department dashboard'}
+      <div
+        role="alert"
+        style={{
+          padding: '20px 24px',
+          background: 'rgba(239, 68, 68, 0.1)',
+          color: '#dc2626',
+          borderRadius: '14px',
+          border: '1px solid rgba(239, 68, 68, 0.3)',
+          fontWeight: 600,
+        }}
+      >
+        {error || 'Unable to load your department dashboard right now. Please refresh and try again.'}
       </div>
     );
   }

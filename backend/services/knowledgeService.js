@@ -29,7 +29,13 @@ const getUserDepartments = async (user) => {
 };
 
 const getUserById = async (userId) => {
-  const [rows] = await pool.query('SELECT id, first_name, last_name, email, role FROM users WHERE id = ? LIMIT 1', [userId]);
+  const [rows] = await pool.query(
+    `SELECT u.id, u.first_name, u.last_name, u.email, r.name AS role
+     FROM users u
+     LEFT JOIN roles r ON r.id = u.role_id
+     WHERE u.id = ? LIMIT 1`,
+    [userId]
+  );
   return rows[0] || null;
 };
 

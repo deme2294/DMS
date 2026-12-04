@@ -37,7 +37,7 @@ const knowledgePaths: Record<string, string> = {
   manager: '/manager/knowledge',
   staff: '/staff/knowledge',
   tenant: '/tenant/knowledge',
-  ceo: '/admin/knowledge',
+  ceo: '/ceo/dashboard',
 };
 
 const feedbackPaths: Record<string, string> = {
@@ -45,7 +45,7 @@ const feedbackPaths: Record<string, string> = {
   manager: '/admin/feedback',
   staff: '/admin/feedback',
   tenant: '/tenant/feedback',
-  ceo: '/admin/feedback',
+  ceo: '/ceo/dashboard',
 };
 
 const notificationsPaths: Record<string, string> = {
@@ -63,7 +63,7 @@ const getModuleBadge = (n: NotificationItem) => {
     Boolean(n.title && /article|knowledge|kb-|revision/i.test(n.title)) ||
     Boolean(n.message && /article|knowledge|kb-/i.test(n.message));
   if (isKnowledge) {
-    return <span style={{ background: '#e0e7ff', color: '#3730a3', fontSize: '0.72rem', fontWeight: 600, padding: '2px 7px', borderRadius: 999 }}>📚 Knowledge</span>;
+    return <span className={`${styles.moduleBadge} ${styles.badgeKnowledge}`}>📚 Knowledge</span>;
   }
   const isChat =
     n.type === 'chat' ||
@@ -71,17 +71,17 @@ const getModuleBadge = (n: NotificationItem) => {
     Boolean(n.roomId) ||
     Boolean(n.title && /\b(chat|video conference|video call|meeting invitation|screen share)\b/i.test(n.title));
   if (isChat) {
-    return <span style={{ background: '#f3e8ff', color: '#6b21a8', fontSize: '0.72rem', fontWeight: 600, padding: '2px 7px', borderRadius: 999 }}>💬 Chat</span>;
+    return <span className={`${styles.moduleBadge} ${styles.badgeChat}`}>💬 Chat</span>;
   }
   const isNotice = n.type === 'notice' || Boolean(n.noticeId) || Boolean(n.title && /notice|announcement/i.test(n.title));
   if (isNotice) {
-    return <span style={{ background: '#fef3c7', color: '#92400e', fontSize: '0.76rem', fontWeight: 700, padding: '3px 9px', borderRadius: 999, display: 'inline-flex', alignItems: 'center' }}>📢 Notice</span>;
+    return <span className={`${styles.moduleBadge} ${styles.badgeNotice}`}>📢 Notice</span>;
   }
   const isFeedback = n.type === 'feedback' || Boolean(n.title && /feedback/i.test(n.title));
   if (isFeedback) {
-    return <span style={{ background: '#fce7f3', color: '#9d174d', fontSize: '0.76rem', fontWeight: 700, padding: '3px 9px', borderRadius: 999, display: 'inline-flex', alignItems: 'center' }}>⭐ Feedback</span>;
+    return <span className={`${styles.moduleBadge} ${styles.badgeFeedback}`}>⭐ Feedback</span>;
   }
-  return <span style={{ background: '#ecfdf5', color: '#065f46', fontSize: '0.76rem', fontWeight: 700, padding: '3px 9px', borderRadius: 999, display: 'inline-flex', alignItems: 'center' }}>🎫 Ticket</span>;
+  return <span className={`${styles.moduleBadge} ${styles.badgeTicket}`}>🎫 Ticket</span>;
 };
 
 export default function NotificationCenter() {
@@ -93,15 +93,19 @@ export default function NotificationCenter() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const loadNotifications = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetchNotifications({ limit: 30, unreadOnly: true });
       const raw = Array.isArray(res.data?.data) ? res.data.data : [];
       const unreadList = raw.filter((item: NotificationItem) => !item.readAt);
       setNotifications(unreadList.length > 0 ? unreadList : raw.slice(0, 15));
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -166,8 +170,15 @@ export default function NotificationCenter() {
     const close = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) setOpen(false);
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleMarkRead = async (id: string) => {
@@ -296,8 +307,12 @@ export default function NotificationCenter() {
 
     // 6. Generic SLA Report (only if no specific ticket was associated)
     const isSla = n.type === 'sla' || Boolean(n.title && /\bsla\b/i.test(n.title));
-    if (isSla && (role === 'admin' || role === 'ceo')) {
+    if (isSla && role === 'admin') {
       navigate('/admin/sla');
+      return;
+    }
+    if (isSla && role === 'ceo') {
+      navigate('/ceo/analytics');
       return;
     }
 
@@ -308,6 +323,7 @@ export default function NotificationCenter() {
   return (
     <div className={styles.wrapper} ref={dropdownRef}>
       <button
+        type="button"
         className={`${styles.bell} ${open ? styles.bellActive : ''}`}
         onClick={() => setOpen(!open)}
         aria-label="Notifications"
@@ -334,21 +350,34 @@ export default function NotificationCenter() {
               )}
             </div>
             {notifications.length > 0 && (
-              <button className={styles.markAll} onClick={handleMarkAllRead}>Mark all read</button>
+              <button type="button" className={styles.markAll} onClick={handleMarkAllRead}>Mark all read</button>
             )}
           </div>
 
           {loading ? (
-            <div className={styles.empty}>Loading...</div>
+            <div className={styles.empty} role="status" aria-busy="true">Loading notifications...</div>
+          ) : loadError ? (
+            <div className={styles.errorState} role="alert">
+              <span>{loadError}</span>
+              <button type="button" className={styles.retryBtn} onClick={loadNotifications}>Retry</button>
+            </div>
           ) : notifications.length === 0 ? (
-            <div className={styles.empty}>No notifications</div>
+            <div className={styles.empty}>You are all caught up. No new notifications.</div>
           ) : (
             <ul className={styles.list}>
               {notifications.map((n) => (
                 <li key={n.id} className={`${styles.item} ${!n.readAt ? styles.itemUnread : styles.itemRead}`}>
                   <div
+                    role="button"
+                    tabIndex={0}
                     className={styles.link}
                     onClick={() => handleNavigateNotification(n)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleNavigateNotification(n);
+                      }
+                    }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                       <strong style={{ margin: 0 }}>{n.title}</strong>
@@ -376,7 +405,11 @@ export default function NotificationCenter() {
             </ul>
           )}
           <div className={styles.footer}>
-            <Link to={notificationsPaths[user?.role || 'admin'] || '/admin/notifications'} className={styles.viewAll}>
+            <Link
+              to={notificationsPaths[user?.role || 'admin'] || '/admin/notifications'}
+              className={styles.viewAll}
+              onClick={() => setOpen(false)}
+            >
               View all notifications
             </Link>
           </div>

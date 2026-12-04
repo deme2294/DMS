@@ -276,7 +276,7 @@ export const getTicketChatMembers = async (req, res, next) => {
 
 export const getRegisteredContacts = async (req, res, next) => {
   try {
-    const contacts = await chatService.getRegisteredContactsForMeeting(req.user.id);
+    const contacts = await chatService.getRegisteredContactsForMeeting(req.user.id, req.user.role);
     res.status(HTTP.OK).json({ success: true, data: contacts });
   } catch (err) {
     next(err);

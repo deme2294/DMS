@@ -432,8 +432,8 @@ export const reviewByAdmin = async (
 
     // Internal message/reply to ticket log
     await pool.query(
-      `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at, updated_at)
-       VALUES (:replyId, :ticketId, :userId, :message, 'admin', NOW(), NOW())`,
+      `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at)
+       VALUES (:replyId, :ticketId, :userId, :message, 'admin', NOW())`,
       {
         replyId: uuidv4(),
         ticketId: ticket.id,
@@ -471,8 +471,8 @@ export const reviewByAdmin = async (
   // Post public update for Tenant if a tenant decision note was provided
   if (tenantDecisionNote && tenantDecisionNote.trim()) {
     await pool.query(
-      `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at, updated_at)
-       VALUES (:replyId, :ticketId, :userId, :message, 'public', NOW(), NOW())`,
+      `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at)
+       VALUES (:replyId, :ticketId, :userId, :message, 'all', NOW())`,
       {
         replyId: uuidv4(),
         ticketId: ticket.id,
@@ -630,8 +630,8 @@ export const reviewByCeo = async (
 
   // Post official Executive Directive to ticket timeline
   await pool.query(
-    `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at, updated_at)
-     VALUES (:replyId, :ticketId, :userId, :message, :visibility, NOW(), NOW())`,
+    `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at)
+     VALUES (:replyId, :ticketId, :userId, :message, :visibility, NOW())`,
     {
       replyId: uuidv4(),
       ticketId: ticket.id,
@@ -643,8 +643,8 @@ export const reviewByCeo = async (
 
   if (tenantMessage && tenantMessage.trim()) {
     await pool.query(
-      `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at, updated_at)
-       VALUES (:replyId, :ticketId, :userId, :message, 'public', NOW(), NOW())`,
+      `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at)
+       VALUES (:replyId, :ticketId, :userId, :message, 'all', NOW())`,
       {
         replyId: uuidv4(),
         ticketId: ticket.id,
@@ -714,7 +714,7 @@ export const announceExecutiveDecision = async (
   // 1. Post official public announcement to ticket timeline
   await pool.query(
     `INSERT INTO ticket_replies (id, ticket_id, user_id, message, visibility, created_at)
-     VALUES (:replyId, :ticketId, :userId, :message, 'public', NOW())`,
+     VALUES (:replyId, :ticketId, :userId, :message, 'all', NOW())`,
     {
       replyId: uuidv4(),
       ticketId: ticket.id,

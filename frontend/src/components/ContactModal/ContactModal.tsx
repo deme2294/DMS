@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Modal from '../Modal/Modal';
 import { sendDirectEmail } from '../../api/userApi';
 import { useAuth } from '../../context/AuthContext';
@@ -41,10 +41,19 @@ export default function ContactModal({ open, onClose, target, defaultSubject = '
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [statusFeedback, setStatusFeedback] = useState<{
     type: 'success' | 'warning' | 'error';
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -61,7 +70,11 @@ export default function ContactModal({ open, onClose, target, defaultSubject = '
     try {
       await navigator.clipboard.writeText(target.email);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopied(false);
+      }, 2000);
     } catch {
       // Ignore clipboard fallback
     }
@@ -97,19 +110,21 @@ export default function ContactModal({ open, onClose, target, defaultSubject = '
       if (res.data?.data?.simulated) {
         setStatusFeedback({
           type: 'warning',
-          text: res.data?.message || 'Email registered in development environment. (For live delivery to inboxes, Google requires a 16-character App Password).',
+          text: res.data?.message || 'Your message was logged in preview mode because outbound email delivery is disabled in this environment.',
         });
       } else {
         setStatusFeedback({
           type: 'success',
-          text: `Email successfully dispatched to ${target.email}!`,
+          text: `Your message has been sent to ${target.email}.`,
         });
-        setTimeout(() => {
+        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = setTimeout(() => {
+          closeTimerRef.current = null;
           onClose();
         }, 2200);
       }
     } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || 'Failed to dispatch email';
+      const errMsg = err.response?.data?.message || 'Unable to send your email right now. Please try again.';
       setStatusFeedback({
         type: 'error',
         text: errMsg,
@@ -168,7 +183,7 @@ export default function ContactModal({ open, onClose, target, defaultSubject = '
             </span>
             <div className={styles.metaValue}>
               <span className={styles.senderPill}>
-                <span>{currentUser?.email || 'demshuterefe94@gmail.com'}</span>
+                <span>{currentUser?.email || 'Help Desk Portal'}</span>
                 <span style={{ opacity: 0.8, fontSize: '0.75rem' }}>
                   ({currentUser?.role === 'admin' ? 'DMS Administrator' : currentUser?.role === 'manager' ? 'Department Manager' : 'Help Desk'})
                 </span>

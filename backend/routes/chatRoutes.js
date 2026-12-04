@@ -4,6 +4,7 @@ import * as chatController from '../controllers/chatController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 import { validate, idParam } from '../middleware/validationMiddleware.js';
 import { uploadChatAttachment } from '../config/multer.js';
+import { handleUploadError } from '../middleware/uploadMiddleware.js';
 
 const router = Router();
 
@@ -182,6 +183,7 @@ const chatUploadMiddleware = uploadChatAttachment.fields([
 router.post(
   '/attachment',
   chatUploadMiddleware,
+  handleUploadError,
   chatController.uploadAttachment
 );
 
@@ -189,6 +191,7 @@ router.post(
 router.post(
   '/upload',
   chatUploadMiddleware,
+  handleUploadError,
   chatController.uploadAttachment
 );
 

@@ -147,6 +147,102 @@ export default function FeedbackList() {
     ? 'Tasks and feedback items assigned to you for investigation and resolution.'
     : 'Manage tenant feedback, direct improvements to departments, and track resolutions.';
 
+  // Tenant-visible columns only (no internal routing info)
+  const tenantColumns = [
+    {
+      key: 'id' as keyof Feedback,
+      label: 'ID',
+      render: (row: Feedback) => (
+        <span style={{ fontWeight: 600, color: '#64748b' }}>
+          #{toShortFeedbackId(row)}
+        </span>
+      ),
+    },
+    {
+      key: 'subject' as keyof Feedback,
+      label: 'Subject',
+      render: (row: Feedback) => (
+        <Link
+          to={`${base}/${toShortFeedbackId(row)}`}
+          className={styles.link}
+          style={{ fontWeight: 600 }}
+        >
+          {row.subject}
+        </Link>
+      ),
+    },
+    {
+      key: 'categoryName' as keyof Feedback,
+      label: 'Category',
+      render: (row: Feedback) =>
+        row.categoryName ? (
+          <span
+            style={{
+              background: '#eff6ff',
+              color: '#1d4ed8',
+              fontSize: '0.78rem',
+              padding: '2px 8px',
+              borderRadius: '6px',
+              fontWeight: 600,
+            }}
+          >
+            🏷️ {row.categoryName}
+          </span>
+        ) : (
+          <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>General</span>
+        ),
+    },
+    {
+      key: 'status' as keyof Feedback,
+      label: 'Status',
+      render: (row: Feedback) => (
+        <span className={`${styles.badge} ${styles[row.status]}`}>
+          {STATUS_LABELS[row.status] || row.status}
+        </span>
+      ),
+    },
+    {
+      key: 'rating' as keyof Feedback,
+      label: 'Your Rating',
+      render: (row: Feedback) =>
+        row.rating ? (
+          <span className={styles.ratingGroup}>
+            <span className={styles.ratingStarsRow} aria-label={`${row.rating} out of 5 stars`}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <span
+                  key={star}
+                  className={star <= (row.rating || 0) ? styles.starFilled : styles.starEmpty}
+                >
+                  {star <= (row.rating || 0) ? '★' : '☆'}
+                </span>
+              ))}
+            </span>
+            <span className={styles.ratingNumeric}>{row.rating}/5</span>
+          </span>
+        ) : (
+          <span className={styles.mutedText}>—</span>
+        ),
+    },
+    {
+      key: 'createdAt' as keyof Feedback,
+      label: 'Submitted',
+      render: (row: Feedback) =>
+        row.createdAt ? new Date(row.createdAt).toLocaleDateString() : '—',
+    },
+    {
+      key: 'actions' as keyof Feedback,
+      label: 'Actions',
+      render: (row: Feedback) => (
+        <Link
+          to={`${base}/${toShortFeedbackId(row)}`}
+          className={styles.linkBtn}
+        >
+          View →
+        </Link>
+      ),
+    },
+  ];
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -207,165 +303,169 @@ export default function FeedbackList() {
       <DataTable<Feedback>
         loading={loading}
         data={feedbacks}
-        columns={[
-          {
-            key: 'id',
-            label: 'ID',
-            render: (row) => (
-              <span style={{ fontWeight: 600, color: '#64748b' }}>
-                #{toShortFeedbackId(row)}
-              </span>
-            ),
-          },
-          {
-            key: 'categoryName',
-            label: 'Category / Service',
-            render: (row) => (
-              <div>
-                {row.categoryName ? (
-                  <span
-                    style={{
-                      background: '#eff6ff',
-                      color: '#1d4ed8',
-                      fontSize: '0.78rem',
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      fontWeight: 600,
-                      display: 'inline-block',
-                      marginBottom: row.serviceName ? '3px' : '0',
-                    }}
-                  >
-                    🏷️ {row.categoryName}
-                  </span>
-                ) : (
-                  <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>General</span>
-                )}
-                {row.serviceName && (
-                  <div style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 500 }}>
-                    ⚡ {row.serviceName}
-                  </div>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'tenantName',
-            label: 'Tenant',
-            render: (row) => (
-              <div>
-                <div style={{ fontWeight: 600 }}>{row.tenantName || '—'}</div>
-                {row.contactPerson && (
-                  <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{row.contactPerson}</div>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'subject',
-            label: 'Subject',
-            render: (row) => (
-              <div>
-                <Link
-                  to={`${base}/${toShortFeedbackId(row)}`}
-                  className={styles.link}
-                  style={{ fontWeight: 600 }}
-                >
-                  {row.subject}
-                </Link>
-                {row.adminDirective && (
-                  <div className={styles.directiveText}>
-                    Directive: {row.adminDirective}
-                  </div>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'departmentName',
-            label: 'Department / Head',
-            render: (row) => (
-              <div>
-                {row.departmentName ? (
-                  <span className={styles.deptName}>🏛️ {row.departmentName}</span>
-                ) : (
-                  <span className={styles.mutedText}>Unassigned</span>
-                )}
-                {row.departmentHeadName && (
-                  <div className={styles.deptHead}>
-                    Head: {row.departmentHeadName}
-                  </div>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'assignedToName',
-            label: 'Staff / Sharing',
-            render: (row) =>
-              row.assignedToName ? (
-                <span className={styles.staffSpecialist}>
-                  👤 {row.assignedToName}
-                </span>
-              ) : (
-                <span className={styles.mutedText}>Pending Staff</span>
-              ),
-          },
-          {
-            key: 'status',
-            label: 'Status',
-            render: (row) => (
-              <span className={`${styles.badge} ${styles[row.status]}`}>
-                {STATUS_LABELS[row.status] || row.status}
-              </span>
-            ),
-          },
-          {
-            key: 'rating',
-            label: 'Rating',
-            render: (row) =>
-              row.rating ? (
-                <span className={styles.ratingGroup}>
-                  <span className={styles.ratingStarsRow} aria-label={`${row.rating} out of 5 stars`}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <span
-                        key={star}
-                        className={star <= (row.rating || 0) ? styles.starFilled : styles.starEmpty}
+        columns={
+          isTenant
+            ? tenantColumns
+            : [
+                {
+                  key: 'id',
+                  label: 'ID',
+                  render: (row) => (
+                    <span style={{ fontWeight: 600, color: '#64748b' }}>
+                      #{toShortFeedbackId(row)}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'categoryName',
+                  label: 'Category / Service',
+                  render: (row) => (
+                    <div>
+                      {row.categoryName ? (
+                        <span
+                          style={{
+                            background: '#eff6ff',
+                            color: '#1d4ed8',
+                            fontSize: '0.78rem',
+                            padding: '2px 8px',
+                            borderRadius: '6px',
+                            fontWeight: 600,
+                            display: 'inline-block',
+                            marginBottom: row.serviceName ? '3px' : '0',
+                          }}
+                        >
+                          🏷️ {row.categoryName}
+                        </span>
+                      ) : (
+                        <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>General</span>
+                      )}
+                      {row.serviceName && (
+                        <div style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 500 }}>
+                          ⚡ {row.serviceName}
+                        </div>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'tenantName',
+                  label: 'Tenant',
+                  render: (row) => (
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{row.tenantName || '—'}</div>
+                      {row.contactPerson && (
+                        <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{row.contactPerson}</div>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'subject',
+                  label: 'Subject',
+                  render: (row) => (
+                    <div>
+                      <Link
+                        to={`${base}/${toShortFeedbackId(row)}`}
+                        className={styles.link}
+                        style={{ fontWeight: 600 }}
                       >
-                        {star <= (row.rating || 0) ? '★' : '☆'}
+                        {row.subject}
+                      </Link>
+                      {row.adminDirective && (
+                        <div className={styles.directiveText}>
+                          Directive: {row.adminDirective}
+                        </div>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'departmentName',
+                  label: 'Department / Head',
+                  render: (row) => (
+                    <div>
+                      {row.departmentName ? (
+                        <span className={styles.deptName}>🏛️ {row.departmentName}</span>
+                      ) : (
+                        <span className={styles.mutedText}>Unassigned</span>
+                      )}
+                      {row.departmentHeadName && (
+                        <div className={styles.deptHead}>
+                          Head: {row.departmentHeadName}
+                        </div>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'assignedToName',
+                  label: 'Staff / Sharing',
+                  render: (row) =>
+                    row.assignedToName ? (
+                      <span className={styles.staffSpecialist}>
+                        👤 {row.assignedToName}
                       </span>
-                    ))}
-                  </span>
-                  <span className={styles.ratingNumeric}>{row.rating}/5</span>
-                </span>
-              ) : (
-                <span className={styles.mutedText}>—</span>
-              ),
-          },
-          {
-            key: 'createdAt',
-            label: 'Submitted',
-            render: (row) => (row.createdAt ? new Date(row.createdAt).toLocaleDateString() : '—'),
-          },
-          {
-            key: 'actions',
-            label: 'Actions',
-            render: (row) => (
-              <div className={styles.actions}>
-                <Link
-                  to={`${base}/${toShortFeedbackId(row)}`}
-                  className={styles.linkBtn}
-                >
-                  Manage →
-                </Link>
-                {isAdminOrCeo && (
-                  <button onClick={() => setDeleteModal(row)} className={styles.danger}>
-                    Delete
-                  </button>
-                )}
-              </div>
-            ),
-          },
-        ]}
+                    ) : (
+                      <span className={styles.mutedText}>Pending Staff</span>
+                    ),
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  render: (row) => (
+                    <span className={`${styles.badge} ${styles[row.status]}`}>
+                      {STATUS_LABELS[row.status] || row.status}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'rating',
+                  label: 'Rating',
+                  render: (row) =>
+                    row.rating ? (
+                      <span className={styles.ratingGroup}>
+                        <span className={styles.ratingStarsRow} aria-label={`${row.rating} out of 5 stars`}>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <span
+                              key={star}
+                              className={star <= (row.rating || 0) ? styles.starFilled : styles.starEmpty}
+                            >
+                              {star <= (row.rating || 0) ? '★' : '☆'}
+                            </span>
+                          ))}
+                        </span>
+                        <span className={styles.ratingNumeric}>{row.rating}/5</span>
+                      </span>
+                    ) : (
+                      <span className={styles.mutedText}>—</span>
+                    ),
+                },
+                {
+                  key: 'createdAt',
+                  label: 'Submitted',
+                  render: (row) => (row.createdAt ? new Date(row.createdAt).toLocaleDateString() : '—'),
+                },
+                {
+                  key: 'actions',
+                  label: 'Actions',
+                  render: (row) => (
+                    <div className={styles.actions}>
+                      <Link
+                        to={`${base}/${toShortFeedbackId(row)}`}
+                        className={styles.linkBtn}
+                      >
+                        Manage →
+                      </Link>
+                      {isAdminOrCeo && (
+                        <button onClick={() => setDeleteModal(row)} className={styles.danger}>
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]
+        }
       />
 
       <div className={styles.pagination}>

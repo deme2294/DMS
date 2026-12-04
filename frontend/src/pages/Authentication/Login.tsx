@@ -377,7 +377,6 @@ export default function Login() {
                       className="login-eye-btn"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                       title={showPassword ? 'Hide password' : 'Show password'}
-                      tabIndex={-1}
                     >
                       {showPassword ? (
                         <EyeSlashIcon style={{ width: 19, height: 19, pointerEvents: 'none' }} />

@@ -51,6 +51,7 @@ export default function TrackTicket() {
               <MagnifyingGlassIcon className={styles.inputIcon} />
               <input
                 className={styles.input}
+                aria-label="Ticket tracking number"
                 placeholder="e.g. TRK-2024-XXXX"
                 value={trackNumber}
                 onChange={(e) => setTrackNumber(e.target.value)}
@@ -130,7 +131,7 @@ export default function TrackTicket() {
                 <span className={styles.infoLabel}>Department</span>
                 <span className={styles.infoValue}>{result.departmentName || '—'}</span>
               </div>
-              <div className={styles.infoItem} style={{ gridColumn: 'span 2' }}>
+              <div className={`${styles.infoItem} ${styles.infoItemWide}`}>
                 <span className={styles.infoLabel}>Last Updated</span>
                 <span className={styles.infoValue}>
                   {result.updatedAt ? new Date(result.updatedAt).toLocaleString() : '—'}

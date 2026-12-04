@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import * as noticeRepo from '../repository/noticeRepository.js';
 import * as userRepo from '../repository/userRepository.js';
+import * as tenantRepo from '../repository/tenantRepository.js';
 import * as notificationService from './notificationService.js';
 import * as departmentService from './departmentService.js';
 import * as auditService from './auditService.js';
@@ -29,23 +30,26 @@ export const getNextNoticeId = async () => {
 
 const isPublished = (status) => status === 'published';
 
-/**
- * Resolve the audience for a notice and persist recipient rows, then notify
- * every recipient via in-app notification + email.
- */
-export const publishNotice = async (notice) => {
+const resolveNoticeTenantId = async (targetAudience, rawTenantId) => {
+  if (targetAudience !== 'tenant' || !rawTenantId) return null;
+  const tenant = await tenantRepo.findById(rawTenantId);
+  if (!tenant) {
+    throw Object.assign(new Error('Selected tenant organization was not found'), { statusCode: 404 });
+  }
+  return tenant.id;
+};
+
+const resolveAudienceRecipients = async (notice) => {
   const audience = notice.targetAudience || notice.target_audience || 'all';
   const departmentId = notice.departmentId || notice.department_id || null;
+  const tenantId = notice.tenantId || notice.tenant_id || null;
   const assignedTo = notice.assignedTo || notice.assigned_to || null;
-
-  let recipients = [];
 
   if (assignedTo) {
     const assignedUser = await userRepo.findById(assignedTo);
-    if (assignedUser) {
-      recipients = [assignedUser];
-    }
-  } else if (audience === 'department' && departmentId) {
+    return assignedUser ? [assignedUser] : [];
+  }
+  if (audience === 'department' && departmentId) {
     const [deptUsers] = await pool.query(
       `SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.username, r.name AS role
        FROM users u
@@ -56,14 +60,14 @@ export const publishNotice = async (notice) => {
        ORDER BY u.first_name ASC`,
       [departmentId, departmentId]
     );
-    recipients = deptUsers;
-  } else if (audience === 'staff') {
-    if (departmentId) {
-      recipients = await noticeRepo.getStaffInDepartment(departmentId);
-    } else {
-      recipients = await userRepo.getAudienceUsers('staff');
-    }
-  } else if (audience === 'manager') {
+    return deptUsers;
+  }
+  if (audience === 'staff') {
+    return departmentId
+      ? noticeRepo.getStaffInDepartment(departmentId)
+      : userRepo.getAudienceUsers('staff');
+  }
+  if (audience === 'manager') {
     if (departmentId) {
       const [mgrUsers] = await pool.query(
         `SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.username, r.name AS role
@@ -74,16 +78,27 @@ export const publishNotice = async (notice) => {
          WHERE (ud.department_id = ? OR d.id = ?) AND r.name = 'manager' AND u.status = 'active'`,
         [departmentId, departmentId]
       );
-      recipients = mgrUsers;
-    } else {
-      recipients = await userRepo.getAudienceUsers('manager');
+      return mgrUsers;
     }
-  } else if (audience === 'all') {
-    recipients = await userRepo.getAudienceUsers('all');
-  } else {
-    recipients = await userRepo.getAudienceUsers(audience);
+    return userRepo.getAudienceUsers('manager');
   }
+  if (audience === 'tenant') {
+    return tenantId
+      ? noticeRepo.getTenantUsers(tenantId)
+      : userRepo.getAudienceUsers('tenant');
+  }
+  if (audience === 'all') {
+    return userRepo.getAudienceUsers('all');
+  }
+  return userRepo.getAudienceUsers(audience);
+};
 
+/**
+ * Resolve the audience for a notice and persist recipient rows, then notify
+ * every recipient via in-app notification + email.
+ */
+export const publishNotice = async (notice) => {
+  const recipients = await resolveAudienceRecipients(notice);
   const userIds = recipients.map((r) => r.id);
 
   await pool.query(
@@ -175,6 +190,7 @@ export const createNotice = async (data, userId, userRole = 'admin') => {
   }
 
   const isPub = isPublished(data.status || 'draft');
+  const tenantId = await resolveNoticeTenantId(data.targetAudience || 'all', data.tenantId);
   const noticeId = await getNextNoticeId();
   const notice = {
     id: noticeId,
@@ -187,6 +203,7 @@ export const createNotice = async (data, userId, userRole = 'admin') => {
     status: data.status || 'draft',
     targetAudience: data.targetAudience || 'all',
     departmentId,
+    tenantId,
     assignedTo: data.assignedTo || null,
     assignedBy: data.assignedTo ? userId : null,
     creatorRole: userRole,
@@ -268,7 +285,7 @@ export const updateNotice = async (id, data, updaterId = null, updaterRole = nul
 
   const allowed = [
     'title', 'description', 'image', 'attachment', 'attachmentName',
-    'priority', 'status', 'targetAudience', 'departmentId',
+    'priority', 'status', 'targetAudience', 'departmentId', 'tenantId',
     'assignedTo', 'assignedBy', 'creatorRole', 'expiresAt',
     'publishedAt', 'published_at'
   ];
@@ -276,6 +293,12 @@ export const updateNotice = async (id, data, updaterId = null, updaterRole = nul
   Object.keys(data).forEach((key) => {
     if (allowed.includes(key)) updateData[key] = data[key];
   });
+
+  if (effectiveAudience !== 'tenant') {
+    updateData.tenantId = null;
+  } else if (data.tenantId !== undefined) {
+    updateData.tenantId = await resolveNoticeTenantId(effectiveAudience, data.tenantId);
+  }
 
   if (data.assignedTo && data.assignedTo !== existing.assigned_to && updaterId) {
     updateData.assignedBy = updaterId;
@@ -289,6 +312,7 @@ export const updateNotice = async (id, data, updaterId = null, updaterRole = nul
   const audienceOrDeptChanged = (
     (updateData.targetAudience && updateData.targetAudience !== existing.target_audience) ||
     (updateData.departmentId !== undefined && updateData.departmentId !== existing.department_id) ||
+    (updateData.tenantId !== undefined && updateData.tenantId !== existing.tenant_id) ||
     (updateData.assignedTo !== undefined && updateData.assignedTo !== existing.assigned_to)
   );
 
@@ -311,8 +335,11 @@ export const updateNotice = async (id, data, updaterId = null, updaterRole = nul
 
   const updated = await noticeRepo.findById(id);
 
-  // Notify recipients if newly published or if audience/department updated on a published notice
+  // Notify recipients if newly published or if audience/department/tenant updated on a published notice
   if ((!wasPublished && willBePublished) || (willBePublished && audienceOrDeptChanged)) {
+    if (willBePublished && audienceOrDeptChanged) {
+      await noticeRepo.clearRecipients(id);
+    }
     await publishNotice(updated);
   }
   return updated;
@@ -553,6 +580,7 @@ export const createTargetedNotice = async (data, creatorId, creatorRole) => {
     }
   }
 
+  const tenantId = await resolveNoticeTenantId(data.targetAudience || 'staff', data.tenantId);
   const nextId = await getNextNoticeId();
   const notice = {
     id: nextId,
@@ -565,6 +593,7 @@ export const createTargetedNotice = async (data, creatorId, creatorRole) => {
     status: data.status || 'published',
     targetAudience: data.targetAudience || 'staff',
     departmentId,
+    tenantId,
     assignedTo,
     assignedBy: assignedTo ? creatorId : null,
     expiresAt: data.expiresAt || null,
@@ -586,73 +615,7 @@ export const createTargetedNotice = async (data, creatorId, creatorRole) => {
  * Publish a targeted notice - resolve recipients based on target audience
  */
 const publishTargetedNotice = async (notice) => {
-  let recipients = [];
-
-  if (notice.assignedTo) {
-    // Specific assignment - only notify that user
-    const assignedUser = await userRepo.findById(notice.assignedTo);
-    if (assignedUser) {
-      recipients = [assignedUser];
-    }
-  } else if (notice.targetAudience === 'department' && notice.departmentId) {
-    // Department-specific - get all users in that department
-    const [deptUsers] = await pool.query(
-      `SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.username, r.name AS role
-       FROM users u
-       JOIN roles r ON r.id = u.role_id
-       LEFT JOIN user_departments ud ON ud.user_id = u.id
-       LEFT JOIN departments d ON d.head_user_id = u.id
-       WHERE (ud.department_id = ? OR d.id = ?) AND u.status = 'active'
-       ORDER BY u.first_name ASC`,
-      [notice.departmentId, notice.departmentId]
-    );
-    recipients = deptUsers;
-  } else if (notice.targetAudience === 'staff') {
-    if (notice.departmentId) {
-      recipients = await noticeRepo.getStaffInDepartment(notice.departmentId);
-    } else {
-      recipients = await userRepo.getAudienceUsers('staff');
-    }
-  } else if (notice.targetAudience === 'manager') {
-    if (notice.departmentId) {
-      const [mgrUsers] = await pool.query(
-        `SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.username, r.name AS role
-         FROM users u
-         JOIN roles r ON r.id = u.role_id
-         LEFT JOIN user_departments ud ON ud.user_id = u.id
-         LEFT JOIN departments d ON d.head_user_id = u.id
-         WHERE (ud.department_id = ? OR d.id = ?) AND r.name = 'manager' AND u.status = 'active'`,
-        [notice.departmentId, notice.departmentId]
-      );
-      recipients = mgrUsers;
-    } else {
-      recipients = await userRepo.getAudienceUsers('manager');
-    }
-  } else if (notice.targetAudience === 'admin') {
-    recipients = await userRepo.getAudienceUsers('admin');
-  } else if (notice.targetAudience === 'ceo') {
-    recipients = await userRepo.getAudienceUsers('ceo');
-  } else if (notice.targetAudience === 'all') {
-    // All users
-    recipients = await userRepo.getAudienceUsers('all');
-  } else {
-    // Specific role
-    recipients = await userRepo.getAudienceUsers(notice.targetAudience);
-  }
-
-  const userIds = recipients.map((r) => r.id);
-  
-  await pool.query(
-    `UPDATE notices SET published_at = COALESCE(published_at, NOW()) WHERE id = ?`,
-    [notice.id]
-  );
-
-  if (userIds.length > 0) {
-    await noticeRepo.addRecipients(notice.id, userIds);
-    await notificationService.notifyNoticePublished(notice, recipients);
-  }
-
-  return userIds.length;
+  return publishNotice(notice);
 };
 
 /**
@@ -751,7 +714,7 @@ export const updateTargetedNotice = async (id, data, updaterId, updaterRole) => 
 
   const allowed = [
     'title', 'description', 'image', 'attachment', 'attachmentName',
-    'priority', 'status', 'targetAudience', 'departmentId',
+    'priority', 'status', 'targetAudience', 'departmentId', 'tenantId',
     'assignedTo', 'assignedBy', 'expiresAt',
     'publishedAt', 'published_at'
   ];
@@ -760,6 +723,12 @@ export const updateTargetedNotice = async (id, data, updaterId, updaterRole) => 
   Object.keys(data).forEach((key) => {
     if (allowed.includes(key)) updateData[key] = data[key];
   });
+
+  if (effectiveAudience !== 'tenant') {
+    updateData.tenantId = null;
+  } else if (data.tenantId !== undefined) {
+    updateData.tenantId = await resolveNoticeTenantId(effectiveAudience, data.tenantId);
+  }
 
   // Track assignment changes
   if (data.assignedTo && data.assignedTo !== existing.assigned_to) {

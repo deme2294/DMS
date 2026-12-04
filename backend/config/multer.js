@@ -43,9 +43,20 @@ const ticketStorage = multer.diskStorage({
   },
 });
 
+const BLOCKED_UPLOAD_EXTS = /\.(html?|svg|js|mjs|cjs|php|phtml|exe|dll|bat|cmd|sh|ps1|vbs|jar|scr)$/i;
+
+const safeAttachmentFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (BLOCKED_UPLOAD_EXTS.test(ext) || file.mimetype === 'image/svg+xml' || file.mimetype === 'text/html') {
+    return cb(new Error('File type is not permitted for security reasons'), false);
+  }
+  cb(null, true);
+};
+
 export const uploadTicketAttachment = multer({
   storage: ticketStorage,
   limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: safeAttachmentFilter,
 });
 
 const officeStorage = multer.diskStorage({
@@ -63,6 +74,7 @@ const officeStorage = multer.diskStorage({
 export const uploadOfficeAttachment = multer({
   storage: officeStorage,
   limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: safeAttachmentFilter,
 });
 
 // Chat file upload
@@ -79,7 +91,7 @@ const chatStorage = multer.diskStorage({
 });
 
 const chatFileFilter = (req, file, cb) => {
-  const isImage = (file.mimetype || '').startsWith('image/');
+  const isSafeImage = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp'].includes(file.mimetype);
   const allowedMimes = [
     'application/pdf',
     'application/msword',
@@ -96,12 +108,12 @@ const chatFileFilter = (req, file, cb) => {
     'text/csv',
     'application/json',
   ];
-  const allowedExts = /\.(jpe?g|png|webp|gif|bmp|svg|pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv|zip|rar|7z)$/i;
+  const allowedExts = /\.(jpe?g|png|webp|gif|bmp|pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv|zip|rar|7z)$/i;
 
-  if (isImage || allowedMimes.includes(file.mimetype) || allowedExts.test(file.originalname)) {
+  if (!BLOCKED_UPLOAD_EXTS.test(file.originalname || '') && (isSafeImage || allowedMimes.includes(file.mimetype) || allowedExts.test(file.originalname))) {
     cb(null, true);
   } else {
-    cb(new Error('File type not allowed. Supported formats: Images, Screenshots, PDF, Word, Excel, PPT, TXT, CSV, ZIP'), false);
+    cb(new Error('File type not allowed. Supported formats: Images (PNG, JPG, WEBP, GIF), PDF, Word, Excel, PPT, TXT, CSV, ZIP'), false);
   }
 };
 

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   CheckCircleIcon,
@@ -43,12 +43,27 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const location = useLocation();
   const recentAlertsRef = useRef<Map<string, number>>(new Map());
+  const alertTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  const dismissAlert = useCallback((id: string) => {
+  useEffect(() => {
+    return () => {
+      alertTimersRef.current.forEach((timer) => clearTimeout(timer));
+      alertTimersRef.current.clear();
+    };
+  }, []);
+
+  const dismissAlert = React.useCallback((id: string) => {
+    const timer = alertTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      alertTimersRef.current.delete(id);
+    }
     setAlerts((prev) => prev.filter((a) => a.id !== id));
   }, []);
 
-  const clearAlerts = useCallback(() => {
+  const clearAlerts = React.useCallback(() => {
+    alertTimersRef.current.forEach((timer) => clearTimeout(timer));
+    alertTimersRef.current.clear();
     setAlerts([]);
   }, []);
 
@@ -98,9 +113,11 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (duration > 0) {
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+          alertTimersRef.current.delete(id);
           dismissAlert(id);
         }, duration);
+        alertTimersRef.current.set(id, timer);
       }
 
       return id;
@@ -179,19 +196,22 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const contextValue = useMemo(
+    () => ({
+      alerts,
+      showAlert,
+      showSuccess,
+      showError,
+      showWarning,
+      showInfo,
+      dismissAlert,
+      clearAlerts,
+    }),
+    [alerts, showAlert, showSuccess, showError, showWarning, showInfo, dismissAlert, clearAlerts]
+  );
+
   return (
-    <AlertContext.Provider
-      value={{
-        alerts,
-        showAlert,
-        showSuccess,
-        showError,
-        showWarning,
-        showInfo,
-        dismissAlert,
-        clearAlerts,
-      }}
-    >
+    <AlertContext.Provider value={contextValue}>
       {children}
       <div className={styles.container} role="region" aria-label="Notifications">
         {alerts.map((alert) => (

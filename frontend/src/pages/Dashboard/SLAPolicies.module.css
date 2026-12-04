@@ -831,6 +831,28 @@
   animation: slaSlideDown .3s ease-out;
 }
 
+.toastError {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #dc2626;
+  padding: 13px 18px;
+  border-radius: var(--sla-radius-sm);
+  margin-bottom: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--sla-shadow-xs);
+  animation: slaSlideDown .3s ease-out;
+}
+
+:global([data-theme='dark']) .toastError {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+
 @keyframes slaSlideDown {
   from { opacity: 0; transform: translateY(-10px); }
   to   { opacity: 1; transform: translateY(0); }

@@ -450,3 +450,50 @@
     height: 42px;
   }
 }
+
+.moduleBadge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.badgeKnowledge { background: #e0e7ff; color: #3730a3; }
+.badgeChat { background: #f3e8ff; color: #6b21a8; }
+.badgeNotice { background: #fef3c7; color: #92400e; }
+.badgeFeedback { background: #fce7f3; color: #9d174d; }
+.badgeTicket { background: #ecfdf5; color: #065f46; }
+
+:global([data-theme='dark']) .badgeKnowledge { background: rgba(99, 102, 241, 0.25); color: #c7d2fe; }
+:global([data-theme='dark']) .badgeChat { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }
+:global([data-theme='dark']) .badgeNotice { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+:global([data-theme='dark']) .badgeFeedback { background: rgba(236, 72, 153, 0.22); color: #fbcfe8; }
+:global([data-theme='dark']) .badgeTicket { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; }
+
+.errorState {
+  padding: 20px;
+  text-align: center;
+  color: #dc2626;
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+:global([data-theme='dark']) .errorState {
+  color: #fca5a5;
+}
+
+.retryBtn {
+  padding: 5px 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, param, query } from 'express-validator';
 import * as feedbackController from '../controllers/feedbackController.js';
 import { authenticate, optionalAuthenticate } from '../middleware/authMiddleware.js';
-import { authorize } from '../middleware/roleMiddleware.js';
+import { authorize, requireRole } from '../middleware/roleMiddleware.js';
 import { validate, idParam } from '../middleware/validationMiddleware.js';
 
 const router = Router();
@@ -42,9 +42,9 @@ router.post(
   feedbackController.createFeedback
 );
 
-// Detailed feedback views and updates (supports optionalAuthenticate for read endpoints)
-router.get('/:id', optionalAuthenticate, [idParam(), validate], feedbackController.getFeedbackById);
-router.get('/:id/replies', optionalAuthenticate, [idParam(), validate], feedbackController.getReplies);
+// Detailed feedback views and updates require authentication & ownership/role checks
+router.get('/:id', authenticate, [idParam(), validate], feedbackController.getFeedbackById);
+router.get('/:id/replies', authenticate, [idParam(), validate], feedbackController.getReplies);
 
 router.put('/:id', authenticate, authorize('feedback.update'), [idParam(), validate], feedbackController.updateFeedback);
 router.delete('/:id', authenticate, authorize('feedback.delete'), [idParam(), validate], feedbackController.deleteFeedback);
@@ -65,7 +65,7 @@ router.post('/:id/ai-response', authenticate, authorize('feedback.update'), [idP
 router.patch(
   '/:id/assign-department',
   authenticate,
-  authorize('feedback.update'),
+  requireRole('admin', 'ceo'),
   [
     idParam(),
     body('targetType').optional().isIn(['department', 'user']),
@@ -80,7 +80,7 @@ router.patch(
 router.patch(
   '/:id/assign-staff',
   authenticate,
-  authorize('feedback.update'),
+  requireRole('admin', 'ceo', 'manager'),
   [
     idParam(),
     body('assignmentScope').optional({ values: 'falsy' }).isIn(['department_general', 'specific_staff']),

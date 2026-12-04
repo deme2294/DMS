@@ -1,4 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import * as ticketRepo from '../repository/ticketRepository.js';
 import * as operationalRepo from '../repository/operationalEscalationRepository.js';
 import * as collaboratorRepo from '../repository/collaboratorRepository.js';
@@ -2332,8 +2335,12 @@ export const approveResolution = async (user, id, notes, meta = {}, feedbackData
       operational_escalation_status: 'resolved',
     };
     if (isDirect) {
+      const slaAchieved = ticket.due_date ? now <= new Date(ticket.due_date) : true;
       updateFields.resolved_at = now;
       updateFields.tenant_confirmation_status = 'pending';
+      if (ticket.due_date) updateFields.is_overdue = slaAchieved ? 0 : 1;
+      updateFields.sla_achieved = slaAchieved ? 1 : 0;
+      updateFields.sla_status = slaAchieved ? 'completed_successfully' : 'resolution_breached';
     }
     await ticketRepo.update(id, updateFields);
     await pool.query(
@@ -2545,8 +2552,12 @@ export const markResolved = async (user, id, notes, meta = {}) => {
       operational_escalation_status: 'resolved',
     };
     if (isDirect) {
+      const slaAchieved = ticket.due_date ? now <= new Date(ticket.due_date) : true;
       updateFields.resolved_at = now;
       updateFields.tenant_confirmation_status = 'pending';
+      if (ticket.due_date) updateFields.is_overdue = slaAchieved ? 0 : 1;
+      updateFields.sla_achieved = slaAchieved ? 1 : 0;
+      updateFields.sla_status = slaAchieved ? 'completed_successfully' : 'resolution_breached';
     }
     await ticketRepo.update(id, updateFields);
     await pool.query(
@@ -2719,15 +2730,69 @@ export const addAttachments = async (user, id, files = [], comment = null, meta 
   const cleanComment = typeof comment === 'string' && comment.trim() ? comment.trim() : null;
   for (const file of files) {
     await ticketRepo.addAttachment({
-      id: uuidv4(), ticketId: id, fileName: file.originalname,
+      id: uuidv4(), ticketId: ticket.id, fileName: file.originalname,
       originalName: file.originalname, fileSize: file.size || 0,
       filePath: `/uploads/tickets/${file.filename}`, mimeType: file.mimetype, uploadedBy: user.id,
       comment: cleanComment,
     });
   }
   const reasonText = cleanComment ? `Uploaded ${files.length} file(s) — Reason: "${cleanComment}"` : `Uploaded ${files.length} file(s)`;
-  await logStatus(id, ticket.status, ticket.status, user, reasonText, meta);
-  return getTicket(user, id);
+  await logStatus(ticket.id, ticket.status, ticket.status, user, reasonText, meta);
+  return getTicket(user, ticket.id);
+};
+
+export const updateAttachment = async (user, id, attachmentId, comment = null, meta = {}) => {
+  if (user.role === 'ceo') {
+    throw Object.assign(new Error('Executive Officers cannot modify operational ticket attachments.'), { statusCode: 403 });
+  }
+  const ticket = (await ticketRepo.findById(id)) || (await ticketRepo.findByIdOrRef(id));
+  if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
+  if (!(await canAccessTicket(user, ticket))) throw Object.assign(new Error('Access denied'), { statusCode: 403 });
+
+  const attachment = await ticketRepo.findAttachmentById(attachmentId);
+  if (!attachment || attachment.ticket_id !== ticket.id) {
+    throw Object.assign(new Error('Attachment not found'), { statusCode: 404 });
+  }
+  if (user.role !== 'admin' && attachment.uploaded_by !== user.id) {
+    throw Object.assign(new Error('You can only edit notes on files you uploaded'), { statusCode: 403 });
+  }
+
+  const cleanComment = typeof comment === 'string' && comment.trim() ? comment.trim() : null;
+  await ticketRepo.updateAttachmentComment(attachment.id, cleanComment);
+  await logStatus(ticket.id, ticket.status, ticket.status, user, `Updated attachment note (${attachment.original_name})`, meta);
+  return getTicket(user, ticket.id);
+};
+
+export const removeAttachment = async (user, id, attachmentId, meta = {}) => {
+  if (user.role === 'ceo') {
+    throw Object.assign(new Error('Executive Officers cannot delete operational ticket attachments.'), { statusCode: 403 });
+  }
+  const ticket = (await ticketRepo.findById(id)) || (await ticketRepo.findByIdOrRef(id));
+  if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
+  if (!(await canAccessTicket(user, ticket))) throw Object.assign(new Error('Access denied'), { statusCode: 403 });
+
+  const attachment = await ticketRepo.findAttachmentById(attachmentId);
+  if (!attachment || attachment.ticket_id !== ticket.id) {
+    throw Object.assign(new Error('Attachment not found'), { statusCode: 404 });
+  }
+  if (user.role !== 'admin' && attachment.uploaded_by !== user.id) {
+    throw Object.assign(new Error('You can only delete files you uploaded'), { statusCode: 403 });
+  }
+
+  await ticketRepo.deleteAttachment(attachment.id, ticket.id);
+
+  if (attachment.file_path && typeof attachment.file_path === 'string' && attachment.file_path.startsWith('/uploads/')) {
+    const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const relPath = attachment.file_path.replace(/^\/+/, '');
+    const fullPath = path.resolve(backendDir, relPath);
+    const uploadsRoot = path.resolve(backendDir, 'uploads');
+    if (fullPath.startsWith(uploadsRoot) && fs.existsSync(fullPath)) {
+      fs.unlink(fullPath, () => {});
+    }
+  }
+
+  await logStatus(ticket.id, ticket.status, ticket.status, user, `Deleted attachment "${attachment.original_name}"`, meta);
+  return getTicket(user, ticket.id);
 };
 
 export const getCategories = async () => ticketRepo.getCategories();
@@ -2920,12 +2985,16 @@ export const addReply = async (user, ticketId, message, visibility = 'all', atta
 
   // Track response SLA satisfaction when staff/manager/admin responds to user
   if (!isInternal && ['admin', 'manager', 'staff'].includes(user.role)) {
+    const now = new Date();
+    const responseUpdate = {};
+    if (!ticket.first_response_at) {
+      responseUpdate.first_response_at = now;
+    }
     if (ticket.response_due_date && (ticket.response_sla_breached === null || ticket.response_sla_breached === 0)) {
-      const now = new Date();
-      const breached = now > new Date(ticket.response_due_date) ? 1 : 0;
-      await ticketRepo.update(ticketId, {
-        response_sla_breached: breached,
-      }).catch(() => { });
+      responseUpdate.response_sla_breached = now > new Date(ticket.response_due_date) ? 1 : 0;
+    }
+    if (Object.keys(responseUpdate).length > 0) {
+      await ticketRepo.update(ticketId, responseUpdate).catch(() => { });
     }
   }
 

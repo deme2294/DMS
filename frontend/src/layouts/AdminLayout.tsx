@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, startTransition, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   ShieldCheckIcon,
@@ -120,13 +120,19 @@ export default function AdminLayout() {
     return localStorage.getItem('dms_sidebar_collapsed') === 'true';
   });
 
-  const toggleCollapse = () => {
-    setIsCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem('dms_sidebar_collapsed', String(next));
-      return next;
+  const toggleCollapse = useCallback(() => {
+    startTransition(() => {
+      setIsCollapsed((prev) => {
+        const next = !prev;
+        localStorage.setItem('dms_sidebar_collapsed', String(next));
+        return next;
+      });
     });
-  };
+  }, []);
+
+  const closeMobileSidebar = useCallback(() => {
+    setMobileSidebarOpen((prev) => (prev ? false : prev));
+  }, []);
 
   const currentSectionTitle = useMemo(() => {
     if (ROUTE_TITLES[location.pathname]) {
@@ -148,15 +154,13 @@ export default function AdminLayout() {
     setMobileSidebarOpen(false);
   }, [location.pathname]);
 
-  // Lock body scrolling when mobile drawer is open
+  // Lock body scrolling only when mobile drawer state requires it
   useEffect(() => {
-    if (mobileSidebarOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!mobileSidebarOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, [mobileSidebarOpen]);
 
@@ -178,7 +182,7 @@ export default function AdminLayout() {
     <div className={styles.layout}>
       <Sidebar
         isOpenMobile={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
+        onCloseMobile={closeMobileSidebar}
         isCollapsed={isCollapsed}
         onToggleCollapse={toggleCollapse}
       />
@@ -245,7 +249,15 @@ export default function AdminLayout() {
           </div>
         </header>
         <main className={`${styles.content} ${isChatPage ? styles.contentChat : ''}`}>
-          <Outlet />
+          <Suspense
+            fallback={
+              <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--text-muted, #64748b)', fontSize: '0.95rem' }}>
+                Loading view...
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

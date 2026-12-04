@@ -20,6 +20,10 @@ export const addCollaborators = async (
   const ticket = await ticketRepo.findById(ticketId);
   if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
 
+  if (!(await canAccessTicket(user, ticket))) {
+    throw Object.assign(new Error('You do not have access to record contributions on this ticket'), { statusCode: 403 });
+  }
+
   // Only manager of the department, assigned staff, or admin can assign collaborators
   const isAssignedStaff = ticket.assigned_to === user.id;
   const isAdmin = user.role === 'admin';
@@ -102,6 +106,10 @@ export const recordContribution = async (
   const ticket = await ticketRepo.findById(ticketId);
   if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
 
+  if (!(await canAccessTicket(user, ticket))) {
+    throw Object.assign(new Error('You do not have access to record contributions on this ticket'), { statusCode: 403 });
+  }
+
   if (!contributionNotes && !inPersonNotes) {
     throw Object.assign(new Error('Either contribution notes or in-person collaboration notes must be provided'), { statusCode: 400 });
   }
@@ -152,6 +160,10 @@ export const removeCollaborator = async (user, ticketId, targetUserId, meta = {}
   const ticket = await ticketRepo.findById(ticketId);
   if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
 
+  if (!(await canAccessTicket(user, ticket))) {
+    throw Object.assign(new Error('You do not have access to record contributions on this ticket'), { statusCode: 403 });
+  }
+
   const isAdmin = user.role === 'admin';
   const isAssignedStaff = ticket.assigned_to === user.id;
   let isDeptManager = false;
@@ -188,6 +200,10 @@ export const removeCollaborator = async (user, ticketId, targetUserId, meta = {}
 export const getCollaborators = async (user, ticketId) => {
   const ticket = await ticketRepo.findById(ticketId);
   if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
+
+  if (!(await canAccessTicket(user, ticket))) {
+    throw Object.assign(new Error('You do not have access to record contributions on this ticket'), { statusCode: 403 });
+  }
   if (!(await canAccessTicket(user, ticket))) {
     throw Object.assign(new Error('Access denied'), { statusCode: 403 });
   }

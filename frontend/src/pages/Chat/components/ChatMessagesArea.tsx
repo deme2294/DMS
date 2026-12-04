@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { ChatMessage, ChatRoom } from '../../../api/chatApi';
 import { buildAttachmentUrl } from '../../../utils/attachmentUtils';
 import {
@@ -57,7 +57,9 @@ const getFileMeta = (fileName: string = '') => {
   return { ext, label: 'Attachment', color: '#4b5563', bg: '#f3f4f6', border: '#e5e7eb' };
 };
 
-export const ChatMessagesArea: React.FC<ChatMessagesAreaProps> = ({
+const MESSAGE_WINDOW_STEP = 100;
+
+export const ChatMessagesArea: React.FC<ChatMessagesAreaProps> = React.memo(({
   selectedRoom,
   currentUser,
   messageGroups,
@@ -70,13 +72,49 @@ export const ChatMessagesArea: React.FC<ChatMessagesAreaProps> = ({
   participants,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState<number>(MESSAGE_WINDOW_STEP);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setVisibleLimit(MESSAGE_WINDOW_STEP);
+  }, [selectedRoom.id]);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
+
+  const { visibleGroups, hiddenCount } = useMemo(() => {
+    const total = messageGroups.reduce((sum, g) => sum + g.items.length, 0);
+    if (total <= visibleLimit) {
+      return { visibleGroups: messageGroups, hiddenCount: 0 };
+    }
+    let toSkip = total - visibleLimit;
+    const sliced: { date: string; items: ChatMessage[] }[] = [];
+    for (const group of messageGroups) {
+      if (toSkip >= group.items.length) {
+        toSkip -= group.items.length;
+        continue;
+      }
+      if (toSkip > 0) {
+        sliced.push({ date: group.date, items: group.items.slice(toSkip) });
+        toSkip = 0;
+      } else {
+        sliced.push(group);
+      }
+    }
+    return { visibleGroups: sliced, hiddenCount: total - visibleLimit };
+  }, [messageGroups, visibleLimit]);
 
   const handleCopyMessage = (id: string, text: string) => {
     if (!text) return;
     copyToClipboard(text, 'Message copied to clipboard');
     setCopiedId(id);
-    setTimeout(() => {
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => {
       setCopiedId(null);
+      copiedTimerRef.current = null;
     }, 2000);
   };
 
@@ -118,7 +156,7 @@ export const ChatMessagesArea: React.FC<ChatMessagesAreaProps> = ({
   };
   return (
     <div className={styles.messagesArea}>
-      {messageGroups.length === 0 ? (
+      {visibleGroups.length === 0 ? (
         <div className={styles.emptyMessagesArea}>
           <div className={styles.emptyMessageIconWrapper}>
             <ChatBubbleLeftRightIcon className={styles.emptyMessageSvg} />
@@ -133,7 +171,29 @@ export const ChatMessagesArea: React.FC<ChatMessagesAreaProps> = ({
           </div>
         </div>
       ) : (
-        messageGroups.map((group) => (
+        <>
+          {hiddenCount > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+              <button
+                type="button"
+                className={styles.inlineActionBtn || styles.roomDirectBtn}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: '999px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  border: '1px solid var(--border-light)',
+                  background: 'var(--bg-card)',
+                  color: 'var(--text-main)',
+                }}
+                onClick={() => setVisibleLimit((prev) => prev + MESSAGE_WINDOW_STEP)}
+              >
+                Show earlier messages ({hiddenCount} older)
+              </button>
+            </div>
+          )}
+          {visibleGroups.map((group) => (
           <div key={group.date} className={styles.dateGroup}>
             <div className={styles.dateDivider}>
               <span>{group.date}</span>
@@ -871,7 +931,8 @@ export const ChatMessagesArea: React.FC<ChatMessagesAreaProps> = ({
               );
             })}
           </div>
-        ))
+        ))}
+        </>
       )}
 
       {/* Typing Indicators */}
@@ -891,6 +952,6 @@ export const ChatMessagesArea: React.FC<ChatMessagesAreaProps> = ({
       <div ref={messagesEndRef} />
     </div>
   );
-};
+});
 
 export default ChatMessagesArea;

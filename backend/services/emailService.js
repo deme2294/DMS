@@ -51,7 +51,7 @@ const getTransporter = () => {
     const port = Number(process.env.SMTP_PORT || process.env.EMAIL_PORT || 587);
     const secure = process.env.SMTP_SECURE === 'true' || port === 465;
     const allowUnauth = process.env.SMTP_ALLOW_UNAUTH === 'true';
-    const rejectUnauthorized = process.env.SMTP_TLS_REJECT_UNAUTHORIZED === 'true';
+    const rejectUnauthorized = process.env.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false';
 
     if (!user || !pass) {
         if (!allowUnauth || !(process.env.SMTP_HOST || process.env.EMAIL_HOST)) {
@@ -87,16 +87,24 @@ const getTransporter = () => {
     return _transporter;
 };
 
+const escapeHtml = (value) =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
 /**
  * Core send function — handles real SMTP, Gmail auth requirements, and dev stubbing.
  * @param {object} options  { to, subject, html, text, from }
  */
 const sendMail = async ({ to, subject, html, text, from }) => {
     const transporter = getTransporter();
-    const fromAddress = from || process.env.EMAIL_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || 'Help Desk <demshuterefe94@gmail.com>';
+    const fromAddress = from || process.env.EMAIL_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || 'Help Desk <no-reply@helpdesk.local>';
 
-    if (!transporter) {
-        console.log(`[EMAIL STUB] To: ${to} | Subject: ${subject}`);
+    if (!transporter || !to) {
+        console.log(`[EMAIL STUB] To: ${to || '(unconfigured)'} | Subject: ${subject}`);
         if (text) console.log(`[EMAIL STUB] Body: ${text.substring(0, 200)}`);
         return {
             success: true,
@@ -131,8 +139,8 @@ const sendMail = async ({ to, subject, html, text, from }) => {
             console.warn(`    Google accounts require a 16-character 'App Password' generated from Google Account > Security > 2-Step Verification > App Passwords.`);
         }
 
-        // In dev mode, record successfully so workflows and UI tests complete without crashing
-        if (process.env.NODE_ENV === 'development' || !process.env.NODE_ENV) {
+        // In explicit development mode only, record stub status so local UI testing can proceed
+        if (process.env.NODE_ENV === 'development') {
             return {
                 success: true,
                 simulated: true,
@@ -1344,13 +1352,13 @@ export const sendMeetingInvitationEmail = async ({
  * @param {object} p { to, toName, subject, message, senderName, senderEmail }
  */
 export const sendDirectEmail = async ({ to, toName, subject, message, senderName, senderEmail }) => {
-  const formattedMessage = (message || '').replace(/\r\n|\n|\r/g, '<br/>');
-  const recipientTitle = toName ? `Dear <strong>${toName}</strong>,` : 'Hello,';
+  const formattedMessage = escapeHtml(message || '').replace(/\r\n|\n|\r/g, '<br/>');
+  const recipientTitle = toName ? `Dear <strong>${escapeHtml(toName)}</strong>,` : 'Hello,';
   const senderDisplay = senderName
-    ? `${senderName}${senderEmail ? ` &lt;${senderEmail}&gt;` : ''}`
+    ? `${escapeHtml(senderName)}${senderEmail ? ` &lt;${escapeHtml(senderEmail)}&gt;` : ''}`
     : 'Help Desk System Administration';
 
-  const html = wrap(subject || 'Message from Help Desk', `
+  const html = wrap(escapeHtml(subject || 'Message from Help Desk'), `
     <div style="font-family: inherit; color: #1e293b; line-height: 1.6;">
       <p style="margin-top: 0; font-size: 15px;">${recipientTitle}</p>
       <div style="background: #f8fafc; border-left: 4px solid #3b82f6; border-radius: 6px; padding: 18px 20px; margin: 20px 0; font-size: 14.5px; color: #1e293b; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);">
@@ -1377,7 +1385,8 @@ export const sendDirectEmail = async ({ to, toName, subject, message, senderName
  * @param {object} p { adminEmail, ticket, submitterName, submitterEmail }
  */
 export const sendNewTicketAdminAlert = async ({ adminEmail, ticket, submitterName, submitterEmail }) => {
-  const targetEmail = adminEmail || process.env.EMAIL_USER || 'demshuterefe94@gmail.com';
+  const targetEmail = adminEmail || process.env.EMAIL_ADMIN || process.env.EMAIL_USER || process.env.SMTP_USER;
+  if (!targetEmail) return;
   const refNum = ticket.reference_number || ticket.referenceNumber;
   const ticketUrl = createPortalTaskUrl(`/admin/tickets/${refNum || ticket.id}`);
 
@@ -1389,11 +1398,11 @@ export const sendNewTicketAdminAlert = async ({ adminEmail, ticket, submitterNam
       <div style="font-size: 14.5px; color: #1e293b; line-height: 1.6;">
         <p style="margin-top:0;">A new support request has just been submitted to the Help Desk Management System.</p>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #3b82f6; border-radius: 6px; padding: 14px 18px; margin: 16px 0;">
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Reference:</strong> <span style="font-weight: 700; color: #0f172a;">${refNum}</span></div>
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Title:</strong> ${ticket.title}</div>
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Priority:</strong> <span style="background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 12px;">${ticket.priority || 'Normal'}</span></div>
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Submitted By:</strong> ${submitterName || 'External Submitter'} ${submitterEmail ? `&lt;${submitterEmail}&gt;` : ''}</div>
-          ${ticket.track_number || ticket.trackNumber ? `<div><strong style="color: #64748b;">Tracking ID:</strong> ${ticket.track_number || ticket.trackNumber}</div>` : ''}
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Reference:</strong> <span style="font-weight: 700; color: #0f172a;">${escapeHtml(refNum)}</span></div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Title:</strong> ${escapeHtml(ticket.title)}</div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Priority:</strong> <span style="background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 12px;">${escapeHtml(ticket.priority || 'Normal')}</span></div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Submitted By:</strong> ${escapeHtml(submitterName || 'External Submitter')} ${submitterEmail ? `&lt;${escapeHtml(submitterEmail)}&gt;` : ''}</div>
+          ${ticket.track_number || ticket.trackNumber ? `<div><strong style="color: #64748b;">Tracking ID:</strong> ${escapeHtml(ticket.track_number || ticket.trackNumber)}</div>` : ''}
         </div>
         <div style="text-align: center; margin: 24px 0 10px 0;">
           <a href="${ticketUrl}" style="background: #2563eb; color: #ffffff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-weight: 600; display: inline-block;">View Ticket in HDMS</a>
@@ -1429,7 +1438,8 @@ export const sendTenantRegistrationPendingEmail = async ({ email, organizationNa
  * @param {object} p { adminEmail, tenant }
  */
 export const sendTenantRegistrationAdminAlert = async ({ adminEmail, tenant }) => {
-  const targetEmail = adminEmail || process.env.EMAIL_USER || 'demshuterefe94@gmail.com';
+  const targetEmail = adminEmail || process.env.EMAIL_ADMIN || process.env.EMAIL_USER || process.env.SMTP_USER;
+  if (!targetEmail) return;
   const reviewUrl = createPortalTaskUrl('/admin/tenants');
 
   await sendMail({
@@ -1440,11 +1450,11 @@ export const sendTenantRegistrationAdminAlert = async ({ adminEmail, tenant }) =
       <div style="font-size: 14.5px; color: #1e293b; line-height: 1.6;">
         <p style="margin-top:0;">A new organization has submitted a registration request on HDMS and is waiting for approval.</p>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px 18px; margin: 16px 0;">
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Organization:</strong> <strong>${tenant.organizationName}</strong></div>
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Contact Person:</strong> ${tenant.contactPerson}</div>
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Email:</strong> ${tenant.email}</div>
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Phone:</strong> ${tenant.phone || 'N/A'}</div>
-          <div><strong style="color: #64748b;">Registration No:</strong> ${tenant.registrationNumber || 'N/A'}</div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Organization:</strong> <strong>${escapeHtml(tenant.organizationName)}</strong></div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Contact Person:</strong> ${escapeHtml(tenant.contactPerson)}</div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Email:</strong> ${escapeHtml(tenant.email)}</div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Phone:</strong> ${escapeHtml(tenant.phone || 'N/A')}</div>
+          <div><strong style="color: #64748b;">Registration No:</strong> ${escapeHtml(tenant.registrationNumber || 'N/A')}</div>
         </div>
         <div style="text-align: center; margin: 24px 0 10px 0;">
           <a href="${reviewUrl}" style="background: #0f172a; color: #ffffff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-weight: 600; display: inline-block;">Review in Tenant Management</a>
@@ -1504,7 +1514,8 @@ export const sendTenantApprovedEmail = async ({ email, organizationName, contact
  * @param {object} p { adminEmail, feedback, submitterName, submitterEmail }
  */
 export const sendFeedbackAlertEmail = async ({ adminEmail, feedback, submitterName, submitterEmail }) => {
-  const targetEmail = adminEmail || process.env.EMAIL_USER || 'demshuterefe94@gmail.com';
+  const targetEmail = adminEmail || process.env.EMAIL_ADMIN || process.env.EMAIL_USER || process.env.SMTP_USER;
+  if (!targetEmail) return;
   const feedbackUrl = createPortalTaskUrl('/admin/feedback');
 
   await sendMail({
@@ -1515,10 +1526,10 @@ export const sendFeedbackAlertEmail = async ({ adminEmail, feedback, submitterNa
       <div style="font-size: 14.5px; color: #1e293b; line-height: 1.6;">
         <p style="margin-top:0;">A new feedback or service suggestion was submitted on HDMS.</p>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px 18px; margin: 16px 0;">
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Submitted By:</strong> ${submitterName || 'User'} ${submitterEmail ? `&lt;${submitterEmail}&gt;` : ''}</div>
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Subject:</strong> <strong>${feedback.subject}</strong></div>
-          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Rating:</strong> ${feedback.rating ? `${feedback.rating} / 5 ⭐` : 'Not rated'}</div>
-          <div><strong style="color: #64748b;">Message:</strong><br/><div style="margin-top: 4px; padding: 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px;">${feedback.message}</div></div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Submitted By:</strong> ${escapeHtml(submitterName || 'User')} ${submitterEmail ? `&lt;${escapeHtml(submitterEmail)}&gt;` : ''}</div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Subject:</strong> <strong>${escapeHtml(feedback.subject)}</strong></div>
+          <div style="margin-bottom: 6px;"><strong style="color: #64748b;">Rating:</strong> ${feedback.rating ? `${escapeHtml(feedback.rating)} / 5 ⭐` : 'Not rated'}</div>
+          <div><strong style="color: #64748b;">Message:</strong><br/><div style="margin-top: 4px; padding: 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px;">${escapeHtml(feedback.message)}</div></div>
         </div>
         <div style="text-align: center; margin: 24px 0 10px 0;">
           <a href="${feedbackUrl}" style="background: #2563eb; color: #ffffff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-weight: 600; display: inline-block;">View in Feedback Dashboard</a>

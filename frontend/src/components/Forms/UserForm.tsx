@@ -95,7 +95,7 @@ export default function UserForm({
         <div className={styles.grid}>
           <div className={styles.field}>
             <label>Username <span className={styles.required}>*</span></label>
-            <input {...register('username', { required: true, minLength: 3 })} placeholder="Choose a username" />
+            <input autoComplete="username" {...register('username', { required: true, minLength: 3 })} placeholder="Choose a username" />
             {errors.username && <span className={styles.error}>Username is required (min 3 chars)</span>}
           </div>
 
@@ -108,7 +108,7 @@ export default function UserForm({
           {!initialData && (
             <div className={styles.field}>
               <label>Password <span className={styles.required}>*</span></label>
-              <input type="password" {...register('password', { required: true, minLength: 8 })} placeholder="••••••••" />
+              <input type="password" autoComplete="new-password" {...register('password', { required: true, minLength: 8 })} placeholder="••••••••" />
               {errors.password && <span className={styles.error}>Password required (min 8 chars)</span>}
             </div>
           )}
@@ -178,4 +178,4 @@ export default function UserForm({
       </div>
     </form>
   );
-}
+}

@@ -83,7 +83,7 @@ function getItem(element: HTMLElement): ActiveItem {
   return item;
 }
 
-function animateItem(item: ActiveItem) {
+function animateItemFrame(item: ActiveItem): boolean {
   // Smooth lerp physics towards target
   const factor = item.isHovered ? 0.18 : 0.22;
   item.currentTiltX += (item.targetTiltX - item.currentTiltX) * factor;
@@ -99,8 +99,7 @@ function animateItem(item: ActiveItem) {
     // Rest state reached: reset styles cleanly
     item.element.style.transform = '';
     item.element.style.setProperty('--glare-opacity', '0');
-    item.rafId = null;
-    return;
+    return false;
   }
 
   const scale = item.isHovered ? 1.018 : 1.0;
@@ -110,8 +109,7 @@ function animateItem(item: ActiveItem) {
   item.element.style.setProperty('--mouse-x', `${item.glareX.toFixed(1)}%`);
   item.element.style.setProperty('--mouse-y', `${item.glareY.toFixed(1)}%`);
   item.element.style.setProperty('--glare-opacity', item.isHovered ? '1' : '0');
-
-  item.rafId = requestAnimationFrame(() => animateItem(item));
+  return true;
 }
 
 function setupElement(element: HTMLElement) {
@@ -122,6 +120,7 @@ function setupElement(element: HTMLElement) {
 
 /**
  * Initializes global pointer event delegation for all movable cards and main sections.
+ * Uses IntersectionObserver for zero-forced-reflow bounding rect measurement.
  */
 export function initInteractiveMovable(): () => void {
   if (isInitialized || !supportsHover()) return () => {};
@@ -129,58 +128,102 @@ export function initInteractiveMovable(): () => void {
 
   let currentTarget: HTMLElement | null = null;
   let layoutEpoch = 0;
-  let moveRafId: number | null = null;
+  let tickRafId: number | null = null;
   let pendingTarget: HTMLElement | null = null;
   let pendingIsInteractive = false;
   let pendingClientX = 0;
   let pendingClientY = 0;
+  let hasPendingPointer = false;
+  const runningItems = new Set<ActiveItem>();
+  const pendingMeasures = new Set<HTMLElement>();
+
+  const scheduleTick = () => {
+    if (tickRafId === null) {
+      tickRafId = requestAnimationFrame(runFrame);
+    }
+  };
+
+  // Measure element bounds asynchronously after the browser's natural layout phase
+  // so JS never triggers synchronous forced reflows.
+  const rectObserver =
+    typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          let updatedActive = false;
+          for (const entry of entries) {
+            const el = entry.target as HTMLElement;
+            pendingMeasures.delete(el);
+            rectObserver?.unobserve(el);
+            const item = getItem(el);
+            item.cachedRect = entry.boundingClientRect;
+            item.rectEpoch = layoutEpoch;
+            if (el === pendingTarget && el.isConnected) {
+              hasPendingPointer = true;
+              updatedActive = true;
+            }
+          }
+          if (updatedActive) {
+            scheduleTick();
+          }
+        })
+      : null;
+
+  const requestAsyncMeasure = (el: HTMLElement) => {
+    if (!rectObserver || pendingMeasures.has(el)) return;
+    pendingMeasures.add(el);
+    rectObserver.observe(el);
+  };
 
   const invalidateLayoutCache = () => {
     layoutEpoch += 1;
+    if (currentTarget && currentTarget.isConnected) {
+      requestAsyncMeasure(currentTarget);
+    }
   };
 
-  const flushPointerMove = () => {
-    moveRafId = null;
-    const target = pendingTarget;
-    if (!target || !target.isConnected) return;
+  const runFrame = () => {
+    tickRafId = null;
 
-    const item = getItem(target);
+    if (hasPendingPointer && pendingTarget && pendingTarget.isConnected) {
+      const pointerTarget = pendingTarget;
+      const pointerItem = getItem(pointerTarget);
 
-    // Phase 1 (READ ONLY): measure bounds before any DOM class/style mutation to avoid forced reflows
-    if (!item.cachedRect || item.rectEpoch !== layoutEpoch) {
-      item.cachedRect = target.getBoundingClientRect();
-      item.rectEpoch = layoutEpoch;
+      if (!pointerItem.cachedRect || pointerItem.rectEpoch !== layoutEpoch) {
+        requestAsyncMeasure(pointerTarget);
+      } else {
+        const rect = pointerItem.cachedRect;
+        if (rect.width > 0 && rect.height > 0) {
+          const relX = (pendingClientX - rect.left) / rect.width - 0.5;
+          const relY = (pendingClientY - rect.top) / rect.height - 0.5;
+
+          setupElement(pointerTarget);
+          currentTarget = pointerTarget;
+          pointerItem.isHovered = true;
+
+          const maxTilt = pointerTarget.dataset.tiltMax ? parseFloat(pointerTarget.dataset.tiltMax) : 5.5;
+          const maxMove = pointerTarget.dataset.moveMax ? parseFloat(pointerTarget.dataset.moveMax) : 4.5;
+          const multiplier = pendingIsInteractive ? 0.35 : 1.0;
+
+          pointerItem.targetTiltX = -relY * maxTilt * multiplier;
+          pointerItem.targetTiltY = relX * maxTilt * multiplier;
+          pointerItem.targetMoveX = relX * maxMove * multiplier;
+          pointerItem.targetMoveY = relY * maxMove * multiplier;
+          pointerItem.glareX = ((pendingClientX - rect.left) / rect.width) * 100;
+          pointerItem.glareY = ((pendingClientY - rect.top) / rect.height) * 100;
+
+          runningItems.add(pointerItem);
+        }
+      }
+    }
+    hasPendingPointer = false;
+
+    for (const item of Array.from(runningItems)) {
+      if (!item.element.isConnected || !animateItemFrame(item)) {
+        runningItems.delete(item);
+      }
     }
 
-    const rect = item.cachedRect;
-    if (!rect || rect.width === 0 || rect.height === 0) return;
-
-    // Relative mouse position from -0.5 to 0.5
-    const relX = (pendingClientX - rect.left) / rect.width - 0.5;
-    const relY = (pendingClientY - rect.top) / rect.height - 0.5;
-
-    // Phase 2 (DOM/STYLE WRITES)
-    setupElement(target);
-    currentTarget = target;
-    item.isHovered = true;
-
-    // Tilt limits: maximum 5.5 degrees, maximum 4.5px move
-    const maxTilt = target.dataset.tiltMax ? parseFloat(target.dataset.tiltMax) : 5.5;
-    const maxMove = target.dataset.moveMax ? parseFloat(target.dataset.moveMax) : 4.5;
-
-    // When hovering over interactive buttons inside, reduce tilt intensity for easier clicking
-    const multiplier = pendingIsInteractive ? 0.35 : 1.0;
-
-    item.targetTiltX = -relY * maxTilt * multiplier;
-    item.targetTiltY = relX * maxTilt * multiplier;
-    item.targetMoveX = relX * maxMove * multiplier;
-    item.targetMoveY = relY * maxMove * multiplier;
-
-    item.glareX = ((pendingClientX - rect.left) / rect.width) * 100;
-    item.glareY = ((pendingClientY - rect.top) / rect.height) * 100;
-
-    if (!item.rafId) {
-      item.rafId = requestAnimationFrame(() => animateItem(item));
+    if (runningItems.size > 0 || hasPendingPointer) {
+      scheduleTick();
     }
   };
 
@@ -189,6 +232,7 @@ export function initInteractiveMovable(): () => void {
     const target = rawTarget?.closest<HTMLElement>(MOVABLE_SELECTORS) ?? null;
     if (!target) {
       pendingTarget = null;
+      hasPendingPointer = false;
       if (currentTarget) {
         resetTarget(currentTarget);
         currentTarget = null;
@@ -205,10 +249,8 @@ export function initInteractiveMovable(): () => void {
     pendingIsInteractive = Boolean(rawTarget?.closest('input, textarea, select, a, button'));
     pendingClientX = e.clientX;
     pendingClientY = e.clientY;
-
-    if (moveRafId === null) {
-      moveRafId = requestAnimationFrame(flushPointerMove);
-    }
+    hasPendingPointer = true;
+    scheduleTick();
   };
 
   const resetTarget = (element: HTMLElement) => {
@@ -219,10 +261,8 @@ export function initInteractiveMovable(): () => void {
     item.targetTiltY = 0;
     item.targetMoveX = 0;
     item.targetMoveY = 0;
-
-    if (!item.rafId) {
-      item.rafId = requestAnimationFrame(() => animateItem(item));
-    }
+    runningItems.add(item);
+    scheduleTick();
   };
 
   const handlePointerOut = (e: PointerEvent) => {
@@ -231,6 +271,7 @@ export function initInteractiveMovable(): () => void {
       resetTarget(currentTarget);
       currentTarget = null;
       pendingTarget = null;
+      hasPendingPointer = false;
     }
   };
 
@@ -240,7 +281,9 @@ export function initInteractiveMovable(): () => void {
   window.addEventListener('scroll', invalidateLayoutCache, { passive: true, capture: true });
 
   return () => {
-    if (moveRafId !== null) cancelAnimationFrame(moveRafId);
+    if (tickRafId !== null) cancelAnimationFrame(tickRafId);
+    rectObserver?.disconnect();
+    pendingMeasures.clear();
     document.removeEventListener('pointermove', handlePointerMove);
     document.removeEventListener('pointerout', handlePointerOut);
     window.removeEventListener('resize', invalidateLayoutCache);

@@ -294,6 +294,7 @@ export default function NoticesList() {
       render: (row: Notice) => {
         const aud = (row as any).target_audience || row.targetAudience || 'all';
         const dept = (row as any).department_name || row.departmentName;
+        const tenantName = (row as any).tenant_name || row.tenantName;
         return (
           <div className={styles.targetCell}>
             <span className={styles.targetAudience}>
@@ -304,6 +305,12 @@ export default function NoticesList() {
               <span className={styles.targetDepartment} title={`Department: ${dept}`}>
                 <BuildingOffice2Icon className={styles.targetIcon} />
                 <span>{dept}</span>
+              </span>
+            )}
+            {aud === 'tenant' && (
+              <span className={styles.targetDepartment} title={tenantName ? `Tenant: ${tenantName}` : 'All Tenants'}>
+                <BuildingOffice2Icon className={styles.targetIcon} />
+                <span>{tenantName || 'All Tenants'}</span>
               </span>
             )}
           </div>
@@ -771,6 +778,22 @@ export default function NoticesList() {
                   </div>
                   <span className={styles.detailMetaValue}>
                     {(viewingNotice as any).department_name || viewingNotice.departmentName}
+                  </span>
+                </div>
+              )}
+
+              {(((viewingNotice as any).target_audience || viewingNotice.targetAudience) === 'tenant' ||
+                (viewingNotice as any).tenant_name ||
+                viewingNotice.tenantName) && (
+                <div className={`${styles.detailMetaCard} ${styles.metaCardDept}`}>
+                  <div className={styles.metaCardTop}>
+                    <div className={`${styles.metaIconBox} ${styles.metaIconDept}`}>
+                      <BuildingOffice2Icon className={styles.metaIcon} />
+                    </div>
+                    <span className={styles.detailMetaLabel}>Target Tenant</span>
+                  </div>
+                  <span className={styles.detailMetaValue}>
+                    {(viewingNotice as any).tenant_name || viewingNotice.tenantName || 'All Tenants (All Organizations)'}
                   </span>
                 </div>
               )}

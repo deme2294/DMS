@@ -44,8 +44,6 @@ export const createCategory = async (user, { name, description, departmentId, sl
     status: 'approved',
     slaPolicyId,
     routingType: effectiveRouting,
-    reassignTimeMinutes: payload.reassignTimeMinutes,
-    reassignTimeMinutes: Number(reassignTimeMinutes) || 30,
     reassignTimeMinutes: Number(reassignTimeMinutes) || 30,
   });
   auditService.logAction(user.id, 'create', 'ticket_category', cat.id, { role: user.role, new: cat }).catch(() => { });
@@ -73,7 +71,6 @@ export const requestCategory = async (user, { name, description, slaPolicyId, ro
     requestedBy: user.id,
     slaPolicyId,
     routingType: effectiveRouting,
-    reassignTimeMinutes: payload.reassignTimeMinutes,
     reassignTimeMinutes: Number(reassignTimeMinutes) || 30,
   });
 

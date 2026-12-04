@@ -151,7 +151,7 @@ const processNearDeadlineWarnings = async () => {
 
 const processResponseBreaches = async () => {
   const [rows] = await pool.query(
-    `SELECT id, reference_number, title, priority, status, assigned_to, created_by, department_id, response_due_date
+    `SELECT id, reference_number, title, priority, status, assigned_to, created_by, department_id, sla_policy_id, response_due_date
       FROM tickets
       WHERE response_due_date < NOW()
         AND status = 'open'
@@ -187,7 +187,7 @@ const processResponseBreaches = async () => {
 
 const processEscalationBreaches = async () => {
   const [rows] = await pool.query(
-    `SELECT id, reference_number, title, priority, status, assigned_to, created_by, department_id, escalation_due_date
+    `SELECT id, reference_number, title, priority, status, assigned_to, created_by, department_id, sla_policy_id, due_date, escalation_due_date
       FROM tickets
       WHERE escalation_due_date < NOW()
         AND status IN ('open', 'assigned', 'in_progress')
@@ -234,10 +234,10 @@ const processEscalationBreaches = async () => {
 
 const processOverdueTickets = async () => {
   const [rows] = await pool.query(
-    `SELECT id, reference_number, title, priority, status, assigned_to, created_by, department_id, due_date
+    `SELECT id, reference_number, title, priority, status, assigned_to, created_by, department_id, sla_policy_id, due_date
       FROM tickets
       WHERE due_date < NOW()
-        AND status IN ('open', 'assigned', 'in_progress', 'reopened')
+        AND status IN ('open', 'assigned', 'in_progress', 'reopened', 'escalated')
         AND (is_overdue IS NULL OR is_overdue = 0)`
   );
 

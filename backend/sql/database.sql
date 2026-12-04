@@ -937,12 +937,12 @@ INSERT INTO user_departments (id, user_id, department_id) VALUES
 ('ueeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '1003', '2001');
 
 INSERT INTO ticket_categories (id, name, description, department_id, is_active, status, routing_type, created_by) VALUES
-('4001', 'Hardware', 'Hardware related issues', NULL, 1, 'approved', 'general', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-('4002', 'Software', 'Software and application issues', NULL, 1, 'approved', 'general', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-('4003', 'Network', 'Network and connectivity issues', NULL, 1, 'approved', 'general', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-('4004', 'Account Access', 'Login and account access problems', NULL, 1, 'approved', 'general', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-('4005', 'Email', 'Email related issues', NULL, 1, 'approved', 'general', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-('4006', 'General Inquiry', 'General inquiries and questions', NULL, 1, 'approved', 'general', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
+('4001', 'Hardware', 'Hardware related issues', NULL, 1, 'approved', 'general', '1001'),
+('4002', 'Software', 'Software and application issues', NULL, 1, 'approved', 'general', '1001'),
+('4003', 'Network', 'Network and connectivity issues', NULL, 1, 'approved', 'general', '1001'),
+('4004', 'Account Access', 'Login and account access problems', NULL, 1, 'approved', 'general', '1001'),
+('4005', 'Email', 'Email related issues', NULL, 1, 'approved', 'general', '1001'),
+('4006', 'General Inquiry', 'General inquiries and questions', NULL, 1, 'approved', 'general', '1001'),
 ('4007', 'Other', 'Other issues not listed above', NULL, 1, 'approved', 'general', '1001');
 
 INSERT INTO sla_policies (id, name, priority, category_id, response_hours, resolution_hours, description) VALUES

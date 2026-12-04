@@ -83,12 +83,23 @@ export const update = async (id, fields) => {
     attachmentName: 'attachment_name',
     address: 'address',
     notes: 'notes',
+    email: 'email',
+    floor: 'floor',
+    building: 'building',
+    description: 'description',
+    attachment: 'attachment',
+    latitude: 'latitude',
+    longitude: 'longitude',
+    status: 'status',
   };
+  const allowedCols = new Set(Object.values(dbKeyMap));
   Object.entries(fields).forEach(([key, value]) => {
-    const dbKey = dbKeyMap[key] || key;
-    sets.push(`${dbKey} = ?`);
+    const dbKey = dbKeyMap[key] || (allowedCols.has(key) ? key : null);
+    if (!dbKey) return;
+    sets.push(`\`${dbKey}\` = ?`);
     params.push(value);
   });
+  if (!sets.length) return;
   sets.push('updated_at = NOW()');
   params.push(id);
   await pool.query(`UPDATE office_locations SET ${sets.join(', ')} WHERE id = ?`, params);
@@ -169,10 +180,22 @@ export const findBookingsByOffice = async (officeLocationId) => {
 export const updateBooking = async (id, fields) => {
   const sets = [];
   const params = [];
+  const bookingKeyMap = {
+    purpose: 'purpose',
+    startDate: 'start_date',
+    endDate: 'end_date',
+    notes: 'notes',
+    status: 'status',
+    start_date: 'start_date',
+    end_date: 'end_date',
+  };
   Object.entries(fields).forEach(([key, value]) => {
-    sets.push(`${key} = ?`);
+    const dbKey = bookingKeyMap[key];
+    if (!dbKey) return;
+    sets.push(`\`${dbKey}\` = ?`);
     params.push(value);
   });
+  if (!sets.length) return;
   sets.push('updated_at = NOW()');
   params.push(id);
   await pool.query(`UPDATE office_bookings SET ${sets.join(', ')} WHERE id = ?`, params);

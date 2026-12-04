@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { createNotice, getMyDepartments } from '../../api/noticeApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
+import { fetchTenants } from '../../api/tenantApi';
+import type { Tenant } from '../../types/tenant';
 import { validateExpirationDate, getNowDateTimeString, dateErrorStyles } from '../../utils/dateValidation';
 import styles from './Notices.module.css';
 
@@ -13,6 +15,7 @@ type NoticeFormValues = {
   priority: 'low' | 'medium' | 'high';
   targetAudience: 'all' | 'admin' | 'manager' | 'staff' | 'tenant' | 'department';
   departmentId?: string;
+  tenantId?: string;
   expiresAt?: string;
 };
 
@@ -23,6 +26,7 @@ export default function NoticesCreate() {
   const [publishIntent, setPublishIntent] = useState<'draft' | 'published'>('draft');
   const [departments, setDepartments] = useState<{ id: string; name: string; code: string }[]>([]);
   const [myDepartments, setMyDepartments] = useState<{ id: string; name: string; code: string }[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
 
   const {
     register,
@@ -36,6 +40,7 @@ export default function NoticesCreate() {
       priority: 'medium',
       targetAudience: 'all',
       departmentId: '',
+      tenantId: '',
     },
   });
 
@@ -45,16 +50,21 @@ export default function NoticesCreate() {
     Promise.all([
       getMyDepartments().catch(() => ({ data: { data: [] } })),
       fetchActiveDepartments().catch(() => ({ data: { data: [] } })),
+      fetchTenants({ limit: 1000, sortBy: 'organization_name', sortOrder: 'ASC' }).catch(() => ({ data: { data: [] } })),
     ])
-      .then(([myRes, allRes]) => {
+      .then(([myRes, allRes, tenantRes]) => {
         const myDepts = myRes.data.data || [];
         setMyDepartments(myDepts);
         setDepartments(allRes.data.data || []);
+        setTenants(tenantRes.data.data || []);
       })
-      .catch((err) => console.error('Failed to load departments:', err));
+      .catch((err) => console.error('Failed to load departments or tenants:', err));
   }, []);
 
   useEffect(() => {
+    if (selectedAudience !== 'tenant') {
+      setValue('tenantId', '');
+    }
     if (selectedAudience === 'department') {
       if (myDepartments.length === 1) {
         setValue('departmentId', myDepartments[0].id);
@@ -96,6 +106,7 @@ export default function NoticesCreate() {
         status: publishIntent,
         targetAudience: values.targetAudience,
         departmentId: values.departmentId || null,
+        tenantId: values.targetAudience === 'tenant' ? (values.tenantId || null) : null,
       };
       if (values.expiresAt) {
         const dateCheck = validateExpirationDate(values.expiresAt);
@@ -238,6 +249,21 @@ export default function NoticesCreate() {
                 </span>
               </div>
             )
+          ) : selectedAudience === 'tenant' ? (
+            <div className={styles.formGroup}>
+              <label htmlFor="tenantId">Tenant Organization (All or Specific Tenant)</label>
+              <select id="tenantId" {...register('tenantId')}>
+                <option value="">All Tenants (All Registered Organizations)</option>
+                {tenants.map((tenant) => (
+                  <option key={tenant.id} value={tenant.id}>
+                    {tenant.organizationName}{tenant.status !== 'active' ? ` (${tenant.status})` : ''}
+                  </option>
+                ))}
+              </select>
+              <span className={styles.helperText}>
+                Leave as &quot;All Tenants&quot; to send to every tenant, or select a specific organization name.
+              </span>
+            </div>
           ) : (selectedAudience === 'staff' || selectedAudience === 'manager') ? (
             <div className={styles.formGroup}>
               <label htmlFor="departmentId">Department (Optional / All if unselected)</label>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import Modal from '../../components/Modal/Modal';
+import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import IconButton from '../../components/IconButton/IconButton';
 import {
     PencilSquareIcon,
@@ -77,7 +78,11 @@ export default function TicketCategories() {
     const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'all'>('active');
     const [searchQuery, setSearchQuery] = useState('');
     const [message, setMessage] = useState('');
+    const [pageError, setPageError] = useState('');
     const [error, setError] = useState('');
+    const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<TicketCategory | null>(null);
+    const [deleteSlaTarget, setDeleteSlaTarget] = useState<{ cat: TicketCategory; policy: SLAPolicy } | null>(null);
+    const [deletingItem, setDeletingItem] = useState(false);
     const [reviewNotes, setReviewNotes] = useState('');
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -100,11 +105,14 @@ export default function TicketCategories() {
 
     const load = useCallback(async () => {
         setLoading(true);
+        setPageError('');
         try {
             const res = await fetchCategories({ status: statusFilter });
             setCategories(res.data.data);
             const slaRes = await fetchSLAPolicies({ includeInactive: true });
             setSlaPolicies(slaRes.data.data);
+        } catch {
+            setPageError('Unable to load ticket categories. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -213,45 +221,56 @@ export default function TicketCategories() {
         setCategories((prev) => prev.map((c) => (c.id === cat.id ? { ...c, isActive: next } : c)));
         try {
             await updateCategory(cat.id, { isActive: next });
-            const msg = `Category "${cat.name}" ${next ? 'activated' : 'deactivated'}`;
+            const msg = `Category "${cat.name}" ${next ? 'activated' : 'deactivated'}.`;
+            setPageError('');
             setMessage(msg);
             showSuccess(msg, 'Status Updated');
             load();
         } catch {
             // Rollback on failure
             setCategories((prev) => prev.map((c) => (c.id === cat.id ? { ...c, isActive: cat.isActive } : c)));
-            const errMsg = 'Failed to update category status';
-            setMessage(errMsg);
+            const errMsg = 'Unable to update category status. Please try again.';
+            setPageError(errMsg);
             showError(errMsg, 'Status Error');
         }
     };
 
-    const handleDelete = async (cat: TicketCategory) => {
-        if (!window.confirm(`Delete category "${cat.name}"? This cannot be undone.`)) return;
+    const handleDelete = (cat: TicketCategory) => {
+        setDeleteCategoryTarget(cat);
+    };
+
+    const handleConfirmDeleteCategory = async () => {
+        if (!deleteCategoryTarget) return;
+        setDeletingItem(true);
         try {
-            await deleteCategory(cat.id);
-            const msg = `Category "${cat.name}" deleted successfully`;
+            await deleteCategory(deleteCategoryTarget.id);
+            const msg = `Category "${deleteCategoryTarget.name}" deleted successfully.`;
+            setPageError('');
             setMessage(msg);
             showSuccess(msg, 'Category Deleted');
             load();
         } catch (err: any) {
-            const errMsg = err?.response?.data?.message || 'Failed to delete category';
-            setMessage(errMsg);
+            const errMsg = err?.response?.data?.message || 'Unable to delete category. Please try again.';
+            setPageError(errMsg);
             showError(errMsg, 'Delete Error');
+        } finally {
+            setDeletingItem(false);
+            setDeleteCategoryTarget(null);
         }
     };
 
     const handleApprove = async (cat: TicketCategory) => {
         try {
             await approveCategory(cat.id, reviewNotes || undefined);
-            const msg = `Category "${cat.name}" approved`;
+            const msg = `Category "${cat.name}" approved.`;
+            setPageError('');
             setMessage(msg);
             showSuccess(msg, 'Category Approved');
             setReviewNotes('');
             load();
         } catch (err: any) {
-            const errMsg = err?.response?.data?.message || 'Failed to approve category';
-            setMessage(errMsg);
+            const errMsg = err?.response?.data?.message || 'Unable to approve category.';
+            setPageError(errMsg);
             showError(errMsg, 'Approval Error');
         }
     };
@@ -259,14 +278,15 @@ export default function TicketCategories() {
     const handleReject = async (cat: TicketCategory) => {
         try {
             await rejectCategory(cat.id, reviewNotes || undefined);
-            const msg = `Category "${cat.name}" rejected`;
+            const msg = `Category "${cat.name}" rejected.`;
+            setPageError('');
             setMessage(msg);
             showSuccess(msg, 'Category Rejected');
             setReviewNotes('');
             load();
         } catch (err: any) {
-            const errMsg = err?.response?.data?.message || 'Failed to reject category';
-            setMessage(errMsg);
+            const errMsg = err?.response?.data?.message || 'Unable to reject category.';
+            setPageError(errMsg);
             showError(errMsg, 'Reject Error');
         }
     };
@@ -440,30 +460,42 @@ export default function TicketCategories() {
         }
     };
 
-    const handleDeleteSla = async (cat: TicketCategory, policy: SLAPolicy) => {
-        if (!window.confirm(`Delete SLA policy "${policy.name}" (${policy.priority.toUpperCase()}) from "${cat.name}"?`)) return;
+    const handleDeleteSla = (cat: TicketCategory, policy: SLAPolicy) => {
+        setDeleteSlaTarget({ cat, policy });
+    };
+
+    const handleConfirmDeleteSla = async () => {
+        if (!deleteSlaTarget) return;
+        const { policy } = deleteSlaTarget;
+        setDeletingItem(true);
         try {
             await deleteSLAPolicy(policy.id);
-            const msg = `SLA policy "${policy.name}" deleted`;
+            const msg = `SLA policy "${policy.name}" was deleted.`;
+            setPageError('');
             setMessage(msg);
             showSuccess(msg, 'SLA Deleted');
             await load();
         } catch (err: any) {
-            const errMsg = err?.response?.data?.message || 'Failed to delete SLA policy';
-            setMessage(errMsg);
+            const errMsg = err?.response?.data?.message || 'Unable to delete SLA policy. Please try again.';
+            setPageError(errMsg);
             showError(errMsg, 'SLA Delete Error');
+        } finally {
+            setDeletingItem(false);
+            setDeleteSlaTarget(null);
         }
     };
 
     const handleSetDefaultSla = async (cat: TicketCategory, policy: SLAPolicy) => {
         try {
             await updateCategory(cat.id, { slaPolicyId: policy.id });
-            const msg = `"${policy.name}" set as default SLA for "${cat.name}"`;
+            const msg = `"${policy.name}" set as default SLA for "${cat.name}".`;
+            setPageError('');
             setMessage(msg);
             showSuccess(msg, 'Default SLA Updated');
             await load();
         } catch (err: any) {
-            const errMsg = err?.response?.data?.message || 'Failed to set default SLA';
+            const errMsg = err?.response?.data?.message || 'Unable to set default SLA.';
+            setPageError(errMsg);
             showError(errMsg, 'SLA Error');
         }
     };
@@ -476,6 +508,12 @@ export default function TicketCategories() {
         return () => clearTimeout(t);
     }, [message]);
 
+    useEffect(() => {
+        if (!pageError) return;
+        const t = setTimeout(() => setPageError(''), 5000);
+        return () => clearTimeout(t);
+    }, [pageError]);
+
     return (
         <div className={styles.page}>
             <PageHeader
@@ -487,6 +525,7 @@ export default function TicketCategories() {
             />
 
             {message && <div className={styles.toast}>{message}</div>}
+            {pageError && <div className={styles.toastError} role="alert">{pageError}</div>}
 
             {user?.role === 'admin' && requests.length > 0 && (
                 <div className={styles.requestsPanel}>
@@ -1550,6 +1589,36 @@ export default function TicketCategories() {
                     </div>
                 )}
             </Modal>
+
+            <ConfirmDialog
+                open={!!deleteCategoryTarget}
+                title="Delete Category"
+                message={
+                    deleteCategoryTarget
+                        ? `Are you sure you want to permanently delete category "${deleteCategoryTarget.name}"? This action cannot be undone.`
+                        : ''
+                }
+                confirmLabel="Delete Category"
+                variant="danger"
+                loading={deletingItem}
+                onConfirm={handleConfirmDeleteCategory}
+                onCancel={() => setDeleteCategoryTarget(null)}
+            />
+
+            <ConfirmDialog
+                open={!!deleteSlaTarget}
+                title="Delete SLA Policy"
+                message={
+                    deleteSlaTarget
+                        ? `Delete SLA policy "${deleteSlaTarget.policy.name}" (${deleteSlaTarget.policy.priority.toUpperCase()}) from "${deleteSlaTarget.cat.name}"?`
+                        : ''
+                }
+                confirmLabel="Delete Policy"
+                variant="danger"
+                loading={deletingItem}
+                onConfirm={handleConfirmDeleteSla}
+                onCancel={() => setDeleteSlaTarget(null)}
+            />
         </div>
     );
 }

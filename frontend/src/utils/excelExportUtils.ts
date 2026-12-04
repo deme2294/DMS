@@ -1,4 +1,9 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+
+async function createWorkbook(): Promise<ExcelJS.Workbook> {
+  const { default: ExcelJSLib } = await import('exceljs');
+  return new ExcelJSLib.Workbook();
+}
 import type {
   AdminAnalyticsData,
   AdminDashboardData,
@@ -209,7 +214,7 @@ export async function exportAnalyticsToExcel(
 ) {
   if (!data) return;
 
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createWorkbook();
   workbook.creator = 'Help Desk Management System';
   workbook.created = new Date();
 
@@ -740,7 +745,7 @@ export async function exportTableToExcel<T>({
   columns,
   data,
 }: GenericTableExportOptions<T>) {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createWorkbook();
   workbook.creator = 'Help Desk Management System';
   workbook.created = new Date();
 
@@ -809,7 +814,7 @@ export async function exportDashboardOverviewToExcel(
 ) {
   if (!dashboardData) return;
 
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createWorkbook();
   workbook.creator = 'Help Desk Management System';
   workbook.created = new Date();
 

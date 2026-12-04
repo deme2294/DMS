@@ -1,18 +1,39 @@
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import jwtConfig from '../config/jwt.js';
 import pool from '../config/db.js';
+import * as authRepo from '../repository/authRepository.js';
 import { HTTP } from '../config/constants.js';
+
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+const extractRequestToken = (req) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer && bearer !== 'null' && bearer !== 'undefined') {
+      return bearer;
+    }
+  }
+  const cookieToken = req.cookies?.accessToken;
+  if (cookieToken && cookieToken !== 'null' && cookieToken !== 'undefined') {
+    return cookieToken;
+  }
+  return null;
+};
 
 export const authenticate = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : req.cookies?.accessToken;
+    const token = extractRequestToken(req);
 
     if (!token) {
       return res.status(HTTP.UNAUTHORIZED).json({ success: false, message: 'Authentication required' });
     }
 
     const decoded = jwt.verify(token, jwtConfig.accessSecret);
+    if (await authRepo.isAccessTokenRevoked(hashToken(token))) {
+      return res.status(HTTP.UNAUTHORIZED).json({ success: false, message: 'Token has been revoked. Please log in again.' });
+    }
 
     // Resolve user ID with backwards-compatibility for legacy UUIDs, 4-digit IDs, and usernames
     const [rows] = await pool.query(
@@ -58,14 +79,16 @@ export const authenticate = async (req, res, next) => {
 
 export const optionalAuthenticate = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : req.cookies?.accessToken;
+    const token = extractRequestToken(req);
 
     if (!token) {
       return next();
     }
 
     const decoded = jwt.verify(token, jwtConfig.accessSecret);
+    if (await authRepo.isAccessTokenRevoked(hashToken(token))) {
+      return next();
+    }
 
     const [rows] = await pool.query(
       `SELECT u.id, u.tenant_id, u.role_id, u.username, u.email, u.first_name, u.last_name,

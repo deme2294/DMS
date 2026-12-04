@@ -96,7 +96,7 @@ export default function TicketForm({
           priority: watchedPriority,
           category: watchedCategory,
           categoryId: null,
-          message: 'SLA is not created for the ticket categories and priority given',
+          message: 'No SLA policy is currently configured for this category and priority.',
         });
       } finally {
         setLoadingSla(false);
@@ -339,7 +339,7 @@ export default function TicketForm({
                       <line x1="12" y1="17" x2="12.01" y2="17" />
                     </svg>
                     <span className={styles.slaWarningTitle}>
-                      SLA is not created for the ticket categories and priority given
+                      No SLA policy is currently configured for this category and priority.
                     </span>
                   </div>
                   <p className={styles.slaWarningDesc}>

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo, startTransition } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ChevronDoubleLeftIcon,
@@ -106,7 +106,7 @@ const ROLE_INFO: Record<string, {
   },
 };
 
-export const Sidebar: React.FC<SidebarProps> = ({
+export const Sidebar: React.FC<SidebarProps> = React.memo(({
   roleOverride,
   isOpenMobile,
   onCloseMobile,
@@ -125,12 +125,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleToggleCollapse = () => {
     if (externalToggleCollapse) {
-      externalToggleCollapse();
+      startTransition(() => {
+        externalToggleCollapse();
+      });
     } else {
-      setInternalCollapsed((prev) => {
-        const next = !prev;
-        localStorage.setItem('dms_sidebar_collapsed', String(next));
-        return next;
+      startTransition(() => {
+        setInternalCollapsed((prev) => {
+          const next = !prev;
+          localStorage.setItem('dms_sidebar_collapsed', String(next));
+          return next;
+        });
       });
     }
   };
@@ -214,21 +218,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // If it is currently open, clicking it collapses it.
   // If it is collapsed, expanding it collapses ALL other sections!
   const handleToggleSection = (sIdx: number) => {
-    setExpandedSections((prev) => {
-      const isCurrentlyOpen = Boolean(prev[sIdx]);
-      if (isCurrentlyOpen) {
-        // Collapse it so this section closes
-        return {
-          ...prev,
-          [sIdx]: false,
-        };
-      }
-      // One expanded -> others should be collapsed!
-      const next: Record<number, boolean> = {};
-      sections.forEach((_, idx) => {
-        next[idx] = idx === sIdx;
+    startTransition(() => {
+      setExpandedSections((prev) => {
+        const isCurrentlyOpen = Boolean(prev[sIdx]);
+        if (isCurrentlyOpen) {
+          return {
+            ...prev,
+            [sIdx]: false,
+          };
+        }
+        const next: Record<number, boolean> = {};
+        sections.forEach((_, idx) => {
+          next[idx] = idx === sIdx;
+        });
+        return next;
       });
-      return next;
     });
   };
 
@@ -240,7 +244,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     sections.forEach((_, idx) => {
       updated[idx] = nextState;
     });
-    setExpandedSections(updated);
+    startTransition(() => {
+      setExpandedSections(updated);
+    });
   };
 
   const getInitials = () => {
@@ -416,7 +422,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <Link
                           key={item.path}
                           to={item.path}
-                          onClick={onCloseMobile}
+                          onClick={isOpenMobile ? onCloseMobile : undefined}
                           className={`${styles.navItem} ${isActive ? styles.active : ''}`}
                           title={item.label}
                         >
@@ -470,6 +476,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </aside>
     </>
   );
-};
+});
 
 export default Sidebar;

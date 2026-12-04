@@ -66,6 +66,11 @@ export const refreshToken = async (req, res, next) => {
     const tokens = await authService.refresh(token);
 
     res.cookie(
+      'accessToken',
+      tokens.accessToken,
+      getAuthCookieOptions(req, 60 * 60 * 1000)
+    );
+    res.cookie(
       'refreshToken',
       tokens.refreshToken,
       getAuthCookieOptions(req, 7 * 24 * 60 * 60 * 1000)
@@ -80,7 +85,9 @@ export const refreshToken = async (req, res, next) => {
 export const logout = async (req, res, next) => {
   try {
     const token = req.body.refreshToken || req.cookies.refreshToken;
-    await authService.logout(token, req.user?.id, req.ip);
+    const authHeader = req.headers.authorization;
+    const accessToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : req.cookies?.accessToken;
+    await authService.logout(token, req.user?.id, req.ip, accessToken);
     const clearOpts = getAuthCookieOptions(req);
     res.clearCookie('accessToken', clearOpts);
     res.clearCookie('refreshToken', clearOpts);

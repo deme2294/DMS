@@ -135,8 +135,8 @@ export const findByRegistrationNumber = async (registrationNumber, excludeId = n
   return rows[0] || null;
 };
 
-export const create = async (tenant) => {
-  await pool.query(
+export const create = async (tenant, conn = pool) => {
+  await conn.query(
     `INSERT INTO tenants
       (id, organization_name, registration_number, contact_person, email, phone, address, notes, status, username, password, created_by)
      VALUES
@@ -176,7 +176,34 @@ export const update = async (id, fields) => {
 
 export const remove = async (id) => {
   const actualId = await resolveTenantId(id);
-  await pool.query('DELETE FROM tenants WHERE id = :id', { id: actualId });
+  const roleId = await getTenantRoleId();
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    if (roleId) {
+      try {
+        await conn.query(
+          'DELETE FROM users WHERE tenant_id = :id AND role_id = :roleId',
+          { id: actualId, roleId }
+        );
+      } catch (err) {
+        if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+          throw Object.assign(
+            new Error('Cannot delete tenant because its user account has existing activity (messages, bookings, or records). Deactivate the tenant instead.'),
+            { statusCode: 409 }
+          );
+        }
+        throw err;
+      }
+    }
+    await conn.query('DELETE FROM tenants WHERE id = :id', { id: actualId });
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 };
 
 export const countUsers = async (id) => {
@@ -226,14 +253,40 @@ export const getTenantRoleId = async () => {
   return rows[0]?.id;
 };
 
-export const createTenantUser = async (user) => {
-  await pool.query(
+export const createTenantUser = async (user, conn = pool) => {
+  await conn.query(
     `INSERT INTO users
       (id, tenant_id, role_id, username, email, password_hash, first_name, last_name, phone, status, user_code)
      VALUES
       (:id, :tenantId, :roleId, :username, :email, :passwordHash, :firstName, :lastName, :phone, :status, :userCode)`,
     user
   );
+};
+
+export const findConflictingUsers = async ({ username, email, excludeTenantId = null }, conn = pool) => {
+  const conditions = [];
+  const params = {};
+  if (username) {
+    conditions.push('username = :username');
+    params.username = username;
+  }
+  if (email) {
+    conditions.push('email = :email');
+    params.email = email;
+  }
+  if (!conditions.length) return [];
+
+  let sql = `SELECT id, tenant_id, role_id, username, email FROM users WHERE (${conditions.join(' OR ')})`;
+  if (excludeTenantId) {
+    sql += ' AND (tenant_id IS NULL OR tenant_id != :excludeTenantId)';
+    params.excludeTenantId = excludeTenantId;
+  }
+  const [rows] = await conn.query(sql, params);
+  return rows;
+};
+
+export const deleteOrphanedTenantUser = async (userId, conn = pool) => {
+  await conn.query('DELETE FROM users WHERE id = :userId AND tenant_id IS NULL', { userId });
 };
 
 export const findUsersByTenantId = async (tenantId) => {

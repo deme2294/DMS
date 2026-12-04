@@ -3,6 +3,7 @@ import { toShortDepartmentId } from '../../utils/idUtils';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DataTable from '../../components/Tables/DataTable';
+import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import {
   fetchDepartments,
   deleteDepartment,
@@ -26,49 +27,69 @@ export default function CeoDepartmentList() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Department | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadDepartments = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await fetchDepartments({ search, status, page, limit });
       setDepartments(res.data.data);
       setTotalPages(res.data.pagination.totalPages);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Unable to load departments. Please try again.';
+      setError(msg);
+      showError(msg, 'Load Error');
     } finally {
       setLoading(false);
     }
-  }, [search, status, page, limit]);
+  }, [search, status, page, limit, showError]);
 
   useEffect(() => {
     loadDepartments();
   }, [loadDepartments]);
 
-  const handleDelete = async (dept: Department) => {
-    if (!window.confirm(`Delete department "${dept.name}"?`)) return;
+  const handleDelete = (dept: Department) => {
+    setDeleteTarget(dept);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await deleteDepartment(dept.id);
-      const msg = `Department "${dept.name}" deleted successfully`;
+      await deleteDepartment(deleteTarget.id);
+      const msg = `Department "${deleteTarget.name}" deleted successfully.`;
+      setError('');
       setMessage(msg);
       showSuccess(msg, 'Department Deleted');
       loadDepartments();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Failed to delete department';
-      setMessage(msg);
+        'Unable to delete department. Please try again.';
+      setError(msg);
       showError(msg, 'Delete Error');
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
   const handleToggleStatus = async (dept: Department) => {
     try {
+      setError('');
       if (dept.status === 'active') {
         await deactivateDepartment(dept.id);
-        const msg = `Department "${dept.name}" deactivated`;
+        const msg = `Department "${dept.name}" deactivated.`;
         setMessage(msg);
         showSuccess(msg, 'Department Deactivated');
       } else {
         await activateDepartment(dept.id);
-        const msg = `Department "${dept.name}" activated`;
+        const msg = `Department "${dept.name}" activated.`;
         setMessage(msg);
         showSuccess(msg, 'Department Activated');
       }
@@ -76,8 +97,8 @@ export default function CeoDepartmentList() {
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Failed to update department status';
-      setMessage(msg);
+        'Unable to update department status.';
+      setError(msg);
       showError(msg, 'Status Update Failed');
     }
   };
@@ -93,6 +114,7 @@ export default function CeoDepartmentList() {
       />
 
       {message && <div className={styles.toast}>{message}</div>}
+      {error && <div className={`${styles.toast} ${styles.error}`}>{error}</div>}
 
       <div className={styles.filters}>
         <input
@@ -179,6 +201,21 @@ export default function CeoDepartmentList() {
           Next
         </button>
       </div>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete Department"
+        message={
+          deleteTarget
+            ? `Are you sure you want to delete department "${deleteTarget.name}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Department"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

@@ -5,6 +5,13 @@ import {
   PlusIcon,
   CalendarDaysIcon,
 } from '@heroicons/react/24/solid';
+import {
+  MagnifyingGlassIcon,
+  XMarkIcon,
+  UsersIcon,
+  BuildingOffice2Icon,
+  TicketIcon,
+} from '@heroicons/react/24/outline';
 import type { ChatRoom } from '../../../api/chatApi';
 import { getAvatarGradient, formatTimeOnly } from '../types';
 import styles from '../ChatPage.module.css';
@@ -38,7 +45,7 @@ interface ChatSidebarProps {
   onDirectStartChat?: (room: ChatRoom) => void;
 }
 
-export const ChatSidebar: React.FC<ChatSidebarProps> = ({
+export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(({
   rooms,
   displayRooms,
   selectedRoom,
@@ -73,6 +80,15 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             </div>
             <h2>Conversations</h2>
           </div>
+          <button
+            type="button"
+            className={styles.mobileSidebarCloseBtn}
+            onClick={onCloseMobileSidebar}
+            title="Close conversations panel"
+            aria-label="Close conversations panel"
+          >
+            <XMarkIcon className={styles.btnSvgIconSmall} />
+          </button>
         </div>
 
         <div className={styles.sidebarActionsGroup}>
@@ -122,7 +138,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         )}
 
         <div className={styles.searchBox}>
-          <span className={styles.searchIcon}>🔍</span>
+          <MagnifyingGlassIcon className={styles.searchIcon} aria-hidden="true" />
           <input
             type="text"
             className={styles.searchInput}
@@ -135,13 +151,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               type="button"
               className={styles.clearSearchBtn}
               onClick={() => onSearchChange('')}
+              aria-label="Clear search"
             >
-              ✕
+              <XMarkIcon className={styles.btnSvgIconSmall} />
             </button>
           )}
         </div>
 
-        {/* Category Filter Pills - Previous Chat System Order: All, Users/Direct, Department, Tickets, Video */}
+        {/* Category Filter Pills - Order: All, Users/Direct, Department, Tickets, Video */}
         <div className={styles.filterPills}>
           <button
             type="button"
@@ -149,7 +166,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onClick={() => onFilterChange('all')}
             title="All conversations"
           >
-            <span>💬 All</span>
+            <ChatBubbleLeftRightIcon className={styles.filterPillIcon} />
+            <span>All</span>
             <span className={styles.pillCount}>{roomTypeCounts.all}</span>
           </button>
           <button
@@ -158,7 +176,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onClick={() => onFilterChange('direct')}
             title="Direct 1-on-1 User Chats"
           >
-            <span>👤 Users</span>
+            <UsersIcon className={styles.filterPillIcon} />
+            <span>Users</span>
             <span className={styles.pillCount}>{roomTypeCounts.direct}</span>
           </button>
           <button
@@ -167,7 +186,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onClick={() => onFilterChange('department')}
             title="Department discussion channels"
           >
-            <span>🏢 Dept</span>
+            <BuildingOffice2Icon className={styles.filterPillIcon} />
+            <span>Dept</span>
             <span className={styles.pillCount}>{roomTypeCounts.department}</span>
           </button>
           <button
@@ -176,7 +196,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onClick={() => onFilterChange('ticket')}
             title="Ticket discussion rooms"
           >
-            <span>🎫 Tickets</span>
+            <TicketIcon className={styles.filterPillIcon} />
+            <span>Tickets</span>
             <span className={styles.pillCount}>{roomTypeCounts.ticket}</span>
           </button>
           <button
@@ -185,7 +206,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onClick={() => onFilterChange('video')}
             title="Video conferences & active call channels"
           >
-            <span>📹 Video</span>
+            <VideoCameraIcon className={styles.filterPillIcon} />
+            <span>Video</span>
             <span className={styles.pillCount}>{roomTypeCounts.video}</span>
           </button>
         </div>
@@ -266,12 +288,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 }}
               >
                 <div className={styles.roomAvatarWrapper}>
-                  <div className={styles.roomAvatar} style={{ background: avatarBg }}>
+                  <div className={`${styles.roomAvatar} ${styles.sidebarRoomAvatar}`} style={{ background: avatarBg }}>
                     {isDirect
                       ? room.name?.[0] || 'U'
                       : room.room_type === 'ticket'
-                        ? '🎫'
-                        : '🏢'}
+                        ? <TicketIcon className={styles.sidebarAvatarIcon} />
+                        : <BuildingOffice2Icon className={styles.sidebarAvatarIcon} />}
                   </div>
                   {isDirect ? (
                     <span
@@ -291,8 +313,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
                 <div className={styles.roomContent}>
                   <div className={styles.roomTopRow}>
-                    <div className={styles.roomNameWrapper}>
-                      <span className={styles.roomName} title={room.name}>{room.name}</span>
+                    <span className={styles.roomName} title={room.name}>{room.name}</span>
+                    {room.last_message_at && (
+                      <span className={styles.roomTime}>
+                        {formatTimeOnly(room.last_message_at)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={styles.roomBottomRow}>
+                    <div className={styles.roomPreviewCluster}>
                       <span
                         className={`${styles.roomTypeBadge} ${room.room_type === 'direct'
                             ? styles.badgeDirect
@@ -308,24 +338,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                           <VideoCameraIcon className={styles.videoBadgeIcon} />
                         </span>
                       )}
+                      <p className={styles.lastMessagePreview}>
+                        {room.last_message
+                          ? room.last_message.startsWith('🎥 [VIDEO_CONFERENCE]')
+                            ? 'Video Conference Invitation'
+                            : room.last_message.startsWith('🎥 [GOOGLE_MEET_CALL]')
+                              ? 'Video Meeting Invitation'
+                              : room.last_message
+                          : 'No messages yet'}
+                      </p>
                     </div>
-                    {room.last_message_at && (
-                      <span className={styles.roomTime}>
-                        {formatTimeOnly(room.last_message_at)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className={styles.roomBottomRow}>
-                    <p className={styles.lastMessagePreview}>
-                      {room.last_message
-                        ? room.last_message.startsWith('🎥 [VIDEO_CONFERENCE]')
-                          ? '📹 Video Conference Invitation'
-                          : room.last_message.startsWith('🎥 [GOOGLE_MEET_CALL]')
-                            ? '🎥 Video Meeting Invitation'
-                            : room.last_message
-                        : 'No messages yet'}
-                    </p>
                     {Boolean(room.unread_count && room.unread_count > 0) && (
                       <span className={styles.unreadBadge}>
                         {(room.unread_count ?? 0) > 99 ? '99+' : room.unread_count}
@@ -384,6 +406,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       </div>
     </div>
   );
-};
+});
 
 export default ChatSidebar;

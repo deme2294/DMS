@@ -119,7 +119,7 @@ export default function AdminDashboard() {
     { label: 'Open Tickets', value: s.openTickets, icon: InboxIcon, colorClass: styles.statAmber, link: '/admin/tickets', badge: s.openTickets > 0 ? 'Requires action' : 'Zero queue' },
     { label: 'Departments', value: s.totalDepartments, icon: BuildingLibraryIcon, colorClass: styles.statCyan, link: '/admin/departments', badge: 'Active units' },
     { label: 'Pending Feedback', value: s.pendingFeedback, icon: ChatBubbleBottomCenterTextIcon, colorClass: styles.statRose, link: '/admin/feedback', badge: s.pendingFeedback > 0 ? 'To review' : 'No backlog' },
-    { label: 'Inactive Users', value: s.deactiveUsers, icon: UserMinusIcon, colorClass: styles.statSlate, link: '/admin/deactiveusers', badge: 'Deactivated' },
+    { label: 'Inactive Users', value: s.deactiveUsers, icon: UserMinusIcon, colorClass: styles.statSlate, link: '/admin/users?status=inactive', badge: 'Deactivated' },
   ];
 
   return (

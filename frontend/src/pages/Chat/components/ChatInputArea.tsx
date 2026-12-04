@@ -18,7 +18,7 @@ interface ChatInputAreaProps {
 
 const QUICK_EMOJIS = ['👍', '✅', '😊', '🙌', '🚀', '💡', '👏', '🎯', '🤝', '❤️'];
 
-export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
+export const ChatInputArea: React.FC<ChatInputAreaProps> = React.memo(({
   messageText,
   sending,
   onMessageTextChange,
@@ -28,25 +28,52 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const prevLenRef = useRef<number>(0);
+  const lastHeightRef = useRef<number>(40);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
-  // Auto-resize textarea height dynamically without synchronous reflow during React commit
+  // Auto-resize textarea height without write->read forced reflows
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
 
     if (!messageText) {
-      el.style.height = '40px';
+      prevLenRef.current = 0;
+      if (lastHeightRef.current !== 40) {
+        lastHeightRef.current = 40;
+        el.style.height = '40px';
+      }
       return;
     }
 
+    const isShrinking = messageText.length < prevLenRef.current;
+    prevLenRef.current = messageText.length;
+
+    let rafId2: number | null = null;
     const rafId = requestAnimationFrame(() => {
+      if (!isShrinking || lastHeightRef.current <= 40) {
+        // Growing: read scrollHeight first, only write if height changed (zero forced reflow)
+        const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 130);
+        if (nextHeight !== lastHeightRef.current) {
+          lastHeightRef.current = nextHeight;
+          el.style.height = `${nextHeight}px`;
+        }
+        return;
+      }
+
+      // Shrinking from expanded height: reset to auto then measure in next frame
       el.style.height = 'auto';
-      const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 130);
-      el.style.height = `${nextHeight}px`;
+      rafId2 = requestAnimationFrame(() => {
+        const nextHeight = Math.min(Math.max(el.scrollHeight, 40), 130);
+        lastHeightRef.current = nextHeight;
+        el.style.height = `${nextHeight}px`;
+      });
     });
 
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (rafId2 !== null) cancelAnimationFrame(rafId2);
+    };
   }, [messageText]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -54,9 +81,6 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
       e.preventDefault();
       if (messageText.trim() && !sending) {
         onSendMessage(e);
-        if (textareaRef.current) {
-          textareaRef.current.style.height = '40px';
-        }
       }
     }
   };
@@ -73,9 +97,6 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
     e.preventDefault();
     if (messageText.trim() && !sending) {
       onSendMessage(e);
-      if (textareaRef.current) {
-        textareaRef.current.style.height = '40px';
-      }
     }
   };
 
@@ -182,6 +203,6 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
       </form>
     </div>
   );
-};
+});
 
 export default ChatInputArea;

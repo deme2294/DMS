@@ -2722,19 +2722,16 @@ body:has(.login-root) #root {
    Professional Interactive 3D Movable Parallax Physics System
    ========================================================================== */
 .movable-interactive {
-  will-change: transform, box-shadow;
-  transform-style: preserve-3d;
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.3s ease;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
   position: relative;
 }
 
 .movable-interactive:hover {
-  transition: transform 0.08s ease-out, box-shadow 0.25s ease, border-color 0.25s ease;
+  will-change: transform;
   box-shadow: 0 14px 34px -4px rgba(15, 23, 42, 0.12), 0 4px 14px -2px rgba(15, 23, 42, 0.08);
   z-index: 2;
 }
 
-:global([data-theme="dark"]) .movable-interactive:hover,
 [data-theme="dark"] .movable-interactive:hover {
   box-shadow: 0 18px 40px -6px rgba(0, 0, 0, 0.7), 0 0 24px -2px rgba(14, 165, 233, 0.16);
   border-color: rgba(56, 189, 248, 0.45) !important;
@@ -2755,7 +2752,6 @@ body:has(.login-root) #root {
   z-index: 1;
 }
 
-:global([data-theme="dark"]) .movable-interactive::after,
 [data-theme="dark"] .movable-interactive::after {
   background: radial-gradient(circle 260px at var(--mouse-x, 50%) var(--mouse-y, 50%),
       rgba(56, 189, 248, 0.12),
@@ -2763,7 +2759,7 @@ body:has(.login-root) #root {
       transparent 80%);
 }
 
-/* Enable hardware-accelerated rendering on all card surfaces */
+/* Enable hardware-accelerated rendering on interactive card surfaces */
 .card,
 [class*="viewCard"],
 [class*="categoryHero"],
@@ -2772,7 +2768,6 @@ body:has(.login-root) #root {
 [class*="statCard"],
 [class*="statBox"],
 [class*="metricCard"] {
-  transform-style: preserve-3d;
   backface-visibility: hidden;
 }
 

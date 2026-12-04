@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes, useParams, useLocation } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { resolveRoleRedirect } from './utils/redirectUtils';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -9,77 +10,86 @@ import AdminLayout from './layouts/AdminLayout';
 import CeoLayout from './layouts/CeoLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Authentication/Login';
-import TicketList from './pages/Tickets/TicketList';
-import TicketCreate from './pages/Tickets/TicketCreate';
-import TicketDetail from './pages/Tickets/TicketDetail';
-import { TicketDuplicateHub } from './pages/Tickets/TicketDuplicateHub';
-import TrackTicket from './pages/Tickets/TrackTicket';
-import TenantList from './pages/Tenants/TenantList';
-import TenantCreate from './pages/Tenants/TenantCreate';
-import TenantDetail from './pages/Tenants/TenantDetail';
-import TenantEdit from './pages/Tenants/TenantEdit';
-import UserList from './pages/Users/UserList';
-import UserCreate from './pages/Users/UserCreate';
-import UserEdit from './pages/Users/UserEdit';
-import DepartmentList from './pages/Departments/DepartmentList';
-import DepartmentCreate from './pages/Departments/DepartmentCreate';
-import DepartmentEdit from './pages/Departments/DepartmentEdit';
-import MatrixView from './pages/Matrix/MatrixView';
-import ManagerDepartmentList from './pages/Departments/ManagerDepartmentList';
-import ManagerDepartmentCreate from './pages/Departments/ManagerDepartmentCreate';
-import ManagerDepartmentEdit from './pages/Departments/ManagerDepartmentEdit';
-import ManagerMatrixView from './pages/Matrix/ManagerMatrixView';
-import NoticesList from './pages/Notices/NoticesList';
-import NoticesCreate from './pages/Notices/NoticesCreate';
-import NoticesEdit from './pages/Notices/NoticesEdit';
-import KnowledgeList from './pages/Knowledge/KnowledgeList';
-import KnowledgeCreate from './pages/Knowledge/KnowledgeCreate';
-import KnowledgeEdit from './pages/Knowledge/KnowledgeEdit';
-import KnowledgeArticleView from './pages/Knowledge/KnowledgeArticleView';
-import KnowledgeApproval from './pages/Knowledge/KnowledgeApproval';
-import KnowledgeCategories from './pages/Knowledge/KnowledgeCategories';
-import KnowledgeVersions from './pages/Knowledge/KnowledgeVersions';
-import KnowledgeMyArticles from './pages/Knowledge/KnowledgeMyArticles';
-import KnowledgeStatistics from './pages/Knowledge/KnowledgeStatistics';
-import FeedbackList from './pages/Feedback/FeedbackList';
-import FeedbackDetail from './pages/Feedback/FeedbackDetail';
-import FeedbackCreate from './pages/Feedback/FeedbackCreate';
-import Reports from './pages/Reports/Reports';
-import Audit from './pages/Audit/Audit';
-import TicketCategories from './pages/TicketCategories/TicketCategories';
-import AdminDashboard from './pages/Dashboard/AdminDashboard';
-import AdminAnalytics from './pages/Analytics/AdminAnalytics';
-import ManagerDashboard from './pages/Dashboard/ManagerDashboard';
-import StaffDashboard from './pages/Dashboard/StaffDashboard';
-import TenantDashboard from './pages/Dashboard/TenantDashboard';
-import SLAPolicies from './pages/Dashboard/SLAPolicies';
-import CeoDashboard from './pages/Dashboard/CeoDashboard';
-import CeoAnalytics from './pages/Dashboard/CeoAnalytics';
-import CeoApprovals from './pages/Dashboard/CeoApprovals';
-import CeoUserList from './pages/Users/CeoUserList';
-import CeoUserCreate from './pages/Users/CeoUserCreate';
-import CeoUserEdit from './pages/Users/CeoUserEdit';
-import CeoTenantList from './pages/Tenants/CeoTenantList';
-import CeoTenantCreate from './pages/Tenants/CeoTenantCreate';
-import CeoTenantDetail from './pages/Tenants/CeoTenantDetail';
-import CeoTenantEdit from './pages/Tenants/CeoTenantEdit';
-import CeoDepartmentList from './pages/Departments/CeoDepartmentList';
-import CeoDepartmentCreate from './pages/Departments/CeoDepartmentCreate';
-import CeoDepartmentEdit from './pages/Departments/CeoDepartmentEdit';
-import CeoTicketList from './pages/Tickets/CeoTicketList';
-import CeoTicketDetail from './pages/Tickets/CeoTicketDetail';
-import CeoReports from './pages/Reports/CeoReports';
-import CeoKnowledgeList from './pages/Knowledge/CeoKnowledgeList';
-import CeoNoticesList from './pages/Notices/CeoNoticesList';
-import CeoNoticesCreate from './pages/Notices/CeoNoticesCreate';
-import CeoNoticesEdit from './pages/Notices/CeoNoticesEdit';
-import CeoAudit from './pages/Audit/CeoAudit';
-import MyProfile from './pages/Profiles/MyProfile';
-import ChatPage from './pages/Chat/ChatPage';
-import StaffNotices from './pages/Notices/StaffNotices';
-import ManagerNotices from './pages/Notices/ManagerNotices';
-import TenantNotices from './pages/Notices/TenantNotices';
-import NotificationsPage from './pages/Notifications/NotificationsPage';
+
+const TicketList = lazy(() => import('./pages/Tickets/TicketList'));
+const TicketCreate = lazy(() => import('./pages/Tickets/TicketCreate'));
+const TicketDetail = lazy(() => import('./pages/Tickets/TicketDetail'));
+const TicketDuplicateHub = lazy(() =>
+  import('./pages/Tickets/TicketDuplicateHub').then((m) => ({ default: m.TicketDuplicateHub }))
+);
+const TrackTicket = lazy(() => import('./pages/Tickets/TrackTicket'));
+const TenantList = lazy(() => import('./pages/Tenants/TenantList'));
+const TenantCreate = lazy(() => import('./pages/Tenants/TenantCreate'));
+const TenantDetail = lazy(() => import('./pages/Tenants/TenantDetail'));
+const TenantEdit = lazy(() => import('./pages/Tenants/TenantEdit'));
+const UserList = lazy(() => import('./pages/Users/UserList'));
+const UserCreate = lazy(() => import('./pages/Users/UserCreate'));
+const UserEdit = lazy(() => import('./pages/Users/UserEdit'));
+const DepartmentList = lazy(() => import('./pages/Departments/DepartmentList'));
+const DepartmentCreate = lazy(() => import('./pages/Departments/DepartmentCreate'));
+const DepartmentEdit = lazy(() => import('./pages/Departments/DepartmentEdit'));
+const MatrixView = lazy(() => import('./pages/Matrix/MatrixView'));
+const ManagerDepartmentList = lazy(() => import('./pages/Departments/ManagerDepartmentList'));
+const ManagerDepartmentCreate = lazy(() => import('./pages/Departments/ManagerDepartmentCreate'));
+const ManagerDepartmentEdit = lazy(() => import('./pages/Departments/ManagerDepartmentEdit'));
+const ManagerMatrixView = lazy(() => import('./pages/Matrix/ManagerMatrixView'));
+const NoticesList = lazy(() => import('./pages/Notices/NoticesList'));
+const NoticesCreate = lazy(() => import('./pages/Notices/NoticesCreate'));
+const NoticesEdit = lazy(() => import('./pages/Notices/NoticesEdit'));
+const KnowledgeList = lazy(() => import('./pages/Knowledge/KnowledgeList'));
+const KnowledgeCreate = lazy(() => import('./pages/Knowledge/KnowledgeCreate'));
+const KnowledgeEdit = lazy(() => import('./pages/Knowledge/KnowledgeEdit'));
+const KnowledgeArticleView = lazy(() => import('./pages/Knowledge/KnowledgeArticleView'));
+const KnowledgeApproval = lazy(() => import('./pages/Knowledge/KnowledgeApproval'));
+const KnowledgeCategories = lazy(() => import('./pages/Knowledge/KnowledgeCategories'));
+const KnowledgeVersions = lazy(() => import('./pages/Knowledge/KnowledgeVersions'));
+const KnowledgeMyArticles = lazy(() => import('./pages/Knowledge/KnowledgeMyArticles'));
+const KnowledgeStatistics = lazy(() => import('./pages/Knowledge/KnowledgeStatistics'));
+const FeedbackList = lazy(() => import('./pages/Feedback/FeedbackList'));
+const FeedbackDetail = lazy(() => import('./pages/Feedback/FeedbackDetail'));
+const FeedbackCreate = lazy(() => import('./pages/Feedback/FeedbackCreate'));
+const Reports = lazy(() => import('./pages/Reports/Reports'));
+const Audit = lazy(() => import('./pages/Audit/Audit'));
+const TicketCategories = lazy(() => import('./pages/TicketCategories/TicketCategories'));
+const AdminDashboard = lazy(() => import('./pages/Dashboard/AdminDashboard'));
+const AdminAnalytics = lazy(() => import('./pages/Analytics/AdminAnalytics'));
+const ManagerDashboard = lazy(() => import('./pages/Dashboard/ManagerDashboard'));
+const StaffDashboard = lazy(() => import('./pages/Dashboard/StaffDashboard'));
+const TenantDashboard = lazy(() => import('./pages/Dashboard/TenantDashboard'));
+const SLAPolicies = lazy(() => import('./pages/Dashboard/SLAPolicies'));
+const CeoDashboard = lazy(() => import('./pages/Dashboard/CeoDashboard'));
+const CeoAnalytics = lazy(() => import('./pages/Dashboard/CeoAnalytics'));
+const CeoApprovals = lazy(() => import('./pages/Dashboard/CeoApprovals'));
+const CeoUserList = lazy(() => import('./pages/Users/CeoUserList'));
+const CeoUserCreate = lazy(() => import('./pages/Users/CeoUserCreate'));
+const CeoUserEdit = lazy(() => import('./pages/Users/CeoUserEdit'));
+const CeoTenantList = lazy(() => import('./pages/Tenants/CeoTenantList'));
+const CeoTenantCreate = lazy(() => import('./pages/Tenants/CeoTenantCreate'));
+const CeoTenantDetail = lazy(() => import('./pages/Tenants/CeoTenantDetail'));
+const CeoTenantEdit = lazy(() => import('./pages/Tenants/CeoTenantEdit'));
+const CeoDepartmentList = lazy(() => import('./pages/Departments/CeoDepartmentList'));
+const CeoDepartmentCreate = lazy(() => import('./pages/Departments/CeoDepartmentCreate'));
+const CeoDepartmentEdit = lazy(() => import('./pages/Departments/CeoDepartmentEdit'));
+const CeoTicketList = lazy(() => import('./pages/Tickets/CeoTicketList'));
+const CeoTicketDetail = lazy(() => import('./pages/Tickets/CeoTicketDetail'));
+const CeoReports = lazy(() => import('./pages/Reports/CeoReports'));
+const CeoNoticesList = lazy(() => import('./pages/Notices/CeoNoticesList'));
+const CeoNoticesCreate = lazy(() => import('./pages/Notices/CeoNoticesCreate'));
+const CeoNoticesEdit = lazy(() => import('./pages/Notices/CeoNoticesEdit'));
+const MyProfile = lazy(() => import('./pages/Profiles/MyProfile'));
+const ChatPage = lazy(() => import('./pages/Chat/ChatPage'));
+const StaffNotices = lazy(() => import('./pages/Notices/StaffNotices'));
+const ManagerNotices = lazy(() => import('./pages/Notices/ManagerNotices'));
+const TenantNotices = lazy(() => import('./pages/Notices/TenantNotices'));
+const NotificationsPage = lazy(() => import('./pages/Notifications/NotificationsPage'));
+
+function PageRouteFallback() {
+  return (
+    <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--text-muted, #64748b)', fontSize: '0.95rem' }}>
+      Loading view...
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -87,7 +97,8 @@ export default function App() {
       <ThemeProvider>
         <SocketProvider>
           <AlertProvider>
-            <Routes>
+            <Suspense fallback={<PageRouteFallback />}>
+              <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
 
@@ -231,7 +242,8 @@ export default function App() {
           <Route path="/track" element={<TrackTicket />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
-            </Routes>
+              </Routes>
+            </Suspense>
           </AlertProvider>
         </SocketProvider>
       </ThemeProvider>

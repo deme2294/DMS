@@ -34,8 +34,8 @@ export default function MatrixBulkForm({ mode, users, departments, onSubmit }: P
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <div>
-        <label>{mode === 'user' ? 'Select User' : 'Select Department'}</label>
-        <select value={primaryId} onChange={(e) => setPrimaryId(e.target.value)}>
+        <label htmlFor="matrix-primary-select">{mode === 'user' ? 'Select User' : 'Select Department'}</label>
+        <select id="matrix-primary-select" value={primaryId} onChange={(e) => setPrimaryId(e.target.value)}>
           <option value="">Choose...</option>
           {primaryOptions.map((item) => (
             <option key={item.id} value={item.id}>
@@ -48,8 +48,8 @@ export default function MatrixBulkForm({ mode, users, departments, onSubmit }: P
       </div>
 
       <div>
-        <label>{mode === 'user' ? 'Assign Department' : 'Assign User'}</label>
-        <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
+        <label htmlFor="matrix-secondary-select">{mode === 'user' ? 'Assign Department' : 'Assign User'}</label>
+        <select id="matrix-secondary-select" value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
           <option value="">None / Unassign</option>
           {secondaryOptions.map((item) => (
             <option key={item.id} value={item.id}>

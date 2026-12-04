@@ -20,14 +20,18 @@ import styles from './CeoApprovals.module.css';
 export default function CeoApprovals() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
 
   const load = () => {
     setLoading(true);
+    setError('');
     fetchTickets({ status: 'escalated', limit: 100 })
-      .then((r) => setTickets(r.data.data))
-      .catch(() => {})
+      .then((r) => setTickets(r.data.data || []))
+      .catch(() => {
+        setError('Unable to load escalated incidents right now. Please try again.');
+      })
       .finally(() => setLoading(false));
   };
 
@@ -63,7 +67,20 @@ export default function CeoApprovals() {
           </div>
           <h1 className={styles.headerTitle}>Executive Approvals &amp; Escalations</h1>
           <p className={styles.headerSubtitle}>
-            Review critical incidents, SLA breaches, and escalated workflows requiring executive oversight and strategic guidance.
+            {error ? (
+              <span role="alert" style={{ color: '#dc2626', fontWeight: 600 }}>
+                {error}{' '}
+                <button
+                  type="button"
+                  onClick={load}
+                  style={{ marginLeft: 8, textDecoration: 'underline', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}
+                >
+                  Retry
+                </button>
+              </span>
+            ) : (
+              'Review critical incidents, SLA breaches, and escalated workflows requiring executive oversight and strategic guidance.'
+            )}
           </p>
         </div>
 

@@ -9,7 +9,7 @@ interface ChatMembersPanelProps {
   onClose: () => void;
 }
 
-export const ChatMembersPanel: React.FC<ChatMembersPanelProps> = ({
+export const ChatMembersPanel: React.FC<ChatMembersPanelProps> = React.memo(({
   participants,
   onlineParticipants,
   onClose,
@@ -85,6 +85,6 @@ export const ChatMembersPanel: React.FC<ChatMembersPanelProps> = ({
       </div>
     </div>
   );
-};
+});
 
 export default ChatMembersPanel;

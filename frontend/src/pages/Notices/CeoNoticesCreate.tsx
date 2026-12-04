@@ -6,7 +6,9 @@ import { createNotice } from '../../api/noticeApi';
 import { fetchCategories, type TicketCategory } from '../../api/categoryApi';
 import { fetchTickets, reviewOperationalEscalationCeo } from '../../api/ticketApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
+import { fetchTenants } from '../../api/tenantApi';
 import type { Ticket } from '../../types/ticket';
+import type { Tenant } from '../../types/tenant';
 import {
   TagIcon,
   TicketIcon,
@@ -28,6 +30,7 @@ type NoticeFormValues = {
   priority: 'low' | 'medium' | 'high';
   targetAudience: 'all' | 'admin' | 'manager' | 'staff' | 'tenant' | 'department' | 'ceo';
   departmentId?: string;
+  tenantId?: string;
   expiresAt?: string;
 };
 
@@ -38,12 +41,14 @@ export default function CeoNoticesCreate() {
   const urlCategory = searchParams.get('category');
   const urlAudience = (searchParams.get('targetAudience') as NoticeFormValues['targetAudience']) || null;
   const urlDeptId = searchParams.get('departmentId') || '';
+  const urlTenantId = searchParams.get('tenantId') || '';
 
   const [mode, setMode] = useState<'category' | 'manual'>('category');
   const [allEscalatedTickets, setAllEscalatedTickets] = useState<Ticket[]>([]);
   const [categories, setCategories] = useState<TicketCategory[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<TicketCategory | null>(null);
   const [departments, setDepartments] = useState<{ id: string; name: string; code: string }[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
 
   // Tickets associated with the selected category (escalated to higher authority only)
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -66,6 +71,7 @@ export default function CeoNoticesCreate() {
       priority: 'high',
       targetAudience: urlAudience || 'admin',
       departmentId: urlDeptId || '',
+      tenantId: urlTenantId || '',
     },
   });
 
@@ -80,13 +86,15 @@ export default function CeoNoticesCreate() {
       fetchCategories({ status: 'active' }),
       fetchActiveDepartments(),
       fetchTickets({ status: 'escalated', limit: 100 }),
+      fetchTenants({ limit: 1000, sortBy: 'organization_name', sortOrder: 'ASC' }).catch(() => ({ data: { data: [] } })),
     ])
-      .then(([catRes, deptRes, ticketRes]) => {
+      .then(([catRes, deptRes, ticketRes, tenantRes]) => {
         if (!isMounted) return;
 
         const allCats: TicketCategory[] = Array.isArray(catRes.data?.data) ? catRes.data.data : [];
         const depts = deptRes.data?.data || [];
         setDepartments(depts);
+        setTenants(tenantRes.data?.data || []);
 
         // Filter tickets to ONLY unresolved tickets escalated to Higher Authority
         const rawTickets: Ticket[] = ticketRes.data?.data || [];
@@ -332,6 +340,7 @@ export default function CeoNoticesCreate() {
         status: publishIntent,
         targetAudience: finalAudience,
         departmentId: finalDeptId,
+        tenantId: finalAudience === 'tenant' ? (values.tenantId || null) : null,
       };
 
       if (values.expiresAt) {
@@ -615,6 +624,20 @@ export default function CeoNoticesCreate() {
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name} ({d.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {currentAudience === 'tenant' && (
+              <div className={styles.formGroup}>
+                <label htmlFor="tenantId">Tenant Organization (All or Specific Tenant)</label>
+                <select id="tenantId" {...register('tenantId')}>
+                  <option value="">All Tenants (All Registered Organizations)</option>
+                  {tenants.map((tenant) => (
+                    <option key={tenant.id} value={tenant.id}>
+                      {tenant.organizationName}{tenant.status !== 'active' ? ` (${tenant.status})` : ''}
                     </option>
                   ))}
                 </select>

@@ -149,6 +149,10 @@ export const refresh = async (refreshToken) => {
   }
   const stored = await authRepo.findRefreshToken(hashToken(refreshToken));
   if (!stored) throw Object.assign(new Error('Invalid refresh token'), { statusCode: 401 });
+  if (stored.user_status && stored.user_status !== 'active') {
+    await authRepo.revokeRefreshToken(hashToken(refreshToken));
+    throw Object.assign(new Error('Account is inactive'), { statusCode: 401 });
+  }
 
   const user = { id: stored.user_id, role: stored.role, username: stored.username };
   const tokens = buildTokens(user);
@@ -164,8 +168,13 @@ export const refresh = async (refreshToken) => {
   return tokens;
 };
 
-export const logout = async (refreshToken, userId, ip) => {
+export const logout = async (refreshToken, userId, ip, accessToken = null) => {
   if (refreshToken) await authRepo.revokeRefreshToken(hashToken(refreshToken));
+  if (accessToken) {
+    const decoded = jwt.decode(accessToken);
+    const expiresAt = decoded?.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 60 * 60 * 1000);
+    await authRepo.revokeAccessToken(hashToken(accessToken), expiresAt);
+  }
   if (userId) {
     auditService.logAction(
       userId,

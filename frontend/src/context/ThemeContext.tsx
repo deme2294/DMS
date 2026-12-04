@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, startTransition, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { updateMyTheme } from '../api/authApi';
 
@@ -59,63 +59,75 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     const newEffective = calculateEffectiveTheme();
     setEffectiveTheme(newEffective);
 
-    // Apply data-theme attribute and dark class on root html & body elements
-    document.documentElement.setAttribute('data-theme', newEffective);
-    document.documentElement.style.colorScheme = newEffective;
-    document.documentElement.classList.toggle('dark', newEffective === 'dark');
-    if (document.body) {
-      document.body.setAttribute('data-theme', newEffective);
-      document.body.classList.toggle('dark', newEffective === 'dark');
-    }
+    const applyThemeToDom = (mode: EffectiveTheme) => {
+      if (document.documentElement.getAttribute('data-theme') !== mode) {
+        document.documentElement.setAttribute('data-theme', mode);
+      }
+      if (document.documentElement.style.colorScheme !== mode) {
+        document.documentElement.style.colorScheme = mode;
+      }
+      document.documentElement.classList.toggle('dark', mode === 'dark');
+      if (document.body) {
+        if (document.body.getAttribute('data-theme') !== mode) {
+          document.body.setAttribute('data-theme', mode);
+        }
+        document.body.classList.toggle('dark', mode === 'dark');
+      }
+    };
+
+    const rafId = requestAnimationFrame(() => applyThemeToDom(newEffective));
 
     // Media query listener for OS mode changes
     if (themePreference === 'system' && typeof window !== 'undefined' && window.matchMedia) {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       const handleChange = (e: MediaQueryListEvent) => {
         const updated = e.matches ? 'dark' : 'light';
-        setEffectiveTheme(updated);
-        document.documentElement.setAttribute('data-theme', updated);
-        document.documentElement.style.colorScheme = updated;
-        document.documentElement.classList.toggle('dark', updated === 'dark');
-        if (document.body) {
-          document.body.setAttribute('data-theme', updated);
-          document.body.classList.toggle('dark', updated === 'dark');
-        }
+        startTransition(() => {
+          setEffectiveTheme(updated);
+        });
+        requestAnimationFrame(() => applyThemeToDom(updated));
       };
 
       if (mediaQuery.addEventListener) {
         mediaQuery.addEventListener('change', handleChange);
-        return () => mediaQuery.removeEventListener('change', handleChange);
+        return () => {
+          cancelAnimationFrame(rafId);
+          mediaQuery.removeEventListener('change', handleChange);
+        };
       }
     }
+
+    return () => cancelAnimationFrame(rafId);
   }, [themePreference]);
 
-  const setThemePreference = async (newPref: ThemePreference) => {
-    setThemePreferenceState(newPref);
+  const setThemePreference = useCallback(async (newPref: ThemePreference) => {
     localStorage.setItem(LOCAL_STORAGE_KEY, newPref);
-
     const calculated = newPref === 'system' ? getSystemTheme() : newPref;
-    setEffectiveTheme(calculated);
-    document.documentElement.setAttribute('data-theme', calculated);
-    document.documentElement.style.colorScheme = calculated;
-    document.documentElement.classList.toggle('dark', calculated === 'dark');
-    if (document.body) {
-      document.body.setAttribute('data-theme', calculated);
-      document.body.classList.toggle('dark', calculated === 'dark');
-    }
+
+    startTransition(() => {
+      setThemePreferenceState(newPref);
+      setEffectiveTheme(calculated);
+      if (user) {
+        updateUser({ themePreference: newPref });
+      }
+    });
 
     if (user) {
-      updateUser({ themePreference: newPref });
       try {
         await updateMyTheme(newPref);
       } catch (err) {
         console.error('Failed to sync theme preference to database:', err);
       }
     }
-  };
+  }, [user, updateUser]);
+
+  const value = useMemo(
+    () => ({ themePreference, effectiveTheme, setThemePreference }),
+    [themePreference, effectiveTheme, setThemePreference]
+  );
 
   return (
-    <ThemeContext.Provider value={{ themePreference, effectiveTheme, setThemePreference }}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

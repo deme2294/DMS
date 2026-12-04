@@ -4,6 +4,7 @@ import PageHeader from '../../components/PageHeader/PageHeader';
 import { toShortUserId } from '../../utils/idUtils';
 import DataTable from '../../components/Tables/DataTable';
 import Modal from '../../components/Modal/Modal';
+import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import ContactModal, { ContactTarget } from '../../components/ContactModal/ContactModal';
 import UserProfileModal from '../../components/UserProfileModal/UserProfileModal';
 import {
@@ -50,6 +51,8 @@ export default function CeoUserList() {
   const [newPassword, setNewPassword] = useState('');
   const [message, setMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -112,25 +115,33 @@ export default function CeoUserList() {
     return () => clearTimeout(timer);
   }, [errorMessage]);
 
-  const handleDelete = async (user: User) => {
+  const handleDelete = (user: User) => {
     if (user.id === currentUser?.id) {
       const err = 'You cannot delete your own account.';
       setErrorMessage(err);
       showError(err, 'Action Not Allowed');
       return;
     }
-    if (!window.confirm(`Delete user ${user.username}?`)) return;
+    setDeleteTarget(user);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletingUser(true);
     try {
-      const res = await deleteUser(user.id);
-      const text = res?.data?.message || `User @${user.username} was permanently deleted.`;
+      const res = await deleteUser(deleteTarget.id);
+      const text = res?.data?.message || `User @${deleteTarget.username} was permanently deleted.`;
       setMessage(text);
       showSuccess(text, 'User Deleted');
       setErrorMessage('');
       loadUsers();
     } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Failed to delete user.';
+      const msg = err?.response?.data?.message || 'Unable to delete user. Please try again.';
       setErrorMessage(msg);
       showError(msg, 'Delete Failed');
+    } finally {
+      setDeletingUser(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -413,6 +424,7 @@ export default function CeoUserList() {
       >
         <input
           type="password"
+          autoComplete="new-password"
           placeholder="New password (min 8 chars)"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
@@ -437,6 +449,21 @@ export default function CeoUserList() {
         }}
         onContactUser={(target) => setContactTarget(target)}
         onEditUser={(u) => navigate(`/ceo/users/${toShortUserId(u)}/edit`)}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete User"
+        message={
+          deleteTarget
+            ? `Are you sure you want to permanently delete user "@${deleteTarget.username}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete User"
+        variant="danger"
+        loading={deletingUser}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
       />
     </div>
   );

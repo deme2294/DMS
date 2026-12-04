@@ -36,7 +36,7 @@ interface ChatHeaderProps {
   onDirectStartChat?: (room: ChatRoom) => void;
 }
 
-export const ChatHeader: React.FC<ChatHeaderProps> = ({
+export const ChatHeader: React.FC<ChatHeaderProps> = React.memo(({
   selectedRoom,
   participants,
   onlineParticipants,
@@ -256,6 +256,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       </div>
     </header>
   );
-};
+});
 
 export default ChatHeader;

@@ -2,6 +2,7 @@ import PageHeader from '../../components/PageHeader/PageHeader';
 import { useEffect, useState, useRef } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import Modal from '../../components/Modal/Modal';
+import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import ContactModal, { ContactTarget } from '../../components/ContactModal/ContactModal';
 import { canNotifyTenant } from '../../utils/permissionUtils';
 import { toShortId } from '../../utils/idUtils';
@@ -169,6 +170,8 @@ export default function TicketDetail() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [accessDenied, setAccessDenied] = useState(false);
+  const [removeCollaboratorTarget, setRemoveCollaboratorTarget] = useState<{ userId: string; name: string } | null>(null);
+  const [removingCollaborator, setRemovingCollaborator] = useState(false);
 
   const isMe = (targetId?: string | number | null, targetEmail?: string | null, targetName?: string | null) => {
     if (!user) return false;
@@ -910,24 +913,8 @@ export default function TicketDetail() {
     }
   };
 
-  const handleDeleteAttachmentPrompt = async (fileToDelete: TicketAttachment) => {
-    const fName = fileToDelete.fileName || (fileToDelete as any).file_name || 'this file';
-    const confirmed = window.confirm(`Permanently delete "${fName}" from the database?\n\nThis will remove the attachment record from the database and delete the file from storage.`);
-    if (!confirmed) return;
-    const targetId = fileToDelete.id || (fileToDelete as any).id;
-    const currentTicketId = ticket?.id || id || '';
-    try {
-      await deleteTicketAttachment(currentTicketId, targetId);
-      flash(`Attachment "${fName}" permanently deleted from database`);
-      loadTicket(); loadReplies(); loadTimeline();
-    } catch (e: any) {
-      if (e?.response?.status === 404) {
-        flash(`Attachment "${fName}" removed from database`);
-        loadTicket(); loadReplies(); loadTimeline();
-      } else {
-        flash(e?.response?.data?.message || 'Failed to delete attachment', true);
-      }
-    }
+  const handleDeleteAttachmentPrompt = (fileToDelete: TicketAttachment) => {
+    setDeleteAttachmentTarget(fileToDelete);
   };
 
   if (accessDenied) {
@@ -2642,12 +2629,12 @@ export default function TicketDetail() {
                   {role === 'manager' && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        if (window.confirm(`Remove ${c.first_name} ${c.last_name} from ticket collaborators?`)) {
-                          await removeTicketCollaborator(ticket.id, c.user_id).catch(() => { });
-                          loadTicket();
-                        }
-                      }}
+                      onClick={() =>
+                        setRemoveCollaboratorTarget({
+                          userId: c.user_id,
+                          name: `${c.first_name || ''} ${c.last_name || ''}`.trim() || 'this collaborator',
+                        })
+                      }
                       style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.78rem' }}
                     >
                       Remove
@@ -4310,7 +4297,7 @@ export default function TicketDetail() {
             </div>
           </div>
           <p style={{ margin: 0, fontSize: '0.82rem', color: '#dc2626', background: '#fef2f2', padding: '10px 12px', borderRadius: 8 }}>
-            Warning: This file will be permanently removed from the database and storage, and cannot be recovered.
+            Warning: This file will be permanently deleted and cannot be recovered.
           </p>
           <div className={styles.modalFooterActions}>
             <button
@@ -4332,14 +4319,14 @@ export default function TicketDetail() {
                 setDeleteAttachmentDeleting(true);
                 try {
                   await deleteTicketAttachment(currentTicketId, targetId);
-                  flash('Attachment permanently deleted from database');
+                  flash('Attachment permanently deleted.');
                   loadTicket(); loadReplies(); loadTimeline();
                 } catch (e: any) {
                   if (e?.response?.status === 404) {
-                    flash('Attachment removed from database');
+                    flash('Attachment removed.');
                     loadTicket(); loadReplies(); loadTimeline();
                   } else {
-                    flash(e?.response?.data?.message || 'Failed to delete attachment', true);
+                    flash(e?.response?.data?.message || 'Unable to delete attachment. Please try again.', true);
                   }
                 }
                 setDeleteAttachmentDeleting(false);
@@ -5235,6 +5222,34 @@ export default function TicketDetail() {
         target={contactTarget}
         defaultSubject={contactSubject}
         onClose={() => setContactTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={!!removeCollaboratorTarget}
+        title="Remove Collaborator"
+        message={
+          removeCollaboratorTarget
+            ? `Remove ${removeCollaboratorTarget.name} from this ticket's collaborators?`
+            : ''
+        }
+        confirmLabel="Remove Collaborator"
+        variant="warning"
+        loading={removingCollaborator}
+        onConfirm={async () => {
+          if (!removeCollaboratorTarget || !ticket) return;
+          setRemovingCollaborator(true);
+          try {
+            await removeTicketCollaborator(ticket.id, removeCollaboratorTarget.userId);
+            flash(`${removeCollaboratorTarget.name} has been removed from ticket collaborators.`);
+            loadTicket();
+          } catch (e: any) {
+            flash(e?.response?.data?.message || 'Unable to remove collaborator. Please try again.', true);
+          } finally {
+            setRemovingCollaborator(false);
+            setRemoveCollaboratorTarget(null);
+          }
+        }}
+        onCancel={() => setRemoveCollaboratorTarget(null)}
       />
     </div>
   );

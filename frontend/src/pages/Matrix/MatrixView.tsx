@@ -385,7 +385,11 @@ export default function MatrixView() {
             <span>Loading matrix intersection grid...</span>
           </div>
         ) : (
-          <div className={styles.gridWrapper}>
+          <>
+            <div className={styles.mobileScrollHint}>
+              <span>↔ Swipe departments horizontally to view &amp; toggle all columns</span>
+            </div>
+            <div className={styles.gridWrapper}>
             <table className={styles.matrixTable}>
               <thead>
                 <tr>
@@ -460,6 +464,7 @@ export default function MatrixView() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

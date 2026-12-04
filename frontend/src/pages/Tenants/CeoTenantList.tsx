@@ -2,6 +2,7 @@ import PageHeader from '../../components/PageHeader/PageHeader';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DataTable from '../../components/Tables/DataTable';
+import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import {
   fetchTenants,
   deleteTenant,
@@ -25,13 +26,22 @@ export default function CeoTenantList() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Tenant | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadTenants = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await fetchTenants({ search, status, page, limit });
       setTenants(res.data.data);
       setTotalPages(res.data.pagination.totalPages);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Unable to load tenants. Please try again.';
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -41,41 +51,59 @@ export default function CeoTenantList() {
     loadTenants();
   }, [loadTenants]);
 
-  const handleDelete = async (tenant: Tenant) => {
-    if (!window.confirm(`Delete tenant "${tenant.organizationName}"?`)) return;
+  const handleDelete = (tenant: Tenant) => {
+    setDeleteTarget(tenant);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await deleteTenant(tenant.id);
-      setMessage('Tenant deleted successfully');
+      await deleteTenant(deleteTarget.id);
+      setError('');
+      setMessage(`Tenant "${deleteTarget.organizationName}" deleted successfully.`);
       loadTenants();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Failed to delete tenant';
-      setMessage(msg);
+        'Unable to delete tenant. Please try again.';
+      setError(msg);
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
   const handleApprove = async (tenant: Tenant) => {
-    await approveTenant(tenant.id);
-    setMessage('Tenant approved and activated');
-    loadTenants();
+    try {
+      setError('');
+      await approveTenant(tenant.id);
+      setMessage(`Tenant "${tenant.organizationName}" approved and activated.`);
+      loadTenants();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Unable to approve tenant. Please try again.';
+      setError(msg);
+    }
   };
 
   const handleToggleStatus = async (tenant: Tenant) => {
     try {
+      setError('');
       if (tenant.status === 'active') {
         await deactivateTenant(tenant.id);
-        setMessage('Tenant deactivated');
+        setMessage(`Tenant "${tenant.organizationName}" deactivated.`);
       } else {
         await activateTenant(tenant.id);
-        setMessage('Tenant activated');
+        setMessage(`Tenant "${tenant.organizationName}" activated.`);
       }
       loadTenants();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Failed to update tenant status';
-      setMessage(msg);
+        'Unable to update tenant status.';
+      setError(msg);
     }
   };
 
@@ -90,6 +118,7 @@ export default function CeoTenantList() {
       />
 
       {message && <div className={styles.toast}>{message}</div>}
+      {error && <div className={`${styles.toast} ${styles.toastError}`}>{error}</div>}
 
       <div className={styles.filters}>
         <input
@@ -156,6 +185,21 @@ export default function CeoTenantList() {
         <span>Page {page} of {totalPages}</span>
         <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</button>
       </div>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete Tenant"
+        message={
+          deleteTarget
+            ? `Are you sure you want to delete tenant "${deleteTarget.organizationName}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Tenant"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

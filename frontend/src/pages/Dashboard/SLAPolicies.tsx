@@ -21,6 +21,7 @@ import {
 } from '@heroicons/react/24/outline';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import Modal from '../../components/Modal/Modal';
+import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import { fetchSLAPolicies, createSLAPolicy, updateSLAPolicy, deleteSLAPolicy, type SLAPolicy } from '../../api/slaApi';
 import { fetchCategories, type TicketCategory } from '../../api/categoryApi';
 import { useAuth } from '../../context/AuthContext';
@@ -61,7 +62,10 @@ export default function SLAPolicies() {
   const [editing, setEditing] = useState<SLAPolicy | null>(null);
   const [form, setForm] = useState<SLAFormState>(empty);
   const [message, setMessage] = useState('');
+  const [pageError, setPageError] = useState('');
   const [error, setError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<SLAPolicy | null>(null);
+  const [deletingPolicy, setDeletingPolicy] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -70,13 +74,14 @@ export default function SLAPolicies() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setPageError('');
     try {
       const params: any = { includeInactive: ['admin', 'ceo'].includes(user?.role || '') };
       if (categoryFilter) params.categoryId = categoryFilter;
       const pRes = await fetchSLAPolicies(params);
       setPolicies(pRes.data.data);
     } catch {
-      // keep previous policies on error
+      setPageError('Unable to load SLA policies. Please refresh and try again.');
     } finally {
       setLoading(false);
     }
@@ -102,6 +107,12 @@ export default function SLAPolicies() {
     const t = setTimeout(() => setMessage(''), 3500);
     return () => clearTimeout(t);
   }, [message]);
+
+  useEffect(() => {
+    if (!pageError) return;
+    const t = setTimeout(() => setPageError(''), 5000);
+    return () => clearTimeout(t);
+  }, [pageError]);
 
   const openCreate = () => {
     setEditing(null);
@@ -219,18 +230,27 @@ export default function SLAPolicies() {
     }
   };
 
-  const handleDelete = async (p: SLAPolicy) => {
-    if (!window.confirm(`Delete SLA policy "${p.name}"? This action cannot be undone.`)) return;
+  const handleDelete = (p: SLAPolicy) => {
+    setDeleteTarget(p);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletingPolicy(true);
     try {
-      await deleteSLAPolicy(p.id);
-      const msg = `SLA policy "${p.name}" deleted`;
+      await deleteSLAPolicy(deleteTarget.id);
+      const msg = `SLA policy "${deleteTarget.name}" was deleted.`;
+      setPageError('');
       setMessage(msg);
       showSuccess(msg, 'Policy Deleted');
       load();
     } catch (e: any) {
-      const errMsg = e?.response?.data?.message || 'Failed to delete policy';
-      setError(errMsg);
+      const errMsg = e?.response?.data?.message || 'Unable to delete SLA policy. Please try again.';
+      setPageError(errMsg);
       showError(errMsg, 'Delete Error');
+    } finally {
+      setDeletingPolicy(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -240,15 +260,16 @@ export default function SLAPolicies() {
     setPolicies((prev) => prev.map((x) => (x.id === p.id ? { ...x, isActive: next } : x)));
     try {
       await updateSLAPolicy(p.id, { isActive: next });
-      const msg = `SLA policy "${p.name}" ${next ? 'activated' : 'deactivated'} successfully`;
+      const msg = `SLA policy "${p.name}" ${next ? 'activated' : 'deactivated'} successfully.`;
+      setPageError('');
       setMessage(msg);
       showSuccess(msg, 'Status Updated');
       load();
     } catch (e: any) {
       // Rollback on failure
       setPolicies((prev) => prev.map((x) => (x.id === p.id ? { ...x, isActive: p.isActive } : x)));
-      const errMsg = e?.response?.data?.message || 'Failed to update status';
-      setMessage(errMsg);
+      const errMsg = e?.response?.data?.message || 'Unable to update SLA policy status.';
+      setPageError(errMsg);
       showError(errMsg, 'Status Error');
     }
   };
@@ -359,6 +380,7 @@ export default function SLAPolicies() {
       />
 
       {message && <div className={styles.toast}>{message}</div>}
+      {pageError && <div className={styles.toastError} role="alert">{pageError}</div>}
 
       <div className={styles.statsRow}>
         <div className={styles.statCard}>
@@ -1021,6 +1043,21 @@ export default function SLAPolicies() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete SLA Policy"
+        message={
+          deleteTarget
+            ? `Are you sure you want to permanently delete SLA policy "${deleteTarget.name}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Policy"
+        variant="danger"
+        loading={deletingPolicy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

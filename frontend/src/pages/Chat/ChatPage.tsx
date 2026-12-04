@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, startTransition } from 'react';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAlert } from '../../context/AlertContext';
@@ -133,30 +133,66 @@ export default function ChatPage() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTypingEmitRef = useRef<number>(0);
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
+  const refreshRoomsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const meetSuccessTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { user: authUser } = useAuth();
-  const currentUser = authUser || JSON.parse(localStorage.getItem('user') || '{}');
+  const currentUser = useMemo(() => {
+    if (authUser) return authUser;
+    try {
+      return JSON.parse(localStorage.getItem('user') || '{}');
+    } catch {
+      return {};
+    }
+  }, [authUser]);
 
-  // Reset layout scroll on mount so page stays at top
+  // Reset layout scroll on mount and clean up all chat timers on unmount
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    const content = document.querySelector('main');
-    if (content) content.scrollTop = 0;
+    const mountScrollRafId = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      const content = document.querySelector('main');
+      if (content && content.scrollTop !== 0) {
+        content.scrollTop = 0;
+      }
+    });
+
+    return () => {
+      cancelAnimationFrame(mountScrollRafId);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+      if (refreshRoomsTimerRef.current) clearTimeout(refreshRoomsTimerRef.current);
+      if (meetSuccessTimerRef.current) clearTimeout(meetSuccessTimerRef.current);
+    };
   }, []);
 
-  // Auto-scroll ONLY the chat messages container to bottom without scrolling outer window/page
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
-    if (messagesEndRef.current) {
-      const container = messagesEndRef.current.parentElement;
-      if (container) {
+  // Auto-scroll ONLY the chat messages container to bottom cleanly in rAF without overlapping timers
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    if (scrollTimerRef.current) {
+      clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = null;
+    }
+    if (scrollRafRef.current !== null) {
+      cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = null;
+    }
+    scrollTimerRef.current = setTimeout(() => {
+      scrollTimerRef.current = null;
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        const container = messagesEndRef.current?.parentElement;
+        if (!container) return;
         if (behavior === 'smooth' && typeof container.scrollTo === 'function') {
           container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
         } else {
           container.scrollTop = container.scrollHeight;
         }
-      }
-    }
-  };
+      });
+    }, 50);
+  }, []);
 
   const selectedRoomRef = useRef<ChatRoom | null>(null);
   useEffect(() => {
@@ -249,6 +285,7 @@ export default function ChatPage() {
 
   // 2. Load Messages and Participants when Selected Room Changes
   useEffect(() => {
+    setTypingUsers(new Set());
     if (!selectedRoom) {
       setMessages([]);
       setParticipants([]);
@@ -267,16 +304,18 @@ export default function ChatPage() {
         if (!isCancelled) {
           setMessages(msgRes.data.data || []);
           setParticipants(partRes.data.data || []);
-          setTimeout(scrollToBottom, 80);
+          scrollToBottom('auto');
         }
 
         // Mark as read
         if (selectedRoom.unread_count && selectedRoom.unread_count > 0) {
           await chatApi.markMessagesAsRead(selectedRoom.id);
-          setRooms((prev) =>
-            prev.map((r) => (r.id === selectedRoom.id ? { ...r, unread_count: 0 } : r))
-          );
-          setUnreadCount((prev) => Math.max(0, prev - (selectedRoom.unread_count || 0)));
+          if (!isCancelled) {
+            setRooms((prev) =>
+              prev.map((r) => (r.id === selectedRoom.id ? { ...r, unread_count: 0 } : r))
+            );
+            setUnreadCount((prev) => Math.max(0, prev - (selectedRoom.unread_count || 0)));
+          }
         }
       } catch (err) {
         console.error('Failed to load messages or participants:', err);
@@ -285,29 +324,50 @@ export default function ChatPage() {
 
     loadRoomData();
 
-    if (socket?.connected) {
-      socket.emit('join-room', selectedRoom.id);
-    }
-
     return () => {
       isCancelled = true;
-      if (socket?.connected) {
-        socket.emit('leave-room', selectedRoom.id);
+    };
+  }, [selectedRoom?.id, scrollToBottom]);
+
+  // Keep Socket room membership synchronized cleanly without re-fetching room messages
+  useEffect(() => {
+    if (!selectedRoom?.id || !socket || !connected) return;
+    const roomId = selectedRoom.id;
+    socket.emit('join-room', roomId);
+    return () => {
+      if (socket.connected) {
+        socket.emit('leave-room', roomId);
       }
     };
-  }, [selectedRoom?.id, socket]);
+  }, [selectedRoom?.id, socket, connected]);
 
-  // 3. Socket.IO Listeners (Messages, Read receipts, Incoming meeting alerts)
+  const loadRoomsRef = useRef(loadRooms);
+  loadRoomsRef.current = loadRooms;
+  const showInfoRef = useRef(showInfo);
+  showInfoRef.current = showInfo;
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
+
+  const scheduleRefreshRooms = useCallback(() => {
+    if (refreshRoomsTimerRef.current) clearTimeout(refreshRoomsTimerRef.current);
+    refreshRoomsTimerRef.current = setTimeout(() => {
+      refreshRoomsTimerRef.current = null;
+      loadRoomsRef.current();
+    }, 250);
+  }, []);
+
+  // 3. Socket.IO Listeners registered once per socket instance (uses refs so switching rooms doesn't teardown listeners)
   useEffect(() => {
     if (!socket) return;
 
     const handleNewMessage = (msg: ChatMessage) => {
-      if (selectedRoom && msg.room_id === selectedRoom.id) {
+      const activeRoom = selectedRoomRef.current;
+      if (activeRoom && msg.room_id === activeRoom.id) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === msg.id)) return prev;
           return [...prev, msg];
         });
-        setTimeout(scrollToBottom, 60);
+        scrollToBottom('smooth');
       } else {
         setRooms((prev) =>
           prev.map((r) =>
@@ -327,11 +387,11 @@ export default function ChatPage() {
 
     const handleMeetingInvite = (data: any) => {
       setIncomingMeetingInvite(data);
-      showInfo(
+      showInfoRef.current(
         `${data.senderName} (${data.senderRole}) invited you to: ${data.meetingTitle}`,
         'Video Conference Invite'
       );
-      loadRooms();
+      scheduleRefreshRooms();
     };
 
     const handleRoomCreated = (newRoom: any) => {
@@ -339,27 +399,31 @@ export default function ChatPage() {
         if (prev.some((r) => r.id === newRoom.id)) return prev;
         return [newRoom, ...prev];
       });
-      showInfo(`New chat room opened: ${newRoom.name || 'Conversation'}`, 'Chat Created');
+      showInfoRef.current(`New chat room opened: ${newRoom.name || 'Conversation'}`, 'Chat Created');
     };
 
     const handleRealtimeNotification = (notif: any) => {
       if (notif?.type === 'chat' || notif?.roomId) {
-        showInfo(notif.message || notif.title, notif.title || 'Chat Notification');
-        loadRooms();
+        showInfoRef.current(notif.message || notif.title, notif.title || 'Chat Notification');
+        scheduleRefreshRooms();
       }
     };
 
     const handleUserTyping = ({ roomId, firstName, lastName }: any) => {
-      if (selectedRoom && roomId === selectedRoom.id) {
+      if (selectedRoomRef.current && roomId === selectedRoomRef.current.id) {
         const name = `${firstName} ${lastName}`.trim();
-        setTypingUsers((prev) => new Set(prev).add(name));
+        setTypingUsers((prev) => {
+          if (prev.has(name)) return prev;
+          return new Set(prev).add(name);
+        });
       }
     };
 
     const handleUserStoppedTyping = ({ roomId, firstName, lastName }: any) => {
-      if (selectedRoom && roomId === selectedRoom.id) {
+      if (selectedRoomRef.current && roomId === selectedRoomRef.current.id) {
         const name = `${firstName} ${lastName}`.trim();
         setTypingUsers((prev) => {
+          if (!prev.has(name)) return prev;
           const next = new Set(prev);
           next.delete(name);
           return next;
@@ -372,7 +436,7 @@ export default function ChatPage() {
         if (prev.some((r) => r.id === newRoom.id)) return prev;
         return [newRoom, ...prev];
       });
-      showInfo(`New direct chat started: ${newRoom.name || 'Direct Conversation'}`, 'Chat Created');
+      showInfoRef.current(`New direct chat started: ${newRoom.name || 'Direct Conversation'}`, 'Chat Created');
     };
 
     const handleMessageDeleted = ({
@@ -385,7 +449,6 @@ export default function ChatPage() {
       deletedBy?: string;
       senderId?: string;
     }) => {
-      // If deleted by this client locally, avoid duplicate alerts and work
       if (recentlyDeletedIdsRef.current.has(messageId)) {
         recentlyDeletedIdsRef.current.delete(messageId);
         return;
@@ -398,9 +461,10 @@ export default function ChatPage() {
             : m
         )
       );
+      const userNow = currentUserRef.current;
       const isCreator = Boolean(
-        (deletedBy && currentUser?.id && String(deletedBy).trim() === String(currentUser.id).trim()) ||
-        (senderId && currentUser?.id && String(senderId).trim() === String(currentUser.id).trim())
+        (deletedBy && userNow?.id && String(deletedBy).trim() === String(userNow.id).trim()) ||
+        (senderId && userNow?.id && String(senderId).trim() === String(userNow.id).trim())
       );
       const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const noticeText = isCreator ? 'you deleted chat' : 'the creator deleted the chat created';
@@ -408,42 +472,52 @@ export default function ChatPage() {
         text: noticeText,
         timestamp: timeStr,
       });
-      // The creator already receives a confirmation alert when deleting.
-      // Only display an alert for other room participants (the recipient) upon receiving socket broadcast.
       if (!isCreator) {
-        showInfo(noticeText, 'Chat Deleted');
+        showInfoRef.current(noticeText, 'Chat Deleted');
       }
     };
 
     const handleUserOnline = ({ userId }: { userId: string }) => {
       setParticipants((prev) =>
-        prev.map((p) => (p.user_id === userId ? { ...p, is_online: true } : p))
+        prev.some((p) => p.user_id === userId && !p.is_online)
+          ? prev.map((p) => (p.user_id === userId ? { ...p, is_online: true } : p))
+          : prev
       );
       setAllUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, is_online: true } : u))
+        prev.some((u) => u.id === userId && !u.is_online)
+          ? prev.map((u) => (u.id === userId ? { ...u, is_online: true } : u))
+          : prev
       );
       setRooms((prev) =>
-        prev.map((r) =>
-          r.room_type === 'direct' && r.other_user_id === userId
-            ? { ...r, other_user_online: true }
-            : r
-        )
+        prev.some((r) => r.room_type === 'direct' && r.other_user_id === userId && !r.other_user_online)
+          ? prev.map((r) =>
+              r.room_type === 'direct' && r.other_user_id === userId
+                ? { ...r, other_user_online: true }
+                : r
+            )
+          : prev
       );
     };
 
     const handleUserOffline = ({ userId }: { userId: string }) => {
       setParticipants((prev) =>
-        prev.map((p) => (p.user_id === userId ? { ...p, is_online: false } : p))
+        prev.some((p) => p.user_id === userId && p.is_online)
+          ? prev.map((p) => (p.user_id === userId ? { ...p, is_online: false } : p))
+          : prev
       );
       setAllUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, is_online: false } : u))
+        prev.some((u) => u.id === userId && u.is_online)
+          ? prev.map((u) => (u.id === userId ? { ...u, is_online: false } : u))
+          : prev
       );
       setRooms((prev) =>
-        prev.map((r) =>
-          r.room_type === 'direct' && r.other_user_id === userId
-            ? { ...r, other_user_online: false }
-            : r
-        )
+        prev.some((r) => r.room_type === 'direct' && r.other_user_id === userId && r.other_user_online)
+          ? prev.map((r) =>
+              r.room_type === 'direct' && r.other_user_id === userId
+                ? { ...r, other_user_online: false }
+                : r
+            )
+          : prev
       );
     };
 
@@ -474,20 +548,25 @@ export default function ChatPage() {
       socket.off('user-online', handleUserOnline);
       socket.off('user-offline', handleUserOffline);
     };
-  }, [socket, selectedRoom?.id]);
+  }, [socket, scrollToBottom, scheduleRefreshRooms]);
+
+  const messageTextRef = useRef(messageText);
+  messageTextRef.current = messageText;
 
   // 4. Send Chat Message
-  const handleSendMessage = async (e: React.FormEvent) => {
+  const handleSendMessage = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedRoom || !messageText.trim() || sending) return;
+    const activeRoom = selectedRoomRef.current;
+    const raw = messageTextRef.current;
+    if (!activeRoom || !raw.trim() || sending) return;
 
-    const text = messageText.trim();
+    const text = raw.trim();
     setMessageText('');
     setSending(true);
 
     try {
       const res = await chatApi.sendMessage({
-        roomId: selectedRoom.id,
+        roomId: activeRoom.id,
         message: text,
         messageType: 'text',
       });
@@ -497,7 +576,7 @@ export default function ChatPage() {
           if (prev.some((m) => m.id === res.data.data.id)) return prev;
           return [...prev, res.data.data];
         });
-        setTimeout(scrollToBottom, 60);
+        scrollToBottom('smooth');
       }
     } catch (err) {
       console.error('Failed to send message:', err);
@@ -505,17 +584,18 @@ export default function ChatPage() {
     } finally {
       setSending(false);
     }
-  };
+  }, [sending, scrollToBottom]);
 
   // 5. Send File Attachment
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !selectedRoom) return;
+    const activeRoom = selectedRoomRef.current;
+    if (!file || !activeRoom) return;
 
     const formData = new FormData();
     formData.append('attachment', file);
     formData.append('file', file);
-    formData.append('roomId', selectedRoom.id);
+    formData.append('roomId', activeRoom.id);
     formData.append('message', `Shared file: ${file.name}`);
     formData.append('messageType', file.type.startsWith('image/') ? 'image' : 'file');
 
@@ -526,7 +606,7 @@ export default function ChatPage() {
       });
       if (res.data?.data) {
         setMessages((prev) => [...prev, res.data.data]);
-        setTimeout(scrollToBottom, 60);
+        scrollToBottom('smooth');
       }
     } catch (err) {
       console.error('Failed to upload attachment:', err);
@@ -535,23 +615,29 @@ export default function ChatPage() {
       setSending(false);
       e.target.value = '';
     }
-  };
+  }, [scrollToBottom]);
 
-  // 6. Typing notifications
-  const handleTyping = () => {
-    if (!socket?.connected || !selectedRoom) return;
-    socket.emit('typing-start', selectedRoom.id);
+  // 6. Throttled typing notifications (avoid socket emit on every keystroke)
+  const handleTyping = useCallback(() => {
+    const activeRoom = selectedRoomRef.current;
+    if (!socket?.connected || !activeRoom) return;
+    const now = Date.now();
+    if (now - lastTypingEmitRef.current > 1500) {
+      lastTypingEmitRef.current = now;
+      socket.emit('typing-start', activeRoom.id);
+    }
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    const roomId = activeRoom.id;
     typingTimeoutRef.current = setTimeout(() => {
-      socket.emit('typing-stop', selectedRoom.id);
+      socket.emit('typing-stop', roomId);
     }, 2000);
-  };
+  }, [socket]);
 
   // 6b. Message Deletion
-  const handleRequestDeleteMessage = (msg: ChatMessage) => {
+  const handleRequestDeleteMessage = useCallback((msg: ChatMessage) => {
     setMessageToDelete(msg);
-  };
+  }, []);
 
   const handleConfirmDeleteMessage = async (deleteType: 'everyone' | 'for_me' = 'everyone') => {
     if (!messageToDelete) return;
@@ -795,7 +881,7 @@ export default function ChatPage() {
             if (prev.some((m) => m.id === res.data.data.message.id)) return prev;
             return [...prev, res.data.data.message];
           });
-          setTimeout(scrollToBottom, 60);
+          scrollToBottom('smooth');
         } else if (!selectedRoom) {
           loadRooms();
         }
@@ -806,7 +892,9 @@ export default function ChatPage() {
           ? '✅ Event scheduled! Notification and email dispatched with event time.'
           : '✅ Invitation dispatched with notifications and emails!'
       );
-      setTimeout(() => {
+      if (meetSuccessTimerRef.current) clearTimeout(meetSuccessTimerRef.current);
+      meetSuccessTimerRef.current = setTimeout(() => {
+        meetSuccessTimerRef.current = null;
         setShowMeetModal(false);
         setMeetSuccessMsg('');
       }, 1500);
@@ -1237,12 +1325,14 @@ export default function ChatPage() {
     const roomToUse = targetRoom || selectedRoom;
     if (!roomToUse) return;
 
-    if (!selectedRoom || selectedRoom.id !== roomToUse.id) {
-      setSelectedRoom(roomToUse);
-    }
-    setIsVideoActive(true);
-    setActiveViewMode('video');
-    setMobileSidebarOpen(false);
+    startTransition(() => {
+      if (!selectedRoom || selectedRoom.id !== roomToUse.id) {
+        setSelectedRoom(roomToUse);
+      }
+      setIsVideoActive(true);
+      setActiveViewMode('video');
+      setMobileSidebarOpen(false);
+    });
 
     try {
       let targetEmails: string[] = [];
@@ -1315,24 +1405,62 @@ export default function ChatPage() {
     const roomToUse = targetRoom || selectedRoom;
     if (!roomToUse) return;
 
-    if (!selectedRoom || selectedRoom.id !== roomToUse.id) {
-      setSelectedRoom(roomToUse);
-    }
-    setIsVideoActive(false);
-    setActiveViewMode('chat');
-    setMobileSidebarOpen(false);
+    startTransition(() => {
+      if (!selectedRoom || selectedRoom.id !== roomToUse.id) {
+        setSelectedRoom(roomToUse);
+      }
+      setIsVideoActive(false);
+      setActiveViewMode('chat');
+      setMobileSidebarOpen(false);
+    });
   }, [selectedRoom]);
 
   // Switch to In-App Video Mode
   const handleStartInAppVideo = () => {
-    setIsVideoActive(true);
-    setActiveViewMode('video');
+    startTransition(() => {
+      setIsVideoActive(true);
+      setActiveViewMode('video');
+    });
   };
 
-  const handleLeaveInAppVideo = () => {
-    setIsVideoActive(false);
-    setActiveViewMode('chat');
-  };
+  const handleLeaveInAppVideo = useCallback(() => {
+    startTransition(() => {
+      setIsVideoActive(false);
+      setActiveViewMode('chat');
+    });
+  }, []);
+
+  const handleSelectRoom = useCallback((room: ChatRoom) => {
+    startTransition(() => {
+      setSelectedRoom(room);
+    });
+  }, []);
+
+  const handleFilterChange = useCallback((filter: 'all' | 'direct' | 'department' | 'ticket' | 'video') => {
+    startTransition(() => {
+      setActiveFilter(filter);
+    });
+  }, []);
+
+  const handleCloseMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
+  const handleSetViewMode = useCallback((mode: 'chat' | 'video' | 'split') => {
+    startTransition(() => {
+      setActiveViewMode(mode);
+      if (mode === 'video' || mode === 'split') {
+        setIsVideoActive(true);
+      }
+    });
+  }, []);
+  const handleToggleMembersPanel = useCallback(() => {
+    startTransition(() => setShowMembersPanel((prev) => !prev));
+  }, []);
+  const handleToggleMobileSidebar = useCallback(() => setMobileSidebarOpen((prev) => !prev), []);
+  const handleToggleWholePageMode = useCallback(() => setIsWholePageMode((prev) => !prev), []);
+  const handleToggleSidebarCollapse = useCallback(() => setIsSidebarCollapsed((prev) => !prev), []);
+  const handleCloseDeleteModal = useCallback(() => setMessageToDelete(null), []);
+  const handleCloseNewChatModal = useCallback(() => setShowNewChatModal(false), []);
+  const handleCloseMeetModal = useCallback(() => setShowMeetModal(false), []);
+  const handleCloseMembersPanel = useCallback(() => setShowMembersPanel(false), []);
 
   // Clicked Screen Share Session state - only displayed when clicked and not yet entered
   const [clickedScreenShareSession, setClickedScreenShareSession] = useState<any | null>(null);
@@ -1379,12 +1507,16 @@ export default function ChatPage() {
     handleStartInAppVideo();
   };
 
-  const handleSelectScreenShare = (sessionInfo: any) => {
+  const handleSelectScreenShare = useCallback((sessionInfo: any) => {
     const key = sessionInfo.meetingUrl || sessionInfo.title || sessionInfo.scheduledTime;
     if (!consumedMeetingKeys.has(key) && activeViewMode !== 'video' && !isVideoActive) {
       setClickedScreenShareSession(sessionInfo);
     }
-  };
+  }, [consumedMeetingKeys, activeViewMode, isVideoActive]);
+
+  const handleJoinInAppVideoFromMsg = useCallback((_url?: string, sessionInfo?: any) => {
+    handleJoinScreenShare(sessionInfo);
+  }, []);
 
   return (
     <div
@@ -1479,6 +1611,15 @@ export default function ChatPage() {
           isWholePageMode ? styles.chatMainContainerWholePage : ''
         }`}
       >
+        {/* Mobile Backdrop when sidebar drawer is open */}
+        {mobileSidebarOpen && (
+          <div
+            className={styles.mobileSidebarBackdrop}
+            onClick={handleCloseMobileSidebar}
+            aria-hidden="true"
+          />
+        )}
+
         {/* Left Sidebar: Conversations & Channels */}
         <ChatSidebar
           rooms={rooms}
@@ -1493,12 +1634,12 @@ export default function ChatPage() {
           activeViewMode={activeViewMode}
           isVideoActive={isVideoActive}
           roomTypeCounts={roomTypeCounts}
-          onSelectRoom={(r) => setSelectedRoom(r)}
-          onSearchChange={(q) => setSearchTerm(q)}
-          onFilterChange={(f) => setActiveFilter(f)}
+          onSelectRoom={handleSelectRoom}
+          onSearchChange={setSearchTerm}
+          onFilterChange={handleFilterChange}
           onStartNewChat={handleStartNewChat}
           onStartVideoConference={handleOpenVideoConferenceModal}
-          onCloseMobileSidebar={() => setMobileSidebarOpen(false)}
+          onCloseMobileSidebar={handleCloseMobileSidebar}
           onDirectStartVideo={handleDirectStartVideo}
           onDirectStartChat={handleDirectStartChat}
         />
@@ -1520,17 +1661,12 @@ export default function ChatPage() {
                 showMembersPanel={showMembersPanel}
                 isWholePageMode={isWholePageMode}
                 isSidebarCollapsed={isSidebarCollapsed}
-                onSetViewMode={(mode) => {
-                  setActiveViewMode(mode);
-                  if (mode === 'video' || mode === 'split') {
-                    setIsVideoActive(true);
-                  }
-                }}
+                onSetViewMode={handleSetViewMode}
                 onOpenMeetModal={openMeetModal}
-                onToggleMembersPanel={() => setShowMembersPanel(!showMembersPanel)}
-                onToggleMobileSidebar={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-                onToggleWholePageMode={() => setIsWholePageMode(!isWholePageMode)}
-                onToggleSidebarCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                onToggleMembersPanel={handleToggleMembersPanel}
+                onToggleMobileSidebar={handleToggleMobileSidebar}
+                onToggleWholePageMode={handleToggleWholePageMode}
+                onToggleSidebarCollapse={handleToggleSidebarCollapse}
                 onDirectStartVideo={handleDirectStartVideo}
                 onDirectStartChat={handleDirectStartChat}
               />
@@ -1772,16 +1908,14 @@ export default function ChatPage() {
                     messagesEndRef={messagesEndRef}
                     isUserOnline={isUserOnline}
                     participants={participants}
-                    onJoinInAppVideo={(_url, sessionInfo) => {
-                      handleJoinScreenShare(sessionInfo);
-                    }}
+                    onJoinInAppVideo={handleJoinInAppVideoFromMsg}
                     onSelectScreenShare={handleSelectScreenShare}
                     onDeleteMessage={handleRequestDeleteMessage}
                   />
                   <ChatInputArea
                     messageText={messageText}
                     sending={sending}
-                    onMessageTextChange={(val) => setMessageText(val)}
+                    onMessageTextChange={setMessageText}
                     onSendMessage={handleSendMessage}
                     onFileSelect={handleFileSelect}
                     onTyping={handleTyping}
@@ -1853,15 +1987,14 @@ export default function ChatPage() {
                       messagesEndRef={messagesEndRef}
                       isUserOnline={isUserOnline}
                       participants={participants}
-                      onJoinInAppVideo={(_url, sessionInfo) => {
-                        handleJoinScreenShare(sessionInfo);
-                      }}
+                      onJoinInAppVideo={handleJoinInAppVideoFromMsg}
+                      onSelectScreenShare={handleSelectScreenShare}
                       onDeleteMessage={handleRequestDeleteMessage}
                     />
                     <ChatInputArea
                       messageText={messageText}
                       sending={sending}
-                      onMessageTextChange={(val) => setMessageText(val)}
+                      onMessageTextChange={setMessageText}
                       onSendMessage={handleSendMessage}
                       onFileSelect={handleFileSelect}
                       onTyping={handleTyping}
@@ -2009,7 +2142,7 @@ export default function ChatPage() {
           <ChatMembersPanel
             participants={participants}
             onlineParticipants={onlineParticipants}
-            onClose={() => setShowMembersPanel(false)}
+            onClose={handleCloseMembersPanel}
           />
         )}
       </div>
@@ -2041,26 +2174,26 @@ export default function ChatPage() {
         conferenceScreenShare={conferenceScreenShare}
         conferenceStartAudioMuted={conferenceStartAudioMuted}
         conferenceStartVideoMuted={conferenceStartVideoMuted}
-        onSetVideoConferenceTarget={(t) => setVideoConferenceTarget(t)}
-        onSetConferenceTitle={(title) => setConferenceTitle(title)}
-        onSetConferenceScheduleMode={(m) => setConferenceScheduleMode(m)}
-        onSetConferenceScheduledTime={(time) => setConferenceScheduledTime(time)}
-        onSetConferenceDurationMinutes={(mins) => setConferenceDurationMinutes(mins)}
-        onSetConferenceScreenShare={(s) => setConferenceScreenShare(s)}
-        onSetConferenceStartAudioMuted={(a) => setConferenceStartAudioMuted(a)}
-        onSetConferenceStartVideoMuted={(v) => setConferenceStartVideoMuted(v)}
+        onSetVideoConferenceTarget={setVideoConferenceTarget}
+        onSetConferenceTitle={setConferenceTitle}
+        onSetConferenceScheduleMode={setConferenceScheduleMode}
+        onSetConferenceScheduledTime={setConferenceScheduledTime}
+        onSetConferenceDurationMinutes={setConferenceDurationMinutes}
+        onSetConferenceScreenShare={setConferenceScreenShare}
+        onSetConferenceStartAudioMuted={setConferenceStartAudioMuted}
+        onSetConferenceStartVideoMuted={setConferenceStartVideoMuted}
         onCreateVideoConference={handleCreateVideoConference}
-        onClose={() => setShowNewChatModal(false)}
-        onSetChatType={(t) => setChatType(t)}
-        onSetModalUserTab={(tab) => setModalUserTab(tab)}
-        onSetUserSearchQuery={(q) => setUserSearchQuery(q)}
-        onSelectUserId={(id) => setSelectedUserId(id)}
+        onClose={handleCloseNewChatModal}
+        onSetChatType={setChatType}
+        onSetModalUserTab={setModalUserTab}
+        onSetUserSearchQuery={setUserSearchQuery}
+        onSelectUserId={setSelectedUserId}
         onToggleSelectUserId={handleToggleSelectUserId}
         onSelectAllUsers={handleSelectAllUsers}
         onClearSelectedUsers={handleClearSelectedUsers}
-        onSelectDepartmentId={(id) => setSelectedDepartmentId(id)}
-        onSelectTicketId={(id) => setSelectedTicketId(id)}
-        onSetNewChatName={(name) => setNewChatName(name)}
+        onSelectDepartmentId={setSelectedDepartmentId}
+        onSelectTicketId={setSelectedTicketId}
+        onSetNewChatName={setNewChatName}
         onCreateRoom={handleCreateRoom}
         onStartDirectChat={handleStartDirectUserChat}
       />
@@ -2089,21 +2222,21 @@ export default function ChatPage() {
         registeredContacts={registeredContacts}
         availableRoles={availableRoles}
         filteredRegisteredContacts={filteredRegisteredContacts}
-        onClose={() => setShowMeetModal(false)}
-        onSetMeetTitle={(t) => setMeetTitle(t)}
-        onSetMeetNotes={(n) => setMeetNotes(n)}
-        onSetMeetUrl={(u) => setMeetUrl(u)}
-        onSetMeetingPlatform={(p) => setMeetingPlatform(p)}
-        onSetMeetingScreenShare={(s) => setMeetingScreenShare(s)}
-        onSetMeetingStartAudioMuted={(a) => setMeetingStartAudioMuted(a)}
-        onSetMeetingStartVideoMuted={(v) => setMeetingStartVideoMuted(v)}
-        onSetMeetingRequireRegisteredOnly={(r) => setMeetingRequireRegisteredOnly(r)}
-        onSetMeetingPasscode={(c) => setMeetingPasscode(c)}
-        onSetMeetingScheduleMode={(m) => setMeetingScheduleMode(m)}
-        onSetMeetingScheduledTime={(t) => setMeetingScheduledTime(t)}
-        onSetMeetingDurationMinutes={(d) => setMeetingDurationMinutes(d)}
-        onSetContactSearchQuery={(q) => setContactSearchQuery(q)}
-        onSetSelectedRoleFilter={(f) => setSelectedRoleFilter(f)}
+        onClose={handleCloseMeetModal}
+        onSetMeetTitle={setMeetTitle}
+        onSetMeetNotes={setMeetNotes}
+        onSetMeetUrl={setMeetUrl}
+        onSetMeetingPlatform={setMeetingPlatform}
+        onSetMeetingScreenShare={setMeetingScreenShare}
+        onSetMeetingStartAudioMuted={setMeetingStartAudioMuted}
+        onSetMeetingStartVideoMuted={setMeetingStartVideoMuted}
+        onSetMeetingRequireRegisteredOnly={setMeetingRequireRegisteredOnly}
+        onSetMeetingPasscode={setMeetingPasscode}
+        onSetMeetingScheduleMode={setMeetingScheduleMode}
+        onSetMeetingScheduledTime={setMeetingScheduledTime}
+        onSetMeetingDurationMinutes={setMeetingDurationMinutes}
+        onSetContactSearchQuery={setContactSearchQuery}
+        onSetSelectedRoleFilter={setSelectedRoleFilter}
         onToggleRecipientSelection={toggleRecipientSelection}
         onSelectAllInRole={selectAllInRole}
         onClearSelection={() => setSelectedRecipientEmails([])}
@@ -2120,7 +2253,7 @@ export default function ChatPage() {
         message={messageToDelete}
         currentUserId={currentUser.id}
         deleting={deletingMessage}
-        onClose={() => setMessageToDelete(null)}
+        onClose={handleCloseDeleteModal}
         onConfirmDelete={handleConfirmDeleteMessage}
       />
     </div>

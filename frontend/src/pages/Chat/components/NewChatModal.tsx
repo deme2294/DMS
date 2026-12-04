@@ -73,7 +73,7 @@ export interface NewChatModalProps {
   onStartDirectChat?: (userId: string, initialMode: 'chat' | 'video') => void;
 }
 
-export const NewChatModal: React.FC<NewChatModalProps> = ({
+export const NewChatModal: React.FC<NewChatModalProps> = React.memo(({
   show,
   chatType,
   modalUserTab,
@@ -284,7 +284,10 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={chatType === 'video_conference' ? (onCreateVideoConference || onCreateRoom) : onCreateRoom}>
+        <form
+          className={styles.modalForm}
+          onSubmit={chatType === 'video_conference' ? (onCreateVideoConference || onCreateRoom) : onCreateRoom}
+        >
           <div className={styles.modalBody}>
             {/* Chat Type Selection */}
             <div className={styles.chatTypeSelector}>
@@ -1553,6 +1556,6 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
       </div>
     </div>
   );
-};
+});
 
 export default NewChatModal;

@@ -101,6 +101,116 @@ export const getTenantWithUsers = async (id) => {
   };
 };
 
+const throwDuplicateConflict = (err) => {
+  if (err?.code === 'ER_DUP_ENTRY' || err?.errno === 1062) {
+    const msg = String(err.sqlMessage || err.message || '').toLowerCase();
+    if (msg.includes('registration_number') || msg.includes('uniq_tenant_reg')) {
+      throw Object.assign(new Error('Registration number already exists'), { statusCode: 409 });
+    }
+    if (msg.includes('email') || msg.includes('uniq_tenant_email') || msg.includes('uniq_user_email')) {
+      throw Object.assign(new Error('Email address already exists'), { statusCode: 409 });
+    }
+    if (msg.includes('username') || msg.includes('uniq_tenant_username') || msg.includes('uniq_user_username')) {
+      throw Object.assign(new Error('Username already exists'), { statusCode: 409 });
+    }
+    throw Object.assign(new Error('A tenant or user with these details already exists'), { statusCode: 409 });
+  }
+  throw err;
+};
+
+const validateUniqueTenantAndFindOrphans = async ({
+  email,
+  username,
+  registrationNumber,
+  excludeTenantId = null,
+  tenantRoleId = null,
+}) => {
+  if (email) {
+    const existingEmail = await tenantRepo.findByEmail(email, excludeTenantId);
+    if (existingEmail) {
+      throw Object.assign(new Error(`Email "${email}" already exists`), { statusCode: 409 });
+    }
+  }
+
+  if (username) {
+    const existingUsername = await tenantRepo.findByUsername(username, excludeTenantId);
+    if (existingUsername) {
+      throw Object.assign(new Error(`Username "${username}" already exists`), { statusCode: 409 });
+    }
+  }
+
+  if (registrationNumber) {
+    const existingRegistration = await tenantRepo.findByRegistrationNumber(registrationNumber, excludeTenantId);
+    if (existingRegistration) {
+      throw Object.assign(new Error(`Registration number "${registrationNumber}" already exists`), { statusCode: 409 });
+    }
+  }
+
+  const userConflicts = await tenantRepo.findConflictingUsers({ username, email, excludeTenantId });
+  const orphanedUsers = [];
+  const activeConflicts = [];
+
+  for (const conflict of userConflicts) {
+    if (tenantRoleId && conflict.role_id === tenantRoleId && conflict.tenant_id == null) {
+      orphanedUsers.push(conflict);
+    } else {
+      activeConflicts.push(conflict);
+    }
+  }
+
+  if (activeConflicts.length > 0) {
+    const emailConflict = email && activeConflicts.some(
+      (u) => u.email && u.email.toLowerCase() === email.toLowerCase()
+    );
+    const usernameConflict = username && activeConflicts.some(
+      (u) => u.username && u.username.toLowerCase() === username.toLowerCase()
+    );
+    if (emailConflict && usernameConflict) {
+      throw Object.assign(
+        new Error(`Username "${username}" and email "${email}" are already used by existing user accounts`),
+        { statusCode: 409 }
+      );
+    }
+    if (emailConflict) {
+      throw Object.assign(new Error(`Email "${email}" is already used by an existing user account`), { statusCode: 409 });
+    }
+    if (usernameConflict) {
+      throw Object.assign(new Error(`Username "${username}" is already used by an existing user account`), { statusCode: 409 });
+    }
+    throw Object.assign(new Error('Login username or email already exists in system users'), { statusCode: 409 });
+  }
+
+  return orphanedUsers;
+};
+
+const createTenantWithUserTx = async ({ tenantData, userData, orphanedUsers = [] }) => {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const orphan of orphanedUsers) {
+      try {
+        await tenantRepo.deleteOrphanedTenantUser(orphan.id, conn);
+      } catch (fkErr) {
+        if (fkErr?.code === 'ER_ROW_IS_REFERENCED_2' || fkErr?.errno === 1451) {
+          throw Object.assign(
+            new Error('A previously deleted tenant account with this username or email still has linked activity and cannot be reused'),
+            { statusCode: 409 }
+          );
+        }
+        throw fkErr;
+      }
+    }
+    await tenantRepo.create(tenantData, conn);
+    await tenantRepo.createTenantUser(userData, conn);
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throwDuplicateConflict(err);
+  } finally {
+    conn.release();
+  }
+};
+
 export const createTenant = async (payload, options = { createUser: false, createdBy: null }) => {
   const trimmed = trimPayload(payload);
 
@@ -136,66 +246,56 @@ export const createTenant = async (payload, options = { createUser: false, creat
     throw Object.assign(new Error('Passwords do not match'), { statusCode: 400 });
   }
 
-  const existingEmail = await tenantRepo.findByEmail(trimmed.email);
-  if (existingEmail) {
-    throw Object.assign(new Error('Email already exists'), { statusCode: 409 });
+  const roleId = await tenantRepo.getTenantRoleId();
+  if (!roleId) {
+    throw Object.assign(new Error('Tenant role not configured'), { statusCode: 500 });
   }
 
-  const existingUsername = await tenantRepo.findByUsername(trimmed.username);
-  if (existingUsername) {
-    throw Object.assign(new Error('Username already exists'), { statusCode: 409 });
-  }
-
-  const existingRegistration = await tenantRepo.findByRegistrationNumber(trimmed.registrationNumber);
-  if (existingRegistration) {
-    throw Object.assign(new Error('Registration number already exists'), { statusCode: 409 });
-  }
-
-  const [existingUser] = await pool.query(
-    'SELECT id FROM users WHERE username = :username OR email = :email LIMIT 1',
-    { username: trimmed.username, email: trimmed.email }
-  );
-  if (existingUser.length) {
-    throw Object.assign(new Error('Login username or email already exists in system users'), { statusCode: 409 });
-  }
+  const orphanedUsers = await validateUniqueTenantAndFindOrphans({
+    email: trimmed.email,
+    username: trimmed.username,
+    registrationNumber: trimmed.registrationNumber,
+    tenantRoleId: roleId,
+  });
 
   const passwordHash = await bcrypt.hash(trimmed.password, SALT_ROUNDS);
   const tenantId = await tenantRepo.getNextTenantId();
-  const status = trimmed.status === 'inactive' ? 'inactive' : 'active';
-
-  await tenantRepo.create({
-    id: tenantId,
-    organizationName: trimmed.organizationName,
-    registrationNumber: trimmed.registrationNumber,
-    contactPerson: trimmed.contactPerson,
-    email: trimmed.email,
-    phone: trimmed.phone || null,
-    address: trimmed.address || null,
-    notes: trimmed.notes || null,
-    status,
-    username: trimmed.username,
-    password: passwordHash,
-    createdBy: options.createdBy || null,
-  });
-
-  const roleId = await tenantRepo.getTenantRoleId();
+  const tenantStatus = ['active', 'inactive', 'pending'].includes(trimmed.status) ? trimmed.status : 'active';
+  const userStatus = tenantStatus === 'active' ? 'active' : 'inactive';
   const nameParts = (trimmed.contactPerson || '').trim().split(' ');
   const firstName = nameParts[0] || trimmed.contactPerson || 'Tenant';
   const lastName = nameParts.slice(1).join(' ') || 'User';
   const userCode = await generateUserCode('tenant');
 
-  await tenantRepo.createTenantUser({
-    id: userCode,
-    tenantId,
-    roleId,
-    username: trimmed.username,
-    email: trimmed.email,
-    passwordHash,
-    firstName,
-    lastName,
-    phone: trimmed.phone || null,
-    status,
-    userCode,
+  await createTenantWithUserTx({
+    orphanedUsers,
+    tenantData: {
+      id: tenantId,
+      organizationName: trimmed.organizationName,
+      registrationNumber: trimmed.registrationNumber,
+      contactPerson: trimmed.contactPerson,
+      email: trimmed.email,
+      phone: trimmed.phone || null,
+      address: trimmed.address || null,
+      notes: trimmed.notes || null,
+      status: tenantStatus,
+      username: trimmed.username,
+      password: passwordHash,
+      createdBy: options.createdBy || null,
+    },
+    userData: {
+      id: userCode,
+      tenantId,
+      roleId,
+      username: trimmed.username,
+      email: trimmed.email,
+      passwordHash,
+      firstName,
+      lastName,
+      phone: trimmed.phone || null,
+      status: userStatus,
+      userCode,
+    },
   });
 
   const saved = await tenantRepo.findById(tenantId);
@@ -244,51 +344,18 @@ export const registerTenant = async (payload) => {
     throw Object.assign(new Error('Passwords do not match'), { statusCode: 400 });
   }
 
-  const existingEmail = await tenantRepo.findByEmail(trimmed.email);
-  if (existingEmail) {
-    throw Object.assign(new Error('Email already exists'), { statusCode: 409 });
-  }
-
-  const existingUsername = await tenantRepo.findByUsername(trimmed.username);
-  if (existingUsername) {
-    throw Object.assign(new Error('Username already exists'), { statusCode: 409 });
-  }
-
-  if (trimmed.registrationNumber) {
-    const existingRegistration = await tenantRepo.findByRegistrationNumber(trimmed.registrationNumber);
-    if (existingRegistration) {
-      throw Object.assign(new Error('Registration number already exists'), { statusCode: 409 });
-    }
-  }
-
-  const passwordHash = await bcrypt.hash(trimmed.password, SALT_ROUNDS);
-  const tenantId = await tenantRepo.getNextTenantId();
   const roleId = await tenantRepo.getTenantRoleId();
   if (!roleId) throw Object.assign(new Error('Tenant role not configured'), { statusCode: 500 });
 
-  await tenantRepo.create({
-    id: tenantId,
-    organizationName: trimmed.organizationName,
-    registrationNumber: trimmed.registrationNumber || `REG-${tenantId.slice(0, 8).toUpperCase()}`,
-    contactPerson: trimmed.contactPerson,
+  const orphanedUsers = await validateUniqueTenantAndFindOrphans({
     email: trimmed.email,
-    phone: trimmed.phone || null,
-    address: trimmed.address || null,
-    notes: trimmed.notes || null,
-    status: 'pending',
     username: trimmed.username,
-    password: passwordHash,
-    createdBy: null,
+    registrationNumber: trimmed.registrationNumber,
+    tenantRoleId: roleId,
   });
 
-  const [existingUser] = await pool.query(
-    'SELECT id FROM users WHERE username = :username OR email = :email LIMIT 1',
-    { username: trimmed.username, email: trimmed.email }
-  );
-
-  if (existingUser.length) {
-    throw Object.assign(new Error('Login username or email already exists'), { statusCode: 409 });
-  }
+  const passwordHash = await bcrypt.hash(trimmed.password, SALT_ROUNDS);
+  const tenantId = await tenantRepo.getNextTenantId();
 
   const nameParts = trimmed.contactPerson.trim().split(' ');
   const firstName = nameParts[0] || trimmed.contactPerson;
@@ -296,18 +363,35 @@ export const registerTenant = async (payload) => {
 
   const userCode = await generateUserCode('tenant');
 
-  await tenantRepo.createTenantUser({
-    id: userCode,
-    tenantId,
-    roleId,
-    username: trimmed.username,
-    email: trimmed.email,
-    passwordHash,
-    firstName,
-    lastName,
-    phone: trimmed.phone || null,
-    status: 'inactive',
-    userCode,
+  await createTenantWithUserTx({
+    orphanedUsers,
+    tenantData: {
+      id: tenantId,
+      organizationName: trimmed.organizationName,
+      registrationNumber: trimmed.registrationNumber || `REG-${tenantId.slice(0, 8).toUpperCase()}`,
+      contactPerson: trimmed.contactPerson,
+      email: trimmed.email,
+      phone: trimmed.phone || null,
+      address: trimmed.address || null,
+      notes: trimmed.notes || null,
+      status: 'pending',
+      username: trimmed.username,
+      password: passwordHash,
+      createdBy: null,
+    },
+    userData: {
+      id: userCode,
+      tenantId,
+      roleId,
+      username: trimmed.username,
+      email: trimmed.email,
+      passwordHash,
+      firstName,
+      lastName,
+      phone: trimmed.phone || null,
+      status: 'inactive',
+      userCode,
+    },
   });
 
   const saved = await tenantRepo.findById(tenantId);
@@ -345,22 +429,15 @@ export const updateTenant = async (id, payload, restrictFields = false) => {
   const existing = await tenantRepo.findById(id);
   if (!existing) throw Object.assign(new Error('Tenant not found'), { statusCode: 404 });
 
+  const actualId = existing.id;
   const trimmed = trimPayload(payload);
 
-  if (trimmed.email) {
-    const dup = await tenantRepo.findByEmail(trimmed.email, id);
-    if (dup) throw Object.assign(new Error('Email already exists'), { statusCode: 409 });
-  }
-
-  if (trimmed.username) {
-    const dup = await tenantRepo.findByUsername(trimmed.username, id);
-    if (dup) throw Object.assign(new Error('Username already exists'), { statusCode: 409 });
-  }
-
-  if (trimmed.registrationNumber) {
-    const dup = await tenantRepo.findByRegistrationNumber(trimmed.registrationNumber, id);
-    if (dup) throw Object.assign(new Error('Registration number already exists'), { statusCode: 409 });
-  }
+  await validateUniqueTenantAndFindOrphans({
+    email: trimmed.email,
+    username: trimmed.username,
+    registrationNumber: trimmed.registrationNumber,
+    excludeTenantId: actualId,
+  });
 
   const updatePayload = restrictFields
     ? {
@@ -383,11 +460,16 @@ export const updateTenant = async (id, payload, restrictFields = false) => {
         password: trimmed.password ? await bcrypt.hash(trimmed.password, SALT_ROUNDS) : undefined,
       };
 
-  await tenantRepo.update(id, updatePayload);
+  try {
+    await tenantRepo.update(actualId, updatePayload);
+  } catch (err) {
+    throwDuplicateConflict(err);
+  }
 
   // Synchronize changes to linked user accounts for this tenant
   const userSync = {};
   if (trimmed.email) userSync.email = trimmed.email;
+  if (trimmed.username && !restrictFields) userSync.username = trimmed.username;
   if (trimmed.phone !== undefined) userSync.phone = trimmed.phone;
   if (trimmed.contactPerson) {
     const parts = trimmed.contactPerson.trim().split(' ');
@@ -398,11 +480,11 @@ export const updateTenant = async (id, payload, restrictFields = false) => {
     const setClause = Object.keys(userSync).map((k) => `${k} = :${k}`).join(', ');
     await pool.query(
       `UPDATE users SET ${setClause} WHERE tenant_id = :tenantId`,
-      { ...userSync, tenantId: id }
+      { ...userSync, tenantId: actualId }
     ).catch(() => {});
   }
 
-  return getTenant(id);
+  return getTenant(actualId);
 };
 
 export const deleteTenant = async (id) => {

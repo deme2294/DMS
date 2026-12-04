@@ -211,6 +211,12 @@ export async function runAutoMigrations() {
       console.log('[MIGRATION] Added column notices.department_id');
     }
 
+    // 2a.1 Table notices -> Add tenant_id for single-tenant-targeted notices
+    if (!(await columnExists('notices', 'tenant_id'))) {
+      await pool.query('ALTER TABLE notices ADD COLUMN tenant_id CHAR(36) NULL AFTER department_id');
+      console.log('[MIGRATION] Added column notices.tenant_id');
+    }
+
     // 2b. Table notices -> Add assigned_to for manager-to-staff assignments
     if (!(await columnExists('notices', 'assigned_to'))) {
       await pool.query('ALTER TABLE notices ADD COLUMN assigned_to CHAR(36) NULL AFTER department_id');

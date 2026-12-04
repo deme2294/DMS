@@ -14,6 +14,10 @@ export interface Notice {
   department_id?: string | null;
   departmentName?: string | null;
   department_name?: string | null;
+  tenantId?: string | null;
+  tenant_id?: string | null;
+  tenantName?: string | null;
+  tenant_name?: string | null;
   assignedTo?: string | null;
   assigned_to?: string | null;
   assignedToName?: string | null;
@@ -56,6 +60,7 @@ export interface NoticeFormValues {
   status: 'draft' | 'published' | 'archived';
   targetAudience: 'all' | 'admin' | 'manager' | 'staff' | 'tenant' | 'department';
   departmentId?: string;
+  tenantId?: string;
   assignedTo?: string;
   expiresAt?: string;
 }

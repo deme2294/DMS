@@ -52,7 +52,7 @@
 
 .table {
   width: 100%;
-  min-width: 980px;
+  min-width: 720px;
   border-collapse: collapse;
   font-size: 0.9rem;
   letter-spacing: -0.01em;
@@ -853,14 +853,24 @@
 
 /* Tablet & Mobile Responsiveness for Table Buttons */
 @media (max-width: 768px) {
-  .table td button,
-  .table td a[class*="action"],
-  .table td a[class*="btn"],
+  .table td [class*="actions"] {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    width: auto !important;
+    gap: 6px !important;
+  }
+  .table td button:not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
+  .table td a[class*="action"]:not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
+  .table td a[class*="btn"]:not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
   .table td [class*="actionBtn"],
-  .table td [class*="actions"] button,
-  .table td [class*="actions"] a {
+  .table td [class*="actions"] button:not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]),
+  .table td [class*="actions"] a:not([class*="title"]):not([class*="Title"]):not([class*="titleBtn"]):not([class*="ref"]):not([class*="Ref"]):not([class*="link"]) {
+    width: auto !important;
+    flex: 0 0 auto !important;
     height: 28px !important;
-    padding: 4px 9px !important;
+    padding: 4px 10px !important;
     font-size: 0.74rem !important;
     gap: 4px !important;
     border-radius: 6px !important;

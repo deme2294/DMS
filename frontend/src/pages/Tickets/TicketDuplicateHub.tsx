@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, startTransition } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowsRightLeftIcon,
@@ -140,25 +140,35 @@ export const TicketDuplicateHub: React.FC = () => {
         fetchMergedTicketsLedger(filterDeptParam),
       ]);
 
-      let hasSuccess = false;
-      if (sugResult.status === 'fulfilled') {
-        setSuggestions(sugResult.value.data?.data || []);
-        hasSuccess = true;
-      } else {
-        console.error('Failed to load duplicate suggestions:', sugResult.reason);
+      const failures: string[] = [];
+      const nextSuggestions =
+        sugResult.status === 'fulfilled' ? sugResult.value.data?.data || [] : null;
+      const nextLedger =
+        ledResult.status === 'fulfilled' ? ledResult.value.data?.data || [] : null;
+
+      if (sugResult.status === 'rejected') {
+        const msg =
+          (sugResult.reason as any)?.response?.data?.message ||
+          (sugResult.reason as any)?.message ||
+          'Unable to load duplicate suggestions.';
+        failures.push(msg);
       }
 
-      if (ledResult.status === 'fulfilled') {
-        setLedger(ledResult.value.data?.data || []);
-        hasSuccess = true;
-      } else {
-        console.error('Failed to load merged tickets ledger:', ledResult.reason);
+      if (ledResult.status === 'rejected') {
+        const msg =
+          (ledResult.reason as any)?.response?.data?.message ||
+          (ledResult.reason as any)?.message ||
+          'Unable to load merged tickets ledger.';
+        failures.push(msg);
       }
 
-      if (!hasSuccess) {
-        const firstErr = (sugResult as any)?.reason || (ledResult as any)?.reason;
-        setError(firstErr?.response?.data?.message || firstErr?.message || 'Failed to load duplicate tickets data.');
-      }
+      startTransition(() => {
+        if (nextSuggestions !== null) setSuggestions(nextSuggestions);
+        if (nextLedger !== null) setLedger(nextLedger);
+        if (failures.length > 0) {
+          setError(failures.join(' '));
+        }
+      });
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to load duplicate tickets data.');
     } finally {

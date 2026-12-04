@@ -8,6 +8,8 @@ type Props = {
   showLoginFields?: boolean;
   onSubmit: (values: TenantFormValues) => Promise<void>;
   loading?: boolean;
+  serverError?: string | null;
+  serverSuccess?: string | null;
 };
 
 export default function TenantForm({
@@ -15,6 +17,8 @@ export default function TenantForm({
   showLoginFields = false,
   onSubmit,
   loading,
+  serverError,
+  serverSuccess,
 }: Props) {
   const {
     register,
@@ -64,7 +68,10 @@ export default function TenantForm({
           <input
             id="organizationName"
             className={errors.organizationName ? styles.inputError : styles.input}
-            {...register('organizationName', { required: 'Organization name is required' })}
+            {...register('organizationName', {
+              required: 'Organization name is required',
+              minLength: { value: 2, message: 'Organization name must be at least 2 characters' },
+            })}
             placeholder="Enter organization name"
           />
           {errors.organizationName && <span className={styles.errorText}>{errors.organizationName.message}</span>}
@@ -74,9 +81,9 @@ export default function TenantForm({
           <label htmlFor="registrationNumber" className={styles.label}>Registration Number / Organization ID <span className={styles.required}>*</span></label>
           <input
             id="registrationNumber"
-            className={styles.input}
+            className={errors.registrationNumber ? styles.inputError : styles.input}
             {...register('registrationNumber', { required: 'Registration number is required' })}
-            placeholder="e.g. REG-2024-001"
+            placeholder="e.g. REG-2026-002"
           />
           {errors.registrationNumber && <span className={styles.errorText}>{errors.registrationNumber.message}</span>}
         </div>
@@ -86,7 +93,10 @@ export default function TenantForm({
           <input
             id="contactPerson"
             className={errors.contactPerson ? styles.inputError : styles.input}
-            {...register('contactPerson', { required: 'Contact person is required' })}
+            {...register('contactPerson', {
+              required: 'Contact person is required',
+              minLength: { value: 2, message: 'Contact person must be at least 2 characters' },
+            })}
             placeholder="Full name"
           />
           {errors.contactPerson && <span className={styles.errorText}>{errors.contactPerson.message}</span>}
@@ -159,6 +169,7 @@ export default function TenantForm({
               <input
                 id="username"
                 className={errors.username ? styles.inputError : styles.input}
+                autoComplete="username"
                 {...register('username', { required: 'Username is required', minLength: { value: 3, message: 'Username must be at least 3 characters' } })}
                 placeholder="tenant_user"
               />
@@ -170,6 +181,7 @@ export default function TenantForm({
               <input
                 id="password"
                 type="password"
+                autoComplete="new-password"
                 className={errors.password ? styles.inputError : styles.input}
                 {...register('password', { required: 'Password is required', minLength: { value: 8, message: 'Password must be at least 8 characters' } })}
                 placeholder="Min 8 characters"
@@ -182,6 +194,7 @@ export default function TenantForm({
               <input
                 id="confirmPassword"
                 type="password"
+                autoComplete="new-password"
                 className={errors.confirmPassword ? styles.inputError : styles.input}
                 {...register('confirmPassword', {
                   required: 'Please confirm your password',
@@ -194,6 +207,18 @@ export default function TenantForm({
             </div>
           </div>
         </>
+      )}
+
+      {serverError && (
+        <div role="alert" className={styles.serverErrorBanner}>
+          {serverError}
+        </div>
+      )}
+
+      {serverSuccess && (
+        <div role="status" className={styles.serverSuccessBanner}>
+          {serverSuccess}
+        </div>
       )}
 
       <div className={styles.actions}>

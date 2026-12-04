@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_DASHBOARD } from '../config/routes';
@@ -46,7 +47,15 @@ export default function MainLayout() {
         </div>
       </header>
       <main className={styles.main}>
-        <Outlet />
+        <Suspense
+          fallback={
+            <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--text-muted, #64748b)', fontSize: '0.95rem' }}>
+              Loading view...
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

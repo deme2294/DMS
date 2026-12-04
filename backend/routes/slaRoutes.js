@@ -42,12 +42,14 @@ router.use(authenticate);
 
 router.post(
   '/:id/test-compute',
+  requireRole('admin', 'ceo', 'manager', 'staff'),
   [param('id').trim().notEmpty().isLength({ min: 1, max: 64 }), body('createdAt').optional().isISO8601(), validate],
   slaController.testCompute
 );
 
 router.get(
   '/:id',
+  requireRole('admin', 'ceo', 'manager', 'staff'),
   [param('id').trim().notEmpty().isLength({ min: 1, max: 64 }), validate],
   slaController.getPolicy
 );
