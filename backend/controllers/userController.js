@@ -53,6 +53,7 @@ export const createUser = async (req, res, next) => {
       email: req.body.email,
       password: req.body.password,
       firstName: req.body.firstName,
+      middleName: req.body.middleName,
       lastName: req.body.lastName,
       phone: req.body.phone,
       status: req.body.status,
@@ -90,6 +91,7 @@ export const updateUser = async (req, res, next) => {
       username: req.body.username,
       email: req.body.email,
       firstName: req.body.firstName,
+      middleName: req.body.middleName !== undefined ? (req.body.middleName || null) : undefined,
       lastName: req.body.lastName,
       phone: req.body.phone,
       status: req.body.status,
@@ -270,4 +272,4 @@ export const sendDirectEmail = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-};
+};

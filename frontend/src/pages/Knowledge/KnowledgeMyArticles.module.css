@@ -2387,8 +2387,21 @@
 
   .lifecyclePills {
     flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 10px;
+    padding: 12px 14px;
     border-radius: 12px;
     max-width: 100%;
+  }
+
+  .lifecycleArrow {
+    display: none;
+  }
+
+  .lifecycleStep {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.06);
   }
 
   .formRow {

@@ -647,64 +647,72 @@ export default function CeoNoticesCreate() {
         )}
 
         {/* ── Notice Details ── */}
-        <div className={styles.formGroup}>
-          <label htmlFor="title">Notice Title *</label>
-          <input
-            id="title"
-            {...register('title', {
-              required: 'Title is required',
-              minLength: { value: 3, message: 'Minimum 3 characters' },
-            })}
-            placeholder="e.g. Executive Directive: High Severity Inflow Resolution"
-          />
-          {errors.title && <span className={styles.fieldError}>{errors.title.message}</span>}
-        </div>
+        <div className={styles.formSection}>
+          <div className={styles.formSectionTitle}>Directive Details</div>
 
-        <div className={styles.formGroup}>
-          <label htmlFor="description">Directive Content & Operational Requirements *</label>
-          <textarea
-            id="description"
-            rows={8}
-            {...register('description', {
-              required: 'Description is required',
-              minLength: { value: 20, message: 'Description must be at least 20 characters' },
-            })}
-            placeholder="Specify clear instructions, deadlines, or escalation directives..."
-          />
-          {errors.description && (
-            <span className={styles.fieldError}>{errors.description.message}</span>
-          )}
-        </div>
-
-        <div className={styles.formRow}>
           <div className={styles.formGroup}>
-            <label htmlFor="priority">Executive Priority Level</label>
-            <select id="priority" {...register('priority')}>
-              <option value="high">High (Executive Escalation)</option>
-              <option value="medium">Medium (Standard Directive)</option>
-              <option value="low">Low (Informational / Advisory)</option>
-            </select>
+            <label htmlFor="title">Notice Title *</label>
+            <input
+              id="title"
+              {...register('title', {
+                required: 'Title is required',
+                minLength: { value: 3, message: 'Minimum 3 characters' },
+              })}
+              placeholder="e.g. Executive Directive: High Severity Inflow Resolution"
+            />
+            {errors.title && <span className={styles.fieldError}>{errors.title.message}</span>}
           </div>
 
           <div className={styles.formGroup}>
-            <label htmlFor="expiresAt">Expiration Date (Optional)</label>
-            <input
-              id="expiresAt"
-              type="datetime-local"
-              min={getNowDateTimeString()}
-              style={errors.expiresAt ? dateErrorStyles.inputError : undefined}
-              {...register('expiresAt', {
-                validate: (val) => {
-                  const res = validateExpirationDate(val);
-                  return res.valid || res.message;
-                },
+            <label htmlFor="description">Directive Content &amp; Operational Requirements *</label>
+            <textarea
+              id="description"
+              rows={8}
+              {...register('description', {
+                required: 'Description is required',
+                minLength: { value: 20, message: 'Description must be at least 20 characters' },
               })}
+              placeholder="Specify clear instructions, deadlines, or escalation directives..."
             />
-            {errors.expiresAt && (
-              <span className={styles.fieldError} style={dateErrorStyles.messageText}>
-                ⚠️ {errors.expiresAt.message}
-              </span>
+            {errors.description && (
+              <span className={styles.fieldError}>{errors.description.message}</span>
             )}
+          </div>
+        </div>
+
+        <div className={styles.formSection}>
+          <div className={styles.formSectionTitle}>Priority &amp; Schedule</div>
+
+          <div className={styles.formRow}>
+            <div className={styles.formGroup}>
+              <label htmlFor="priority">Executive Priority Level</label>
+              <select id="priority" {...register('priority')}>
+                <option value="high">High (Executive Escalation)</option>
+                <option value="medium">Medium (Standard Directive)</option>
+                <option value="low">Low (Informational / Advisory)</option>
+              </select>
+            </div>
+
+            <div className={styles.formGroup}>
+              <label htmlFor="expiresAt">Expiration Date (Optional)</label>
+              <input
+                id="expiresAt"
+                type="datetime-local"
+                min={getNowDateTimeString()}
+                style={errors.expiresAt ? dateErrorStyles.inputError : undefined}
+                {...register('expiresAt', {
+                  validate: (val) => {
+                    const res = validateExpirationDate(val);
+                    return res.valid || res.message;
+                  },
+                })}
+              />
+              {errors.expiresAt && (
+                <span className={styles.fieldError} style={dateErrorStyles.messageText}>
+                  ⚠️ {errors.expiresAt.message}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

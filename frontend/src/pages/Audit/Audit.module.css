@@ -918,6 +918,48 @@
   animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+@media (max-width: 1024px) {
+  .modalOverlay {
+    padding: 12px;
+  }
+
+  .modalContainer {
+    width: 100%;
+    max-height: 96vh;
+  }
+}
+
+@media (max-width: 640px) {
+  .modalOverlay {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .modalContainer {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .modalHeader {
+    padding: 16px;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .modalBody {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .modalFooter {
+    padding: 14px 16px;
+  }
+}
+
 @keyframes scaleUp {
   from { transform: scale(0.96); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
@@ -1040,6 +1082,7 @@
   padding: 0;
   background: transparent;
   border: none;
+  flex-shrink: 0;
 }
 
 @media (max-width: 960px) {
@@ -1109,6 +1152,7 @@
   overflow: hidden;
   background: #ffffff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  flex-shrink: 0;
 }
 
 .payloadHeader {
@@ -2014,12 +2058,14 @@
 .payloadHeaderLeft {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .payloadHeaderRight {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 

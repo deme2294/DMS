@@ -15,6 +15,7 @@ export const sanitizeUser = (row) => {
     username: row.username,
     email: row.email,
     firstName: row.first_name,
+    middleName: row.middle_name ?? null,
     lastName: row.last_name,
     phone: row.phone,
     profileImage: row.profile_image,

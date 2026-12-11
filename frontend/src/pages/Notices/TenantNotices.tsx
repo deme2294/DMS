@@ -52,41 +52,16 @@ interface Reply {
 }
 
 const PRIORITY_CONFIG = {
-  high:   { label: 'High',   color: '#dc2626', bg: '#fef2f2', border: '#fecaca', dot: '#dc2626' },
-  medium: { label: 'Medium', color: '#d97706', bg: '#fffbeb', border: '#fde68a', dot: '#f59e0b' },
-  low:    { label: 'Low',    color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe', dot: '#3b82f6' },
+  high: { label: 'High', className: styles.priorityHigh, dot: '#dc2626' },
+  medium: { label: 'Medium', className: styles.priorityMedium, dot: '#f59e0b' },
+  low: { label: 'Low', className: styles.priorityLow, dot: '#3b82f6' },
 };
 
 function PriorityPill({ priority }: { priority: string }) {
   const cfg = PRIORITY_CONFIG[priority as keyof typeof PRIORITY_CONFIG] ?? PRIORITY_CONFIG.low;
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 5,
-        padding: '3px 10px',
-        borderRadius: 999,
-        fontSize: '0.72rem',
-        fontWeight: 700,
-        letterSpacing: '0.04em',
-        textTransform: 'uppercase',
-        background: cfg.bg,
-        color: cfg.color,
-        border: `1px solid ${cfg.border}`,
-        whiteSpace: 'nowrap',
-      }}
-    >
-      <span
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: '50%',
-          background: cfg.dot,
-          flexShrink: 0,
-          display: 'inline-block',
-        }}
-      />
+    <span className={`${styles.priorityPill} ${cfg.className}`}>
+      <span className={styles.priorityDot} />
       {cfg.label}
     </span>
   );
@@ -319,19 +294,6 @@ export default function TenantNotices() {
                   </div>
                 </div>
 
-                {/* ── Description ── */}
-                <div className={styles.cardBody}>
-                  <p className={styles.cardDesc}>{displayDesc}</p>
-                  {needsTruncate && (
-                    <button
-                      className={styles.expandBtn}
-                      onClick={() => setExpandedId(isExpanded ? null : notice.id)}
-                    >
-                      {isExpanded ? 'Show less ↑' : 'Read more ↓'}
-                    </button>
-                  )}
-                </div>
-
                 {/* ── Meta row ── */}
                 <div className={styles.metaRow}>
                   <MetaChip label="From" value={`${creatorName} (${creatorRole})`} />
@@ -341,6 +303,20 @@ export default function TenantNotices() {
                   )}
                   {notice.expires_at && (
                     <MetaChip label="Expires" value={formatDate(notice.expires_at)} />
+                  )}
+                </div>
+
+                {/* ── Description ── */}
+                <div className={styles.cardBody}>
+                  <p className={styles.cardDesc}>{displayDesc}</p>
+                  {needsTruncate && (
+                    <button
+                      type="button"
+                      className={styles.expandBtn}
+                      onClick={() => setExpandedId(isExpanded ? null : notice.id)}
+                    >
+                      {isExpanded ? 'Show less ↑' : 'Read more ↓'}
+                    </button>
                   )}
                 </div>
 

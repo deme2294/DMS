@@ -758,13 +758,13 @@
 }
 
 .newChatBtn {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: max-content;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 12px;
+  padding: 8px 16px;
   border-radius: 10px;
   background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-blue-hover) 100%);
   color: #ffffff;
@@ -956,19 +956,20 @@
 .sidebarActionsGroup {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   width: 100%;
   min-width: 0;
 }
 
 .newConferenceBtn {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: max-content;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 12px;
+  padding: 8px 16px;
   border-radius: 10px;
   background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
   color: #ffffff;
@@ -2110,12 +2111,15 @@
 }
 
 .meetScreenShareTag {
-  margin-top: 3px;
-  font-size: 0.76rem;
+  margin-top: 4px;
+  padding: 6px 10px;
+  background: rgba(16, 185, 129, 0.08);
+  border-radius: 8px;
+  font-size: 0.78rem;
   color: #10b981;
   font-weight: 600;
   word-break: break-word;
-  line-height: 1.35;
+  line-height: 1.45;
 }
 
 .meetPasscodeTag {
@@ -3454,13 +3458,44 @@
   border-radius: var(--radius-full);
 }
 
-.membersPanelCloseBtn {
-  background: transparent;
-  border: none;
-  font-size: 1rem;
-  color: var(--text-muted);
+.membersPanelCloseBtn,
+.closeMembersBtn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #334155;
   cursor: pointer;
-  padding: 4px;
+  transition: all 0.15s ease;
+}
+
+.membersPanelCloseBtn:hover,
+.closeMembersBtn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+:global([data-theme='dark']) .membersPanelCloseBtn,
+:global([data-theme='dark']) .closeMembersBtn {
+  background: #1e293b;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+:global([data-theme='dark']) .membersPanelCloseBtn:hover,
+:global([data-theme='dark']) .closeMembersBtn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #f87171;
+  color: #fca5a5;
 }
 
 .membersPanelList {

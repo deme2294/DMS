@@ -74,15 +74,15 @@
 .titleGroup {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   flex: 1;
   min-width: 0;
 }
 
 .title {
   margin: 0;
-  font-size: clamp(1.2rem, 3.2vw, 1.55rem);
-  font-weight: 800;
+  font-size: var(--font-page-title, 40px);
+  font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -91,11 +91,11 @@
 }
 
 .description {
-  margin: 4px 0 0;
-  color: #64748b;
-  font-size: 0.925rem;
-  line-height: 1.45;
-  font-weight: 450;
+  margin: 6px 0 0;
+  color: var(--text-secondary, #334155);
+  font-size: clamp(20px, 2.2vw, 24px) !important;
+  line-height: 1.5;
+  font-weight: 500;
   word-break: normal;
   overflow-wrap: break-word;
   max-width: 100%;

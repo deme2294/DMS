@@ -506,15 +506,16 @@
 }
 
 .kpiLabel {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-secondary, #64748b);
-  margin-top: 4px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  margin-top: 6px;
 }
 
 .kpiSubtext {
-  font-size: 0.75rem;
-  color: var(--text-muted, #94a3b8);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary, #1e293b);
   margin-top: 6px;
 }
 
@@ -556,10 +557,10 @@
 }
 
 .cardSubtitle {
-  font-size: 0.8rem;
-  color: var(--text-secondary, #64748b);
-  font-weight: normal;
-  margin-top: 2px;
+  font-size: 0.92rem;
+  color: var(--text-secondary, #1e293b);
+  font-weight: 500;
+  margin-top: 4px;
 }
 
 .headerActions {

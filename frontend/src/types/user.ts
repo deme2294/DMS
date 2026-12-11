@@ -16,6 +16,7 @@ export interface User {
   username: string;
   email: string;
   firstName: string;
+  middleName?: string | null;
   lastName: string;
   phone?: string | null;
   profileImage?: string | null;
@@ -46,6 +47,7 @@ export interface UserFormValues {
   email: string;
   password?: string;
   firstName: string;
+  middleName: string;
   lastName: string;
   phone?: string;
   roleId: number;

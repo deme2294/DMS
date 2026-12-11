@@ -151,36 +151,43 @@ export default function NoticesCreate() {
       <form className={styles.form} onSubmit={handleSubmit(onSubmit)}>
         {serverError && <div className={styles.errorBanner}>{serverError}</div>}
 
-        <div className={styles.formGroup}>
-          <label htmlFor="title">Title *</label>
-          <input
-            id="title"
-            {...register('title', { required: 'Title is required', minLength: { value: 3, message: 'Minimum 3 characters' } })}
-            placeholder="Notice title"
-          />
-          {errors.title && <span className={styles.fieldError}>{errors.title.message}</span>}
-        </div>
+        <div className={styles.formSection}>
+          <div className={styles.formSectionTitle}>Notice Content</div>
 
-        <div className={styles.formGroup}>
-          <label htmlFor="description">Description *</label>
-          <textarea
-            id="description"
-            rows={6}
-            {...register('description', { required: 'Description is required', minLength: { value: 50, message: 'Description must be at least 50 characters' } })}
-            placeholder="Notice content..."
-          />
-          {errors.description && <span className={styles.fieldError}>{errors.description.message}</span>}
-        </div>
-
-        <div className={styles.formRow}>
           <div className={styles.formGroup}>
-            <label htmlFor="priority">Priority</label>
-            <select id="priority" {...register('priority')}>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
+            <label htmlFor="title">Title *</label>
+            <input
+              id="title"
+              {...register('title', { required: 'Title is required', minLength: { value: 3, message: 'Minimum 3 characters' } })}
+              placeholder="Notice title"
+            />
+            {errors.title && <span className={styles.fieldError}>{errors.title.message}</span>}
           </div>
+
+          <div className={styles.formGroup}>
+            <label htmlFor="description">Description *</label>
+            <textarea
+              id="description"
+              rows={6}
+              {...register('description', { required: 'Description is required', minLength: { value: 50, message: 'Description must be at least 50 characters' } })}
+              placeholder="Notice content..."
+            />
+            {errors.description && <span className={styles.fieldError}>{errors.description.message}</span>}
+          </div>
+        </div>
+
+        <div className={styles.formSection}>
+          <div className={styles.formSectionTitle}>Audience &amp; Delivery Settings</div>
+
+          <div className={styles.formRow}>
+            <div className={styles.formGroup}>
+              <label htmlFor="priority">Priority</label>
+              <select id="priority" {...register('priority')}>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
 
           <div className={styles.formGroup}>
             <label htmlFor="targetAudience">Target Audience</label>
@@ -277,27 +284,31 @@ export default function NoticesCreate() {
               </select>
             </div>
           ) : null}
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="expiresAt">Expires At (optional)</label>
-          <input
-            id="expiresAt"
-            type="datetime-local"
-            min={getNowDateTimeString()}
-            style={errors.expiresAt ? dateErrorStyles.inputError : undefined}
-            {...register('expiresAt', {
-              validate: (val) => {
-                const res = validateExpirationDate(val);
-                return res.valid || res.message;
-              },
-            })}
-          />
-          {errors.expiresAt && (
-            <span className={styles.fieldError} style={dateErrorStyles.messageText}>
-              ⚠️ {errors.expiresAt.message}
-            </span>
-          )}
+            <div
+              className={`${styles.formGroup} ${
+                !['department', 'tenant', 'staff', 'manager'].includes(selectedAudience) ? styles.formGroupFull : ''
+              }`}
+            >
+              <label htmlFor="expiresAt">Expires At (optional)</label>
+              <input
+                id="expiresAt"
+                type="datetime-local"
+                min={getNowDateTimeString()}
+                style={errors.expiresAt ? dateErrorStyles.inputError : undefined}
+                {...register('expiresAt', {
+                  validate: (val) => {
+                    const res = validateExpirationDate(val);
+                    return res.valid || res.message;
+                  },
+                })}
+              />
+              {errors.expiresAt && (
+                <span className={styles.fieldError} style={dateErrorStyles.messageText}>
+                  ⚠️ {errors.expiresAt.message}
+                </span>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className={styles.hint}>

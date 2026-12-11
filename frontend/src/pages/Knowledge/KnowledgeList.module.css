@@ -227,8 +227,8 @@
 /* ── Stat Cards Bar ── */
 .statsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  gap: 16px;
   margin-bottom: 24px;
 }
 
@@ -236,7 +236,7 @@
   background: var(--kb-bg-card);
   border: 1px solid var(--kb-border-light);
   border-radius: 14px;
-  padding: 16px 18px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -246,7 +246,9 @@
   box-shadow: var(--kb-shadow-sm);
   position: relative;
   overflow: hidden;
-  min-height: 110px;
+  min-height: 124px;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .statCard:hover {

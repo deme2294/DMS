@@ -56,6 +56,7 @@ export default function UserEdit() {
       formData.append('username', values.username);
       formData.append('email', values.email);
       formData.append('firstName', values.firstName);
+      formData.append('middleName', values.middleName || '');
       formData.append('lastName', values.lastName);
       formData.append('phone', values.phone || '');
       formData.append('roleId', String(values.roleId));

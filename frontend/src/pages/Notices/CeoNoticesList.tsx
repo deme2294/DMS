@@ -47,9 +47,10 @@ export default function CeoNoticesList() {
   const { can } = usePermission();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -92,7 +93,8 @@ export default function CeoNoticesList() {
     try {
       const res = await fetchNotices({ search, status, category, page, limit });
       setNotices(res.data.data);
-      setTotalPages(res.data.pagination.totalPages);
+      setTotalPages(res.data.pagination?.totalPages || 1);
+      setTotalItems(res.data.pagination?.total || res.data.data.length);
     } finally {
       setLoading(false);
     }
@@ -594,16 +596,72 @@ export default function CeoNoticesList() {
 
       <DataTable<Notice> loading={loading} data={notices} columns={columns} />
 
-      <div className={styles.pagination}>
-        <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Previous
-        </button>
-        <span>
-          Page {page} of {totalPages}
-        </span>
-        <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
-          Next
-        </button>
+      <div className={styles.paginationBar}>
+        <div className={styles.paginationLeft}>
+          <span className={styles.paginationInfo}>
+            Showing{' '}
+            <strong className={styles.paginationHighlight}>
+              {totalItems === 0 ? 0 : (page - 1) * limit + 1}
+            </strong>{' '}
+            to{' '}
+            <strong className={styles.paginationHighlight}>
+              {Math.min(page * limit, totalItems)}
+            </strong>{' '}
+            of <strong className={styles.paginationHighlight}>{totalItems}</strong> notices
+          </span>
+          <div className={styles.pageSizeWrapper}>
+            <label htmlFor="ceoNoticesPageSize" className={styles.pageSizeLabel}>Rows per page:</label>
+            <select
+              id="ceoNoticesPageSize"
+              className={styles.pageSizeSelect}
+              value={limit}
+              onChange={(e) => {
+                setLimit(Number(e.target.value));
+                resetPage();
+              }}
+            >
+              <option value={5}>5</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
+        </div>
+
+        <div className={styles.paginationControls}>
+          <button
+            type="button"
+            className={styles.pageNavBtn}
+            disabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+          >
+            Previous
+          </button>
+          <div className={styles.pageNumbers}>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter((p) => totalPages <= 7 || p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+              .map((p, idx, arr) => (
+                <span key={p} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  {idx > 0 && p - arr[idx - 1] > 1 && <span className={styles.pageEllipsis}>…</span>}
+                  <button
+                    type="button"
+                    className={`${styles.pageNumberBtn} ${p === page ? styles.pageNumberActive : ''}`}
+                    onClick={() => setPage(p)}
+                  >
+                    {p}
+                  </button>
+                </span>
+              ))}
+          </div>
+          <button
+            type="button"
+            className={styles.pageNavBtn}
+            disabled={page >= totalPages}
+            onClick={() => setPage(page + 1)}
+          >
+            Next
+          </button>
+        </div>
       </div>
 
       {/* ── View Notice Details Modal ── */}

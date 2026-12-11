@@ -35,6 +35,7 @@ export default function UserForm({
       username: '',
       email: '',
       firstName: '',
+      middleName: '',
       lastName: '',
       phone: '',
       roleId: roles[0]?.id || 1,
@@ -49,6 +50,7 @@ export default function UserForm({
         username: initialData.username,
         email: initialData.email,
         firstName: initialData.firstName,
+        middleName: initialData.middleName || '',
         lastName: initialData.lastName,
         phone: initialData.phone || '',
         roleId: initialData.roleId || roles.find((r) => r.name === initialData.role)?.id || 1,
@@ -75,6 +77,12 @@ export default function UserForm({
             <label>First Name <span className={styles.required}>*</span></label>
             <input {...register('firstName', { required: true })} placeholder="Enter first name" />
             {errors.firstName && <span className={styles.error}>First name is required</span>}
+          </div>
+
+          <div className={styles.field}>
+            <label>Middle Name <span className={styles.required}>*</span></label>
+            <input {...register('middleName', { required: true })} placeholder="Enter middle name" />
+            {errors.middleName && <span className={styles.error}>Middle name is required</span>}
           </div>
 
           <div className={styles.field}>

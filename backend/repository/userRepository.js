@@ -80,7 +80,7 @@ export const findAll = async ({ search, role, status, departmentId, managerDepar
   const hasNumCol = await checkUserNumColumn();
   const [rows] = await pool.query(
     `SELECT u.id, ${hasNumCol ? 'u.user_num' : 'NULL AS user_num'}, u.tenant_id, u.role_id, r.name AS role, u.username, u.email,
-            u.first_name, u.last_name, u.phone, u.profile_image, u.status, u.theme_preference,
+            u.first_name, u.middle_name, u.last_name, u.phone, u.profile_image, u.status, u.theme_preference,
             u.user_code, u.last_login_at, u.created_at, u.updated_at
       FROM users u
       JOIN roles r ON r.id = u.role_id
@@ -155,7 +155,7 @@ export const findById = async (id) => {
   const hasNumCol = await checkUserNumColumn();
   const [rows] = await pool.query(
     `SELECT u.id, ${hasNumCol ? 'u.user_num' : 'NULL AS user_num'}, u.tenant_id, u.role_id, r.name AS role, u.username, u.email,
-            u.first_name, u.last_name, u.phone, u.profile_image, u.status, u.theme_preference,
+            u.first_name, u.middle_name, u.last_name, u.phone, u.profile_image, u.status, u.theme_preference,
             u.user_code, u.last_login_at, u.created_at, u.updated_at,
             t.organization_name AS tenant_name
       FROM users u
@@ -223,16 +223,16 @@ export const findByEmail = async (email, excludeId = null) => {
 export const create = async (user) => {
   await pool.query(
     `INSERT INTO users
-       (id, tenant_id, role_id, username, email, password_hash, first_name, last_name, phone, profile_image, status, user_code)
+       (id, tenant_id, role_id, username, email, password_hash, first_name, middle_name, last_name, phone, profile_image, status, user_code)
       VALUES
-       (:id, :tenantId, :roleId, :username, :email, :passwordHash, :firstName, :lastName, :phone, :profileImage, :status, :userCode)`,
+       (:id, :tenantId, :roleId, :username, :email, :passwordHash, :firstName, :middleName, :lastName, :phone, :profileImage, :status, :userCode)`,
     user
   );
 };
 
 export const update = async (id, fields) => {
   const actualId = await resolveUserId(id);
-  const allowed = ['tenant_id', 'role_id', 'username', 'email', 'first_name', 'last_name', 'phone', 'profile_image', 'status', 'theme_preference'];
+  const allowed = ['tenant_id', 'role_id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'phone', 'profile_image', 'status', 'theme_preference'];
   const sets = [];
   const params = { id: actualId };
 

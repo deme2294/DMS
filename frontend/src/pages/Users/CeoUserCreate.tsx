@@ -38,6 +38,7 @@ export default function CeoUserCreate() {
       formData.append('email', values.email);
       formData.append('password', values.password || '');
       formData.append('firstName', values.firstName);
+      formData.append('middleName', values.middleName || '');
       formData.append('lastName', values.lastName);
       formData.append('phone', values.phone || '');
       formData.append('roleId', String(values.roleId));
