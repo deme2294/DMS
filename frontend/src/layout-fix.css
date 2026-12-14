@@ -1,0 +1,1310 @@
+/* ==========================================================================
+   GLOBAL LAYOUT FIX — COMPREHENSIVE OVERFLOW, OVERLAP & BOUNDARY CORRECTIONS
+   Applied across the entire DMS application.
+   Import this after index.css in main.tsx.
+   ========================================================================== */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. UNIVERSAL BOX-MODEL & OVERFLOW FOUNDATION
+   ══════════════════════════════════════════════════════════════════════════ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0; /* Prevents flex/grid children from overflowing their parent */
+}
+
+/* Ensure the root never clips content or causes phantom horizontal scroll */
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2. PAGE / LAYOUT CONTAINERS — Prevent horizontal overflow at every level
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Every top-level page wrapper */
+[class*="page"],
+[class*="Page"],
+[class*="dashboard"],
+[class*="Dashboard"],
+[class*="section"],
+[class*="Section"],
+[class*="layout"],
+[class*="Layout"],
+[class*="content"],
+[class*="Content"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Prevent any page container from growing wider than viewport */
+.page,
+[class*="_page"],
+[class*="pageWrapper"],
+[class*="pageContainer"] {
+  overflow-x: hidden;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. CARDS — Universal self-contained layout. Height follows content.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="card"],
+[class*="Card"],
+[class*="panel"],
+[class*="Panel"],
+[class*="infoCard"],
+[class*="statCard"],
+[class*="statsCard"],
+[class*="detailCard"],
+[class*="sectionCard"],
+[class*="chartCard"],
+[class*="heroCard"],
+[class*="filterCard"],
+[class*="filtersCard"],
+[class*="articleCard"],
+[class*="noticeCard"],
+[class*="reportCard"],
+[class*="feedbackCard"],
+[class*="ticketCard"],
+[class*="approvalCard"],
+[class*="metricCard"],
+[class*="requestsPanel"],
+[class*="deptBanner"],
+[class*="alertCard"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  /* Allow cards to grow with content — no fixed height traps */
+  min-height: 0;
+  /* Prevent overflow clipping of child elements */
+  overflow: visible;
+}
+
+/* Inner card sections must also stay within card width */
+[class*="cardBody"],
+[class*="card-body"],
+[class*="cardContent"],
+[class*="card-content"],
+[class*="cardHeader"],
+[class*="card-header"],
+[class*="cardFooter"],
+[class*="card-footer"],
+[class*="cardTop"],
+[class*="cardBottom"],
+[class*="cardLeft"],
+[class*="cardRight"],
+[class*="cardMeta"],
+[class*="cardActions"],
+[class*="cardSection"],
+[class*="cardRow"],
+[class*="cardCol"],
+[class*="cardInner"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. GRID LAYOUTS — Responsive, never overflow
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="statsRow"],
+[class*="statsGrid"],
+[class*="infoRow"],
+[class*="infoGrid"],
+[class*="cardsGrid"],
+[class*="cardGrid"],
+[class*="metricsGrid"],
+[class*="detailMetricsGrid"],
+[class*="filtersRow"],
+[class*="filterRow"],
+[class*="headersRow"],
+[class*="headerRow"],
+[class*="actionsRow"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Stats grids: safe responsive columns that stack on small screens */
+[class*="statsRow"],
+[class*="statsGrid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+}
+
+/* Info/card grids */
+[class*="infoRow"],
+[class*="infoGrid"],
+[class*="cardsGrid"],
+[class*="cardGrid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+/* Metrics grids (3-column) */
+[class*="detailMetricsGrid"],
+[class*="metricsGrid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. FLEX CONTAINERS — Prevent overflow, allow wrapping
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="headerRow"],
+[class*="header"],
+[class*="filtersRow"],
+[class*="filterBar"],
+[class*="actionsRow"],
+[class*="actions"],
+[class*="btnGroup"],
+[class*="buttonGroup"],
+[class*="toolBar"],
+[class*="toolbar"] {
+  min-width: 0;
+  /* Allow wrapping so buttons never overflow on narrow screens */
+}
+
+/* Flex children: never shrink below their minimum content size unexpectedly */
+[class*="headerRow"] > *,
+[class*="filtersRow"] > *,
+[class*="actionsRow"] > * {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6. SLA POLICY CARDS — Explicit boundary fix (highlighted in screenshot)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* SLA section outer container */
+[class*="slaSection"],
+[class*="sla-section"],
+[class*="slaPage"],
+[class*="slaContainer"],
+[class*="slaPolicies"],
+[class*="SLAPolicies"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+/* SLA stat cards row */
+[class*="slaStatsRow"],
+[class*="sla_statsRow"],
+[class*="slaStats"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* SLA individual stat card */
+[class*="slaStatCard"],
+[class*="sla_statCard"] {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+/* SLA table wrapper — horizontal scroll only on the table, not the page */
+[class*="tableWrapper"],
+[class*="table-wrapper"],
+[class*="tableContainer"],
+[class*="tableScroll"] {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+
+/* DEFAULT badge — must stay inside its parent; never use absolute position that breaks flow */
+[class*="defaultBadge"],
+[class*="default-badge"],
+[class*="defaultTag"],
+[class*="defaultPill"] {
+  position: static !important;
+  display: inline-flex !important;
+  flex-shrink: 0 !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+
+/* SLA form rows */
+[class*="formRow"],
+[class*="form-row"],
+[class*="timeFormRow"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+[class*="formRow"] > *,
+[class*="timeFormRow"] > * {
+  min-width: 0;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7. FILTER BARS & SEARCH — Full-width containment
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="filters"],
+[class*="Filters"],
+[class*="filterBar"],
+[class*="FilterBar"],
+[class*="searchSection"],
+[class*="filterSection"],
+[class*="filterInputs"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  /* Wrap filter chips so they never cause horizontal overflow */
+  flex-wrap: wrap;
+}
+
+[class*="searchBox"],
+[class*="searchBar"],
+[class*="searchContainer"],
+[class*="searchWrapper"] {
+  position: relative;
+  box-sizing: border-box;
+  /* Allow search box to shrink on small screens */
+  min-width: 0;
+}
+
+/* On mobile, search inputs go full width */
+@media (max-width: 640px) {
+  [class*="searchInput"],
+  [class*="searchBox"] input,
+  [class*="searchContainer"] input {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  [class*="filterSelect"],
+  [class*="selectDropdown"] {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8. TABLES — Prevent table content from breaking the page layout
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="tableWrapper"],
+[class*="tableScroll"],
+[class*="tableContainer"] {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  /* Thin scrollbar for horizontal scroll only */
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+[data-theme="dark"] [class*="tableWrapper"],
+[data-theme="dark"] [class*="tableScroll"] {
+  scrollbar-color: #334155 transparent;
+}
+
+/* Prevent table cells from blowing out the layout */
+table {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: collapse;
+}
+
+td,
+th {
+  overflow-wrap: break-word;
+  word-break: normal;
+  max-width: 100%;
+}
+
+/* Action columns in tables — keep buttons on a single line */
+[class*="actionCell"],
+[class*="actions-cell"],
+table td:last-child {
+  white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   9. ACTION BUTTON GROUPS — Never overflow their container
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="actions"],
+[class*="actionGroup"],
+[class*="actionButtons"],
+[class*="btnGroup"],
+[class*="buttonGroup"],
+[class*="modalFooter"],
+[class*="formFooter"],
+[class*="cardActions"],
+[class*="pageActions"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Individual action buttons — fixed minimum size, no overflow */
+[class*="viewBtn"],
+[class*="editBtn"],
+[class*="deleteBtn"],
+[class*="actionBtn"],
+[class*="actionBtnView"],
+[class*="actionBtnEdit"],
+[class*="actionBtnDelete"],
+[class*="submitBtn"],
+[class*="cancelBtn"],
+[class*="primaryBtn"],
+[class*="secondaryBtn"] {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   10. STATUS BADGES & PILLS — Inline, contained, never overlapping
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="badge"],
+[class*="Badge"],
+[class*="pill"],
+[class*="Pill"],
+[class*="tag"],
+[class*="Tag"],
+[class*="status"],
+[class*="Status"],
+[class*="chip"],
+[class*="Chip"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-shrink: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+  /* Keep badges inside their parent — never use absolute positioning */
+  position: static !important;
+}
+
+/* Badge text may need to wrap on very narrow containers */
+[class*="categoryBadge"],
+[class*="policyName"],
+[class*="deptBadge"],
+[class*="routingBadge"] {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   11. FORMS — Labels, inputs, and groups stay within their container
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="formGroup"],
+[class*="form-group"],
+[class*="fieldGroup"],
+[class*="inputGroup"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+[class*="formLabel"],
+[class*="form-label"],
+[class*="label"],
+[class*="fieldLabel"] {
+  display: block;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: normal;
+  max-width: 100%;
+}
+
+[class*="formInput"],
+[class*="form-input"],
+[class*="formSelect"],
+[class*="form-select"],
+[class*="formTextarea"],
+[class*="form-textarea"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* Form grid rows */
+[class*="formRow"],
+[class*="form-row"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  [class*="formRow"],
+  [class*="form-row"] {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   12. MODALS — Contained scrolling in modal body, not the entire viewport
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="modal"],
+[class*="Modal"],
+[class*="dialog"],
+[class*="Dialog"] {
+  box-sizing: border-box;
+  max-width: min(720px, calc(100vw - 40px));
+  width: 100%;
+}
+
+[class*="modalBody"],
+[class*="modal-body"] {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 560px) {
+  [class*="modal"],
+  [class*="Modal"] {
+    max-width: 100%;
+    border-radius: 24px 24px 0 0;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   13. TEXT — Natural wrapping, no clipping
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="title"],
+[class*="Title"],
+[class*="heading"],
+[class*="Heading"],
+[class*="policyName"],
+[class*="description"],
+[class*="Description"],
+[class*="metaText"],
+[class*="bodyText"],
+[class*="helpText"],
+[class*="helperText"],
+[class*="emptyTitle"],
+[class*="emptySub"],
+[class*="alertMessage"],
+[class*="alertBody"] {
+  word-break: normal;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   14. SIDEBAR — Fixed width, never overflow into content area
+   ══════════════════════════════════════════════════════════════════════════ */
+
+aside[class*="sidebar"],
+aside[class*="Sidebar"] {
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   15. NOTIFICATIONS & DROPDOWNS — Properly positioned, never off-screen
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="dropdown"],
+[class*="Dropdown"],
+[class*="menuDropdown"],
+[class*="notificationDropdown"],
+[class*="userDropdown"] {
+  box-sizing: border-box;
+  max-width: min(400px, calc(100vw - 24px));
+  overflow: hidden;
+}
+
+/* Notification items must not overflow their panel */
+[class*="notificationItem"],
+[class*="notification-item"],
+[class*="menuItem"],
+[class*="menu-item"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+[class*="notificationTitle"],
+[class*="notificationText"],
+[class*="notificationBody"],
+[class*="menuItemText"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: normal;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   16. DASHBOARD STAT CARDS — Consistent, responsive
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="statCard"],
+[class*="stat-card"],
+[class*="statsCard"],
+[class*="metricCard"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  /* Height follows content */
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+[class*="statValue"],
+[class*="stat-value"],
+[class*="statNumber"],
+[class*="metricNumber"] {
+  word-break: break-all;
+  min-width: 0;
+  max-width: 100%;
+}
+
+[class*="statLabel"],
+[class*="stat-label"],
+[class*="statTitle"],
+[class*="metricLabel"] {
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: normal;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   17. CHARTS & DATA VISUALIZATIONS — Bounded by card width
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="chartWrapper"],
+[class*="chart-wrapper"],
+[class*="chartContainer"],
+[class*="chart-container"],
+[class*="chartCard"],
+[class*="recharts-wrapper"],
+[class*="recharts-responsive-container"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   18. PAGE HEADERS — Full-width, no overflow
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="pageHeader"],
+[class*="page-header"],
+[class*="PageHeader"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+[class*="pageHeader"] [class*="title"],
+[class*="PageHeader"] [class*="title"] {
+  overflow-wrap: break-word;
+  word-break: normal;
+  max-width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   19. AVATAR / USER PROFILE PICTURES — Fixed size, no overflow
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="avatar"],
+[class*="Avatar"],
+[class*="userAvatar"],
+[class*="profilePic"],
+[class*="profileAvatar"] {
+  flex-shrink: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   20. PAGINATION BAR — Always contained and wraps on small screens
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="paginationBar"],
+[class*="pagination-bar"],
+[class*="paginationControls"],
+[class*="pagination"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   21. KNOWLEDGE BASE — Articles and cards
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="articleCard"],
+[class*="knowledgeCard"],
+[class*="kbCard"] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: visible;
+  height: auto;
+}
+
+[class*="articleTitle"],
+[class*="articleDescription"],
+[class*="articleBody"],
+[class*="articleContent"] {
+  overflow-wrap: break-word;
+  word-break: normal;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   22. NOTICES, CHAT, AUDIT — Bounded list items
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="noticeCard"],
+[class*="notice-card"],
+[class*="auditRow"],
+[class*="audit-row"],
+[class*="chatMessage"],
+[class*="messageItem"],
+[class*="revisionCard"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+[class*="noticeTitle"],
+[class*="auditText"],
+[class*="chatText"],
+[class*="messageText"] {
+  overflow-wrap: break-word;
+  word-break: normal;
+  max-width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   23. ADMIN LAYOUT CONTENT AREA — No internal scroll that hides content
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* The main content area uses overflow-y: auto for page-level scrolling.
+   This is intentional. We only suppress internal card scrollbars. */
+
+[class*="content"]:not([class*="chatContent"]):not([class*="chatPage"]):not([class*="contentChat"]) {
+  overflow-x: hidden;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   24. FEEDBACK & TENANT DASHBOARD — Card grids
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="feedbackCard"],
+[class*="feedback-card"] {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: visible;
+  height: auto;
+}
+
+[class*="tenantCard"],
+[class*="tenant-card"],
+[class*="profileCard"],
+[class*="profile-card"] {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: visible;
+  height: auto;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   25. FIXED-HEIGHT OVERRIDES — Remove problematic fixed heights on cards
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Cards that have fixed height cut off content.
+   Only chat-related fixed heights are preserved. */
+
+[class*="statCard"]:not([class*="chatStat"]),
+[class*="infoCard"]:not([class*="chatInfo"]),
+[class*="metricCard"]:not([class*="chatMetric"]),
+[class*="heroCard"]:not([class*="chatHero"]) {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   26. RESPONSIVE BREAKPOINTS — Application-wide
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Large desktop: 1440px+ — standard layout */
+@media (min-width: 1440px) {
+  [class*="page"],
+  [class*="dashboard"],
+  [class*="section"] {
+    max-width: 1600px;
+  }
+}
+
+/* Standard desktop / laptop: 1024px–1440px */
+@media (max-width: 1440px) {
+  [class*="statsRow"],
+  [class*="statsGrid"] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  }
+}
+
+/* Tablet: 768px–1023px */
+@media (max-width: 1023px) {
+  [class*="statsRow"],
+  [class*="statsGrid"] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  }
+
+  [class*="infoRow"],
+  [class*="infoGrid"],
+  [class*="cardsGrid"] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  }
+
+  [class*="detailMetricsGrid"],
+  [class*="metricsGrid"] {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  [class*="formRow"],
+  [class*="form-row"] {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  /* Page actions wrap below header on tablet */
+  [class*="headerRow"],
+  [class*="header"] {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  [class*="paginationBar"] {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+}
+
+/* Mobile landscape: 640px–767px */
+@media (max-width: 767px) {
+  [class*="statsRow"],
+  [class*="statsGrid"] {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  [class*="infoRow"],
+  [class*="infoGrid"],
+  [class*="cardsGrid"] {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  [class*="detailMetricsGrid"],
+  [class*="metricsGrid"] {
+    grid-template-columns: 1fr;
+  }
+
+  /* Filters stack vertically */
+  [class*="filters"],
+  [class*="filterBar"] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  [class*="searchInput"],
+  [class*="filterSelect"],
+  [class*="selectDropdown"] {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* Action buttons wrap */
+  [class*="actions"],
+  [class*="actionGroup"],
+  [class*="btnGroup"],
+  [class*="modalFooter"],
+  [class*="formFooter"] {
+    flex-wrap: wrap;
+  }
+
+  /* Cards get full padding on mobile */
+  [class*="card"],
+  [class*="Card"],
+  [class*="panel"],
+  [class*="Panel"] {
+    padding: 14px 16px;
+  }
+}
+
+/* Mobile portrait: up to 480px */
+@media (max-width: 480px) {
+  [class*="statsRow"],
+  [class*="statsGrid"] {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  [class*="detailMetricsGrid"],
+  [class*="metricsGrid"] {
+    grid-template-columns: 1fr;
+  }
+
+  /* Page headers stack title and actions */
+  [class*="pageHeader"],
+  [class*="page-header"],
+  [class*="PageHeader"],
+  [class*="headerRow"] {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* Buttons go full width on tiny screens */
+  [class*="actionBtn"]:not([class*="iconBtn"]),
+  [class*="primaryBtn"]:not([class*="iconBtn"]),
+  [class*="submitBtn"]:not([class*="iconBtn"]) {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Cards minimal padding on small phones */
+  [class*="card"],
+  [class*="Card"],
+  [class*="panel"],
+  [class*="Panel"] {
+    padding: 12px;
+  }
+}
+
+/* Small phones: up to 360px */
+@media (max-width: 360px) {
+  [class*="statsRow"],
+  [class*="statsGrid"],
+  [class*="infoRow"],
+  [class*="cardsGrid"] {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  [class*="paginationBar"] {
+    padding: 10px 12px;
+  }
+
+  [class*="pageNumberBtn"],
+  [class*="pageNavBtn"] {
+    min-width: 30px;
+    height: 30px;
+    font-size: 11px;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   27. CHAT PAGE — Preserve intentional full-height layout
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Chat has intentional fixed-height containers for scrollable message areas.
+   We deliberately do NOT apply auto-height to chat components. */
+[class*="chatPage"],
+[class*="ChatPage"],
+[class*="chatContent"],
+[class*="chatSidebar"],
+[class*="ChatSidebar"],
+[class*="chatMessages"],
+[class*="messagesArea"],
+[class*="chatInput"],
+[class*="chatInputArea"] {
+  /* Preserve chat layout — these are intentional */
+  box-sizing: border-box;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   28. PROFILE & SETTINGS PAGES — Full-width containment
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="profileCard"],
+[class*="profileSection"],
+[class*="settingsCard"],
+[class*="settingsSection"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+  height: auto;
+}
+
+[class*="profileHeader"],
+[class*="profileBody"],
+[class*="settingsForm"],
+[class*="settingsBody"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   29. TICKETS & TICKET DETAIL — Self-contained card-by-card
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="ticketCard"],
+[class*="ticket-card"],
+[class*="ticketDetail"],
+[class*="ticket-detail"],
+[class*="ticketItem"],
+[class*="ticket-item"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+  height: auto;
+}
+
+[class*="ticketTitle"],
+[class*="ticketDescription"],
+[class*="ticketBody"],
+[class*="ticketMeta"] {
+  overflow-wrap: break-word;
+  word-break: normal;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   30. ICON SIZING — Consistent, non-overflowing
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="statIcon"],
+[class*="inlineIcon"],
+[class*="cardIcon"],
+[class*="sectionIcon"],
+[class*="metaIcon"],
+[class*="auditIcon"],
+[class*="metricIcon"] {
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   31. Z-INDEX MANAGEMENT — Prevent improper layering / overlaps
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Toasts and alerts: above regular content, below modals */
+[class*="toast"],
+[class*="Toast"],
+[class*="alertBanner"],
+[class*="filterBannerToast"] {
+  position: relative;
+  z-index: 10;
+}
+
+/* Modals: above everything except native browser UI */
+[class*="backdrop"],
+[class*="Backdrop"],
+[class*="overlay"],
+[class*="Overlay"] {
+  z-index: 1000;
+}
+
+/* Dropdowns: above cards, below modals */
+[class*="dropdown"],
+[class*="Dropdown"],
+[class*="menuPanel"],
+[class*="notificationPanel"],
+[class*="notificationDropdown"] {
+  z-index: 100;
+}
+
+/* Sticky headers and topbar: above page content, below dropdowns */
+[class*="topBar"],
+[class*="topbar"],
+[class*="sticky"],
+[class*="Sticky"] {
+  z-index: 50;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   32. PROGRESS BARS & INDICATORS — Contained within parent
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[class*="progressBar"],
+[class*="progress-bar"],
+[class*="progressTrack"],
+[class*="progressFill"] {
+  box-sizing: border-box;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   33. TARGETED MODULE-SPECIFIC RESPONSIVE FIXES
+   These override specific hard-coded grid patterns that break on small screens.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Feedback filters: 2-column grid that overflows below ~440px */
+@media (max-width: 540px) {
+  [class*="Feedback_filters"],
+  [class*="feedback_filters"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Departments statsGrid: minmax(220px, 1fr) overflows on very small screens */
+@media (max-width: 480px) {
+  [class*="Departments_statsGrid"],
+  [class*="departments_statsGrid"],
+  [class*="statsGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Tenants statsGrid */
+@media (max-width: 480px) {
+  [class*="Tenants_statsGrid"],
+  [class*="tenants_statsGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Users statsGrid */
+@media (max-width: 480px) {
+  [class*="Users_statsGrid"],
+  [class*="users_statsGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* SLA statsRow: 5 cards at minmax(200px, 1fr) */
+@media (max-width: 640px) {
+  [class*="SLAPolicies_statsRow"],
+  [class*="sLAPolicies_statsRow"],
+  [class*="slaPolicies_statsRow"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+@media (max-width: 400px) {
+  [class*="SLAPolicies_statsRow"],
+  [class*="sLAPolicies_statsRow"],
+  [class*="slaPolicies_statsRow"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Notices: 3-column metric grids on small screens */
+@media (max-width: 768px) {
+  [class*="TenantNotices_statsGrid"],
+  [class*="tenantNotices_statsGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* KnowledgeList: complex multi-column table grid */
+@media (max-width: 768px) {
+  [class*="KnowledgeList_tableGrid"],
+  [class*="knowledgeList_tableGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* AdminAnalytics: 4-column stat grids that collapse on tablet */
+@media (max-width: 1023px) {
+  [class*="AdminAnalytics_kpiGrid"],
+  [class*="adminAnalytics_kpiGrid"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+@media (max-width: 540px) {
+  [class*="AdminAnalytics_kpiGrid"],
+  [class*="adminAnalytics_kpiGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* CeoApprovals: 4-column grid */
+@media (max-width: 1023px) {
+  [class*="CeoApprovals_statsGrid"],
+  [class*="ceoApprovals_statsGrid"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+@media (max-width: 540px) {
+  [class*="CeoApprovals_statsGrid"],
+  [class*="ceoApprovals_statsGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* TicketDuplicateHub: 5-column stats grid */
+@media (max-width: 1023px) {
+  [class*="TicketDuplicateHub_statsGrid"],
+  [class*="ticketDuplicateHub_statsGrid"] {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}
+@media (max-width: 640px) {
+  [class*="TicketDuplicateHub_statsGrid"],
+  [class*="ticketDuplicateHub_statsGrid"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+@media (max-width: 400px) {
+  [class*="TicketDuplicateHub_statsGrid"],
+  [class*="ticketDuplicateHub_statsGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Reports/CeoReports: 6-column and 3-column grids */
+@media (max-width: 1023px) {
+  [class*="Reports_metricsGrid"],
+  [class*="reports_metricsGrid"],
+  [class*="CeoReports_metricsGrid"],
+  [class*="ceoReports_metricsGrid"] {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}
+@media (max-width: 640px) {
+  [class*="Reports_metricsGrid"],
+  [class*="reports_metricsGrid"],
+  [class*="CeoReports_metricsGrid"],
+  [class*="ceoReports_metricsGrid"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+@media (max-width: 400px) {
+  [class*="Reports_metricsGrid"],
+  [class*="reports_metricsGrid"],
+  [class*="CeoReports_metricsGrid"],
+  [class*="ceoReports_metricsGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Audit: complex 4-column table card grid */
+@media (max-width: 1024px) {
+  [class*="Audit_filterGrid"],
+  [class*="audit_filterGrid"],
+  [class*="CeoAudit_filterGrid"],
+  [class*="ceoAudit_filterGrid"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+@media (max-width: 640px) {
+  [class*="Audit_filterGrid"],
+  [class*="audit_filterGrid"],
+  [class*="CeoAudit_filterGrid"],
+  [class*="ceoAudit_filterGrid"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   34. PRINT — Clean output without sidebar or topbar
+   ══════════════════════════════════════════════════════════════════════════ */
+
+@media print {
+  aside[class*="sidebar"],
+  aside[class*="Sidebar"],
+  [class*="topBar"],
+  [class*="topbar"],
+  [class*="hamburgerBtn"],
+  [class*="backBtn"] {
+    display: none !important;
+  }
+
+  [class*="main"],
+  [class*="content"] {
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+
+  [class*="tableWrapper"],
+  [class*="tableScroll"] {
+    overflow: visible !important;
+  }
+
+  table {
+    width: 100% !important;
+    overflow: visible !important;
+  }
+
+  [class*="backdrop"],
+  [class*="overlay"],
+  [class*="modal"],
+  [class*="Modal"] {
+    display: none !important;
+  }
+}

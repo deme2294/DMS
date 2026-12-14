@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { createNotice, getMyDepartments } from '../../api/noticeApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
 import { fetchTenants } from '../../api/tenantApi';
+import { fetchTickets } from '../../api/ticketApi';
 import type { Tenant } from '../../types/tenant';
 import { validateExpirationDate, getNowDateTimeString, dateErrorStyles } from '../../utils/dateValidation';
 import styles from './Notices.module.css';
@@ -13,7 +14,7 @@ type NoticeFormValues = {
   title: string;
   description: string;
   priority: 'low' | 'medium' | 'high';
-  targetAudience: 'all' | 'admin' | 'manager' | 'staff' | 'tenant' | 'department';
+  targetAudience: 'all' | 'admin' | 'manager' | 'staff' | 'tenant' | 'department' | 'ceo';
   departmentId?: string;
   tenantId?: string;
   expiresAt?: string;
@@ -27,6 +28,8 @@ export default function NoticesCreate() {
   const [departments, setDepartments] = useState<{ id: string; name: string; code: string }[]>([]);
   const [myDepartments, setMyDepartments] = useState<{ id: string; name: string; code: string }[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [escalatedTickets, setEscalatedTickets] = useState<Array<any>>([]);
+  const [selectedEscalatedTicketId, setSelectedEscalatedTicketId] = useState('');
 
   const {
     register,
@@ -64,6 +67,19 @@ export default function NoticesCreate() {
   useEffect(() => {
     if (selectedAudience !== 'tenant') {
       setValue('tenantId', '');
+    }
+    if (selectedAudience === 'ceo') {
+      fetchTickets({ status: 'escalated', limit: 50 })
+        .then((res) => {
+          const items = res.data?.data || [];
+          const higherAuthorityOnly = (Array.isArray(items) ? items : []).filter((t: any) => {
+            const escStatus = t.operationalEscalationStatus || t.operational_escalation_status || t.escalationStatus;
+            const escLevel = Number(t.escalationLevel ?? t.escalation_level ?? 0);
+            return escStatus === 'forwarded_to_ceo' || escLevel >= 3;
+          });
+          setEscalatedTickets(higherAuthorityOnly);
+        })
+        .catch(() => setEscalatedTickets([]));
     }
     if (selectedAudience === 'department') {
       if (myDepartments.length === 1) {
@@ -271,6 +287,37 @@ export default function NoticesCreate() {
                 Leave as &quot;All Tenants&quot; to send to every tenant, or select a specific organization name.
               </span>
             </div>
+          ) : selectedAudience === 'ceo' ? (
+            <div className={styles.formGroup}>
+              <label htmlFor="escalatedTicketId">Escalated Ticket to Notify CEO (Optional)</label>
+              <select
+                id="escalatedTicketId"
+                value={selectedEscalatedTicketId}
+                onChange={(e) => {
+                  const ticketId = e.target.value;
+                  setSelectedEscalatedTicketId(ticketId);
+                  const ticket = escalatedTickets.find((t) => String(t.id) === ticketId);
+                  if (ticket) {
+                    const num = ticket.ticketNumber || ticket.trackNumber || ticket.ticket_number || ticket.track_number || ticket.id;
+                    const subj = ticket.subject || ticket.title || 'Escalated Ticket';
+                    setValue('title', `Escalated Ticket Follow-up: #${num} — ${subj}`);
+                    setValue(
+                      'description',
+                      `Ticket #${num} (${subj}) has been escalated to Higher Authority (CEO) and requires executive review.\n\nPriority: ${ticket.priority}\nCurrent Status: ${ticket.status}`
+                    );
+                  }
+                }}
+              >
+                <option value="">
+                  {escalatedTickets.length ? 'Select an escalated ticket...' : 'No higher-authority escalated tickets found'}
+                </option>
+                {escalatedTickets.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    #{t.ticketNumber || t.trackNumber || t.ticket_number || t.track_number || t.id} — {t.subject || t.title || 'Escalated Ticket'} ({t.priority})
+                  </option>
+                ))}
+              </select>
+            </div>
           ) : (selectedAudience === 'staff' || selectedAudience === 'manager') ? (
             <div className={styles.formGroup}>
               <label htmlFor="departmentId">Department (Optional / All if unselected)</label>
@@ -286,7 +333,7 @@ export default function NoticesCreate() {
           ) : null}
             <div
               className={`${styles.formGroup} ${
-                !['department', 'tenant', 'staff', 'manager'].includes(selectedAudience) ? styles.formGroupFull : ''
+                !['department', 'tenant', 'ceo', 'staff', 'manager'].includes(selectedAudience) ? styles.formGroupFull : ''
               }`}
             >
               <label htmlFor="expiresAt">Expires At (optional)</label>

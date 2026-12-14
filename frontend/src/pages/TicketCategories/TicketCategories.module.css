@@ -2830,3 +2830,16 @@
   margin: 0 !important;
   cursor: pointer;
 }
+
+
+@media (max-width: 640px) {
+  [class*="grid"],
+  [class*="Grid"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  [class*="card"],
+  [class*="Card"] {
+    padding: 14px !important;
+  }
+}

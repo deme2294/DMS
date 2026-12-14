@@ -478,7 +478,7 @@ export default function FeedbackDetail() {
         <div className={styles.directiveBanner}>
           <div className={styles.directiveHeader}>
             <span className={styles.directiveTag}>
-              ≡ƒÅ¢∩╕Å Admin Directive for {feedback.departmentName || 'Department'}
+              Admin Directive for {feedback.departmentName || 'Department'}
             </span>
           </div>
           <div className={styles.directiveContent}>{feedback.adminDirective}</div>
@@ -490,7 +490,7 @@ export default function FeedbackDetail() {
         <div className={styles.managerBanner}>
           <div className={styles.directiveHeader}>
             <span className={styles.directiveTag}>
-              ≡ƒæñ Department Head Instructions for {feedback.assignedToName || 'Specialist'}
+              Department Head Instructions for {feedback.assignedToName || 'Specialist'}
             </span>
           </div>
           <div className={styles.directiveContent}>{feedback.departmentNotes}</div>
@@ -502,7 +502,7 @@ export default function FeedbackDetail() {
         <div className={styles.resolutionBanner}>
           <div className={styles.resolutionBannerHeader}>
             <span className={styles.resolutionBannerTag}>
-              Γ£à {isTenant ? 'Official Response from Administration' : 'Official Response Delivered to Tenant'}
+              {isTenant ? 'Official Response from Administration' : 'Official Response Delivered to Tenant'}
             </span>
             <span className={styles.resolutionBannerDate}>
               {feedback.responseAt ? new Date(feedback.responseAt).toLocaleString() : ''}
@@ -519,7 +519,7 @@ export default function FeedbackDetail() {
         <div className={styles.card}>
           <div className={styles.cardHeaderRow}>
             <div className={styles.cardHeaderTitle}>
-              <span className={styles.cardHeaderIcon}>≡ƒôï</span>
+              <span className={styles.cardHeaderIcon}></span>
               <div>
                 <h3 className={styles.cardHeading}>{isTenant ? 'Your Feedback' : 'Feedback Overview'}</h3>
                 <span className={styles.cardHeaderSub}>{isTenant ? 'Your submission details and current review status' : 'Tenant feedback details, ratings & operational routing'}</span>
@@ -543,7 +543,7 @@ export default function FeedbackDetail() {
                           key={star}
                           className={star <= (feedback.rating || 0) ? styles.starFilled : styles.starEmpty}
                         >
-                          {star <= (feedback.rating || 0) ? 'Γÿà' : 'Γÿå'}
+                          {star <= (feedback.rating || 0) ? '★' : '☆'}
                         </span>
                       ))}
                     </div>
@@ -559,7 +559,7 @@ export default function FeedbackDetail() {
               <span className={styles.fieldLabel}>Submitted On</span>
               <div className={styles.fieldValue}>
                 <span className={styles.submittedDate}>
-                  ≡ƒôà {feedback.createdAt ? new Date(feedback.createdAt).toLocaleString() : 'ΓÇö'}
+                  {feedback.createdAt ? new Date(feedback.createdAt).toLocaleString() : '—'}
                 </span>
               </div>
             </div>
@@ -570,13 +570,13 @@ export default function FeedbackDetail() {
               <div className={styles.fieldValueWrap}>
                 {feedback.categoryName ? (
                   <span className={styles.categoryPill}>
-                    ≡ƒÅ╖∩╕Å {feedback.categoryName}
+                    {feedback.categoryName}
                   </span>
                 ) : (
-                  <span className={styles.categoryPillGeneral}>≡ƒÅ╖∩╕Å General</span>
+                  <span className={styles.categoryPillGeneral}>General</span>
                 )}
                 {feedback.serviceName && (
-                  <span className={styles.servicePill}>ΓÜí {feedback.serviceName}</span>
+                  <span className={styles.servicePill}>{feedback.serviceName}</span>
                 )}
               </div>
             </div>
@@ -585,7 +585,7 @@ export default function FeedbackDetail() {
               <span className={styles.fieldLabel}>Feedback Type</span>
               <div className={styles.fieldValue}>
                 <span className={styles.feedbackTypePill}>
-                  ≡ƒÆí {feedback.feedbackType ? feedback.feedbackType.charAt(0).toUpperCase() + feedback.feedbackType.slice(1) : 'Suggestion'}
+                  {feedback.feedbackType ? feedback.feedbackType.charAt(0).toUpperCase() + feedback.feedbackType.slice(1) : 'Suggestion'}
                 </span>
               </div>
             </div>
@@ -597,10 +597,10 @@ export default function FeedbackDetail() {
               <div className={styles.fieldValue}>
                 {feedback.departmentName ? (
                   <span className={styles.deptPill}>
-                    ≡ƒÅ¢∩╕Å {feedback.departmentName}
+                    {feedback.departmentName}
                   </span>
                 ) : (
-                  <span className={styles.unassignedPill}>≡ƒÅ¢∩╕Å Unassigned</span>
+                  <span className={styles.unassignedPill}>Unassigned</span>
                 )}
               </div>
             </div>
@@ -611,13 +611,13 @@ export default function FeedbackDetail() {
               <div className={styles.fieldValue}>
                 {feedback.departmentHeadName ? (
                   <div className={styles.managerInfo}>
-                    <span className={styles.managerName}>≡ƒæñ {feedback.departmentHeadName}</span>
+                    <span className={styles.managerName}>{feedback.departmentHeadName}</span>
                     {feedback.departmentHeadEmail && (
                       <span className={styles.managerEmail}>{feedback.departmentHeadEmail}</span>
                     )}
                   </div>
                 ) : (
-                  <span className={styles.pendingPill}>ΓÅ│ Pending manager designation</span>
+                  <span className={styles.pendingPill}>Pending manager designation</span>
                 )}
               </div>
             </div>
@@ -628,14 +628,14 @@ export default function FeedbackDetail() {
               <div className={styles.fieldValue}>
                 {feedback.assignmentScope === 'department_general' ? (
                   <div className={styles.scopeBannerGeneral}>
-                    <span className={styles.scopeIcon}>≡ƒôó</span>
+                    <span className={styles.scopeIcon}></span>
                     <div className={styles.scopeContent}>
                       <strong>General Broadcast:</strong> All Staff in {feedback.departmentName || 'Department'}
                     </div>
                   </div>
                 ) : feedback.assignmentScope === 'direct_user' && feedback.assignedToName ? (
                   <div className={styles.scopeBannerDirect}>
-                    <span className={styles.scopeIcon}>≡ƒæñ</span>
+                    <span className={styles.scopeIcon}></span>
                     <div className={styles.scopeContent}>
                       <strong>Direct Assignee:</strong> {feedback.assignedToName}
                       {feedback.assignedToEmail ? ` (${feedback.assignedToEmail})` : ''}
@@ -643,7 +643,7 @@ export default function FeedbackDetail() {
                   </div>
                 ) : feedback.assignedUserIds && feedback.assignedUserIds.length > 0 ? (
                   <div className={styles.scopeBannerDirect}>
-                    <span className={styles.scopeIcon}>≡ƒæÑ</span>
+                    <span className={styles.scopeIcon}></span>
                     <div className={styles.scopeContent}>
                       <strong>One by One Sharing ({feedback.assignedUserIds.length} staff):</strong>{' '}
                       {feedback.assignedUserIds
@@ -657,7 +657,7 @@ export default function FeedbackDetail() {
                   </div>
                 ) : feedback.assignedToName ? (
                   <div className={styles.scopeBannerDirect}>
-                    <span className={styles.scopeIcon}>≡ƒæñ</span>
+                    <span className={styles.scopeIcon}></span>
                     <div className={styles.scopeContent}>
                       <strong>Direct Assignee:</strong> {feedback.assignedToName}
                       {feedback.assignedToEmail ? ` (${feedback.assignedToEmail})` : ''}
@@ -665,7 +665,7 @@ export default function FeedbackDetail() {
                   </div>
                 ) : (
                   <div className={styles.scopeBannerPending}>
-                    <span className={styles.scopeIcon}>ΓÅ│</span>
+                    <span className={styles.scopeIcon}></span>
                     <div className={styles.scopeContent}>Pending sharing to staff (General broadcast or One by One)</div>
                   </div>
                 )}
@@ -683,7 +683,7 @@ export default function FeedbackDetail() {
                   <Link to={ticketPortalUrl} className={styles.ticketLinkBadge}>
                     <span className={styles.ticketRefBadge}>[{feedback.ticketReference}]</span>
                     <span className={styles.ticketTitleText}>{feedback.ticketTitle || 'View Ticket'}</span>
-                    <span className={styles.ticketLinkArrow}>Γåù</span>
+                    <span className={styles.ticketLinkArrow}></span>
                   </Link>
                 </div>
               </div>
@@ -693,7 +693,7 @@ export default function FeedbackDetail() {
             <div className={`${styles.overviewFieldCard} ${styles.fullWidthField}`}>
               <span className={styles.fieldLabel}>{isTenant ? 'Your Message' : 'Original Tenant Message'}</span>
               <div className={styles.originalMessageBox}>
-                <div className={styles.messageQuoteIcon}>ΓÇ£</div>
+                <div className={styles.messageQuoteIcon}></div>
                 <div className={styles.messageContentText}>{feedback.message || 'No additional message provided.'}</div>
               </div>
             </div>
@@ -705,7 +705,7 @@ export default function FeedbackDetail() {
         <div className={styles.card}>
           <div className={styles.cardHeaderRow}>
             <div className={styles.cardHeaderTitle}>
-              <span className={styles.cardHeaderIcon}>≡ƒöì</span>
+              <span className={styles.cardHeaderIcon}></span>
               <div>
                 <h3 className={styles.cardHeading}>Detailed Assessment Breakdown</h3>
                 <span className={styles.cardHeaderSub}>Structured 4-pillar tenant review breakdown</span>
@@ -718,7 +718,7 @@ export default function FeedbackDetail() {
             <div className={`${styles.assessmentCard} ${styles.assessCardGood}`}>
               <div className={styles.assessCardHeader}>
                 <div className={styles.assessCardTitle}>
-                  <span className={styles.assessDotGood}>ΓùÅ</span>
+                  <span className={styles.assessDotGood}></span>
                   <span className={`${styles.assessTitleText} ${styles.assessTitleGood}`}>What is Working Well / Continue</span>
                 </div>
                 <span className={styles.assessTagGood}>STRENGTH</span>
@@ -728,7 +728,7 @@ export default function FeedbackDetail() {
                   <p className={styles.assessText}>{feedback.whatIsCorrect}</p>
                 ) : (
                   <div className={`${styles.assessEmptyState} ${styles.assessEmptyGood}`}>
-                    <span className={styles.assessEmptyIcon}>Γ£ô</span>
+                    <span className={styles.assessEmptyIcon}></span>
                     <span>No specific highlights entered by tenant</span>
                   </div>
                 )}
@@ -739,7 +739,7 @@ export default function FeedbackDetail() {
             <div className={`${styles.assessmentCard} ${styles.assessCardChange}`}>
               <div className={styles.assessCardHeader}>
                 <div className={styles.assessCardTitle}>
-                  <span className={styles.assessDotChange}>ΓùÅ</span>
+                  <span className={styles.assessDotChange}></span>
                   <span className={`${styles.assessTitleText} ${styles.assessTitleChange}`}>What Should Change / Improve</span>
                 </div>
                 <span className={styles.assessTagChange}>IMPROVEMENT</span>
@@ -749,7 +749,7 @@ export default function FeedbackDetail() {
                   <p className={styles.assessText}>{feedback.whatShouldChange}</p>
                 ) : (
                   <div className={`${styles.assessEmptyState} ${styles.assessEmptyChange}`}>
-                    <span className={styles.assessEmptyIcon}>ΓÜí</span>
+                    <span className={styles.assessEmptyIcon}></span>
                     <span>No change requests entered by tenant</span>
                   </div>
                 )}
@@ -760,7 +760,7 @@ export default function FeedbackDetail() {
             <div className={`${styles.assessmentCard} ${styles.assessCardWrong}`}>
               <div className={styles.assessCardHeader}>
                 <div className={styles.assessCardTitle}>
-                  <span className={styles.assessDotWrong}>ΓùÅ</span>
+                  <span className={styles.assessDotWrong}></span>
                   <span className={`${styles.assessTitleText} ${styles.assessTitleWrong}`}>What is Wrong</span>
                 </div>
                 <span className={styles.assessTagWrong}>DEFECT / ISSUE</span>
@@ -770,7 +770,7 @@ export default function FeedbackDetail() {
                   <p className={styles.assessText}>{feedback.whatIsWrong}</p>
                 ) : (
                   <div className={`${styles.assessEmptyState} ${styles.assessEmptyWrong}`}>
-                    <span className={styles.assessEmptyIcon}>ΓÇö</span>
+                    <span className={styles.assessEmptyIcon}>—</span>
                     <span>No defects reported in this review</span>
                   </div>
                 )}
@@ -781,7 +781,7 @@ export default function FeedbackDetail() {
             <div className={`${styles.assessmentCard} ${styles.assessCardGuide}`}>
               <div className={styles.assessCardHeader}>
                 <div className={styles.assessCardTitle}>
-                  <span className={styles.assessDotGuide}>ΓùÅ</span>
+                  <span className={styles.assessDotGuide}></span>
                   <span className={`${styles.assessTitleText} ${styles.assessTitleGuide}`}>How It Should Go</span>
                 </div>
                 <span className={styles.assessTagGuide}>TARGET FLOW</span>
@@ -791,7 +791,7 @@ export default function FeedbackDetail() {
                   <p className={styles.assessText}>{feedback.howItShouldGo}</p>
                 ) : (
                   <div className={`${styles.assessEmptyState} ${styles.assessEmptyGuide}`}>
-                    <span className={styles.assessEmptyIcon}>≡ƒÄ»</span>
+                    <span className={styles.assessEmptyIcon}></span>
                     <span>No target process requested in this review</span>
                   </div>
                 )}
@@ -805,7 +805,7 @@ export default function FeedbackDetail() {
       {/* ΓöÇΓöÇ Workflow Action 1: Admin Assigns Feedback (What is Good / What Should Change) to Needed User or Department ΓöÇΓöÇ */}
       {isAdminOrCeo && (
         <div className={styles.card} style={{ borderTop: '4px solid #2563eb' }}>
-          <h3>≡ƒÅ¢∩╕Å Administration: Assign Feedback to User or Department</h3>
+          <h3>Administration: Assign Feedback to User or Department</h3>
           <p className={styles.proseText}>
             Assign the tenant&rsquo;s feedback (what is good, what should be changed, and tenant comments) strictly to the needed user or department.
           </p>
@@ -816,14 +816,14 @@ export default function FeedbackDetail() {
               onClick={() => setAssignTargetType('department')}
               className={`${styles.modeToggleBtn} ${assignTargetType === 'department' ? styles.modeToggleBlueActive : ''}`}
             >
-              ≡ƒÅ¢∩╕Å Assign to Department
+              Assign to Department
             </button>
             <button
               type="button"
               onClick={() => setAssignTargetType('user')}
               className={`${styles.modeToggleBtn} ${assignTargetType === 'user' ? styles.modeTogglePurpleActive : ''}`}
             >
-              ≡ƒæñ Assign to Needed User Only
+              Assign to Needed User Only
             </button>
           </div>
 
@@ -866,7 +866,7 @@ export default function FeedbackDetail() {
                     </option>
                     {deptManagers.map((mgr) => (
                       <option key={mgr.id} value={mgr.id}>
-                        {mgr.firstName} {mgr.lastName} ({mgr.email}) ΓÇö Department Manager
+                        {mgr.firstName} {mgr.lastName} ({mgr.email}) — Department Manager
                       </option>
                     ))}
                   </select>
@@ -883,7 +883,7 @@ export default function FeedbackDetail() {
                   <option value="">-- Choose Needed User --</option>
                   {directUsers.map((u) => (
                     <option key={u.id} value={u.id}>
-                      {u.firstName} {u.lastName} ({u.email}) ΓÇö {u.role}
+                      {u.firstName} {u.lastName} ({u.email}) — {u.role}
                     </option>
                   ))}
                 </select>
@@ -891,7 +891,7 @@ export default function FeedbackDetail() {
             )}
 
             <div>
-              <label>≡ƒƒó What is Good / Working Well (Feedback Highlight)</label>
+              <label>What is Good / Working Well (Feedback Highlight)</label>
               <textarea
                 rows={2}
                 value={editWhatIsCorrect}
@@ -902,7 +902,7 @@ export default function FeedbackDetail() {
             </div>
 
             <div>
-              <label>≡ƒƒá What Should Be Changed / Improved</label>
+              <label>What Should Be Changed / Improved</label>
               <textarea
                 rows={2}
                 value={editWhatShouldChange}
@@ -941,10 +941,10 @@ export default function FeedbackDetail() {
       {/* ΓöÇΓöÇ Workflow Action 2: Department Head Shares Feedback Information with Department Staff (General or One by One) ΓöÇΓöÇ */}
       {(isManager || isAdminOrCeo) && feedback.departmentId && (
         <div className={styles.card} style={{ borderTop: '4px solid #9333ea' }}>
-          <h3>≡ƒæÑ Department Head: Share Feedback to Staff (General or One by One)</h3>
+          <h3>Department Head: Share Feedback to Staff (General or One by One)</h3>
           <p className={styles.proseText}>
             Share what is good and what should be changed from this feedback with staff in{' '}
-            <strong>{feedback.departmentName || 'your department'}</strong> ΓÇö either to all department staff in general or to specific staff members one by one.
+            <strong>{feedback.departmentName || 'your department'}</strong> — either to all department staff in general or to specific staff members one by one.
           </p>
 
           <div className={styles.modeToggleGroup}>
@@ -953,14 +953,14 @@ export default function FeedbackDetail() {
               onClick={() => setStaffAssignScope('department_general')}
               className={`${styles.modeToggleBtn} ${staffAssignScope === 'department_general' ? styles.modeToggleGreenActive : ''}`}
             >
-              ≡ƒôó General (All Staff in Department)
+              General (All Staff in Department)
             </button>
             <button
               type="button"
               onClick={() => setStaffAssignScope('specific_staff')}
               className={`${styles.modeToggleBtn} ${staffAssignScope === 'specific_staff' ? styles.modeTogglePurpleActive : ''}`}
             >
-              ≡ƒæñ One by One (Select Staff Member{selectedStaffIds.length > 0 ? `: ${selectedStaffIds.length}` : 's'})
+              One by One (Select Staff Member{selectedStaffIds.length > 0 ? `: ${selectedStaffIds.length}` : 's'})
             </button>
           </div>
 
@@ -995,7 +995,7 @@ export default function FeedbackDetail() {
                             }}
                           />
                           <span>
-                            <strong>{staff.firstName} {staff.lastName}</strong> ({staff.email}) ΓÇö {staff.role}
+                            <strong>{staff.firstName} {staff.lastName}</strong> ({staff.email}) — {staff.role}
                           </span>
                         </label>
                       );
@@ -1006,7 +1006,7 @@ export default function FeedbackDetail() {
             )}
 
             <div>
-              <label>≡ƒƒó What is Good / Working Well</label>
+              <label>What is Good / Working Well</label>
               <textarea
                 rows={2}
                 value={deptWhatIsCorrect}
@@ -1017,7 +1017,7 @@ export default function FeedbackDetail() {
             </div>
 
             <div>
-              <label>≡ƒƒá What Should Be Changed</label>
+              <label>What Should Be Changed</label>
               <textarea
                 rows={2}
                 value={deptWhatShouldChange}
@@ -1058,14 +1058,14 @@ export default function FeedbackDetail() {
       {canRespondToTenant ? (
         <div className={styles.card} style={{ borderTop: '4px solid #10b981' }}>
           <div className={styles.aiHeaderRow}>
-            <h3>Γ£à Send Feedback Response to Tenant</h3>
+            <h3>Send Feedback Response to Tenant</h3>
             <button
               type="button"
               onClick={() => handleGenerateAiResponse(true)}
               disabled={isGeneratingAi}
               className={styles.aiGenerateBtn}
             >
-              {isGeneratingAi ? 'Γ£¿ Detecting & Generating...' : 'Γ£¿ AI Detect & Regenerate Response'}
+              {isGeneratingAi ? 'Detecting & Generating...' : 'AI Detect & Regenerate Response'}
             </button>
           </div>
           <p className={styles.proseText}>
@@ -1085,13 +1085,13 @@ export default function FeedbackDetail() {
               <div className={styles.aiBannerHeader}>
                 <strong>
                   {aiAnalysis.detectedType === 'keep_it_up'
-                    ? '≡ƒƒó AI Detected: What to Keep Up (Positive)'
+                    ? 'AI Detected: What to Keep Up (Positive)'
                     : aiAnalysis.detectedType === 'needs_change'
-                      ? '≡ƒƒá AI Detected: What Should Be Changed'
-                      : '≡ƒö╡ AI Detected: Keep Up + What Should Be Changed'}
+                      ? 'AI Detected: What Should Be Changed'
+                      : 'AI Detected: Keep Up + What Should Be Changed'}
                 </strong>
                 <span className={styles.aiSourceTag}>
-                  Type: {aiAnalysis.feedbackTypeUsed || 'General'} ΓÇó {aiAnalysis.source === 'ai-nlp-engine' ? 'Built-in AI Analyzer' : aiAnalysis.source.toUpperCase()}
+                  Type: {aiAnalysis.feedbackTypeUsed || 'General'} {aiAnalysis.source === 'ai-nlp-engine' ? 'Built-in AI Analyzer' : aiAnalysis.source.toUpperCase()}
                 </span>
               </div>
 
@@ -1103,12 +1103,12 @@ export default function FeedbackDetail() {
 
               {aiAnalysis.keepUpHighlights.length > 0 && (
                 <div className={`${styles.aiHighlightLine} ${styles.aiHighlightKeepUp}`}>
-                  <strong>Keep It Up:</strong> {aiAnalysis.keepUpHighlights.join(' ΓÇó ')}
+                  <strong>Keep It Up:</strong> {aiAnalysis.keepUpHighlights.join(' ')}
                 </div>
               )}
               {aiAnalysis.changeHighlights.length > 0 && (
                 <div className={`${styles.aiHighlightLine} ${styles.aiHighlightChange}`}>
-                  <strong>Should Be Changed:</strong> {aiAnalysis.changeHighlights.join(' ΓÇó ')}
+                  <strong>Should Be Changed:</strong> {aiAnalysis.changeHighlights.join(' ')}
                 </div>
               )}
 
@@ -1124,7 +1124,7 @@ export default function FeedbackDetail() {
                       }`}
                       title={opt.tone}
                     >
-                      ΓÜí {opt.label}
+                      {opt.label}
                     </button>
                   ))}
                 </div>
@@ -1153,7 +1153,7 @@ export default function FeedbackDetail() {
             >
               <span>
                 {isResponseLengthValid
-                  ? `Γ£ô ${responseWordCount} words (meets > 10 words requirement)`
+                  ? `${responseWordCount} words (meets > 10 words requirement)`
                   : `Minimum > 10 words required (${responseWordCount} / 11+ words)`}
               </span>
             </div>
@@ -1168,7 +1168,7 @@ export default function FeedbackDetail() {
         </div>
       ) : (isStaff || isManager || isAdminOrCeo) ? (
         <div className={styles.card} style={{ borderTop: '4px solid #64748b' }}>
-          <h3>Γ£à Send Feedback Response to Tenant</h3>
+          <h3>Send Feedback Response to Tenant</h3>
           <p className={styles.proseText}>
             {isDirectFeedbackRouting ? (
               <>
