@@ -19,7 +19,7 @@ import styles from './CeoTenants.module.css';
 export default function CeoTenantList() {
   const navigate = useNavigate();
   const { can } = usePermission();
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -135,6 +135,13 @@ export default function CeoTenantList() {
       </div>
 
       <DataTable<Tenant>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={tenants}
         columns={[

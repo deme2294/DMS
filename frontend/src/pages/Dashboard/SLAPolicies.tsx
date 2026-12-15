@@ -20,6 +20,7 @@ import {
   ChevronRightIcon,
 } from '@heroicons/react/24/outline';
 import PageHeader from '../../components/PageHeader/PageHeader';
+import { RowsPerPageSelector } from '../../components/Tables/DataTable';
 import Modal from '../../components/Modal/Modal';
 import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import { fetchSLAPolicies, createSLAPolicy, updateSLAPolicy, deleteSLAPolicy, type SLAPolicy } from '../../api/slaApi';
@@ -455,6 +456,16 @@ export default function SLAPolicies() {
         </div>
       </div>
 
+      <RowsPerPageSelector
+        id="sla-policies-rows-per-page"
+        value={pageSize}
+        onChange={(nextPageSize) => {
+          setPageSize(nextPageSize);
+          setPage(1);
+        }}
+        options={[5, 10, 20, 50]}
+      />
+
       <div className={styles.tableWrapper}>
         {loading ? (
           <div className={styles.loadingState}>
@@ -590,20 +601,6 @@ export default function SLAPolicies() {
                   <span className={styles.paginationHighlight}>{totalItems}</span> policies
                 </span>
 
-                <div className={styles.pageSizeWrapper}>
-                  <label htmlFor="pageSizeSelect" className={styles.pageSizeLabel}>Rows per page:</label>
-                  <select
-                    id="pageSizeSelect"
-                    className={styles.pageSizeSelect}
-                    value={pageSize}
-                    onChange={(e) => setPageSize(Number(e.target.value))}
-                  >
-                    <option value={5}>5</option>
-                    <option value={10}>10</option>
-                    <option value={20}>20</option>
-                    <option value={50}>50</option>
-                  </select>
-                </div>
               </div>
 
               <div className={styles.paginationControls}>

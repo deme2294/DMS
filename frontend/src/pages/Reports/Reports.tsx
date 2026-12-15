@@ -691,6 +691,7 @@ export default function Reports() {
           </div>
 
           <DataTable<{ id: string; category: string; count: number; share: string; pct: number }>
+            clientPagination={{ id: 'report-category-rows-per-page' }}
             loading={loading}
             data={Object.entries(ticketReport?.categoryCounts ?? {}).map(([category, count]) => {
               const pct = totalTickets > 0 ? Math.round((count / totalTickets) * 100) : 0;
@@ -768,6 +769,7 @@ export default function Reports() {
           </div>
 
           <DataTable<{ id: string; priority: string; avgHours: number; count: number }>
+            clientPagination={{ id: 'report-priority-rows-per-page' }}
             loading={loading}
             data={(ticketReport?.resolutionTimeByPriority ?? []).map((r, i) => ({
               ...r,
@@ -859,6 +861,7 @@ export default function Reports() {
         </div>
 
         <DataTable<{ id: string; name: string; totalTickets: number; openTickets: number; inProgressTickets: number; resolvedTickets: number; closedTickets: number; avgResolutionTime: number; resolutionRate: number }>
+          clientPagination={{ id: 'report-department-rows-per-page' }}
           loading={loading}
           data={(departmentReport?.departmentPerformance ?? []).map((r) => {
             const tot = Number(r.totalTickets || 0);
@@ -951,6 +954,7 @@ export default function Reports() {
         </div>
 
         <DataTable<{ id: string; name: string; ticketCount: number; inProgressCount: number; resolvedCount: number; resolutionRate: number; avgRating?: number }>
+          clientPagination={{ id: 'report-tenant-rows-per-page' }}
           loading={loading}
           data={(staffReport?.staffPerformance ?? []).map((r) => {
             const tot = Number(r.ticketCount || 0);
@@ -1044,6 +1048,7 @@ export default function Reports() {
           </div>
 
           <DataTable<{ id: string; organizationName: string; ticketCount: number; userCount: number }>
+            clientPagination={{ id: 'report-organization-rows-per-page' }}
             loading={loading}
             data={tenantReport?.tenantActivity ?? []}
             emptyMessage="No tenant activity records available"

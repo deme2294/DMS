@@ -37,7 +37,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 export default function MatrixView() {
-  const { page, limit, setPage, resetPage } = usePagination(1, 15);
+  const { page, limit, setPage, setLimit, resetPage } = usePagination(1, 15);
   const { showSuccess, showError } = useAlert();
   const [grid, setGrid] = useState<MatrixGridData | null>(null);
   const [assignments, setAssignments] = useState<MatrixAssignment[]>([]);
@@ -510,6 +510,14 @@ export default function MatrixView() {
         </div>
 
         <DataTable<MatrixAssignment>
+          pagination={{
+            pageSize: limit,
+            options: [5, 10, 15, 20, 50],
+            onPageSizeChange: (pageSize) => {
+              setLimit(pageSize);
+              resetPage();
+            },
+          }}
           loading={loadingList}
           data={assignments}
           columns={[

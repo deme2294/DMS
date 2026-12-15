@@ -6,7 +6,7 @@ import { usePagination } from '../../hooks/usePagination';
 import styles from './Matrix.module.css';
 
 export default function ManagerMatrixView() {
-  const { page, limit, setPage, resetPage } = usePagination(1, 15);
+  const { page, limit, setPage, setLimit, resetPage } = usePagination(1, 15);
   const [grid, setGrid] = useState<MatrixGridData | null>(null);
   const [assignments, setAssignments] = useState<MatrixAssignment[]>([]);
   const [totalPages, setTotalPages] = useState(1);
@@ -159,6 +159,14 @@ export default function ManagerMatrixView() {
         </div>
 
         <DataTable<MatrixAssignment>
+          pagination={{
+            pageSize: limit,
+            options: [5, 10, 15, 20, 50],
+            onPageSizeChange: (pageSize) => {
+              setLimit(pageSize);
+              resetPage();
+            },
+          }}
           loading={loadingList}
           data={assignments}
           columns={[

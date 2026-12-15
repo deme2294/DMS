@@ -91,7 +91,7 @@ export default function TicketList() {
   const initialPriority = searchParams.get('priority') || '';
   const initialDept = searchParams.get('departmentId') || '';
   const base = user ? basePaths[user.role] : '/tenant/tickets';
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -453,6 +453,13 @@ export default function TicketList() {
       </div>
 
       <DataTable<Ticket>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={tickets}
         columns={[

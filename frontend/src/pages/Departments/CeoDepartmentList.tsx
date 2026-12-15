@@ -20,7 +20,7 @@ export default function CeoDepartmentList() {
   const navigate = useNavigate();
   const { can } = usePermission();
   const { showSuccess, showError } = useAlert();
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [departments, setDepartments] = useState<Department[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -139,6 +139,13 @@ export default function CeoDepartmentList() {
       </div>
 
       <DataTable<Department>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={departments}
         columns={[

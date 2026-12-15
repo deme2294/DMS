@@ -44,7 +44,7 @@ export default function TenantList() {
   const navigate = useNavigate();
   const { can } = usePermission();
   const { showSuccess, showError } = useAlert();
-  const { page, limit, setPage, resetPage } = usePagination(1, 10);
+  const { page, limit, setPage, setLimit, resetPage } = usePagination(1, 10);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -378,6 +378,13 @@ export default function TenantList() {
 
       {/* Main Table */}
       <DataTable<Tenant>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={tenants}
         columns={[

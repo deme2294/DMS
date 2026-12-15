@@ -40,6 +40,7 @@ export function FontScaleProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(scale.toFixed(2))));
     document.documentElement.style.setProperty('--font-scale', String(clamped));
+    document.documentElement.style.fontSize = `${clamped * 100}%`;
     try {
       localStorage.setItem(STORAGE_KEY, String(clamped));
     } catch {

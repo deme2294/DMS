@@ -38,7 +38,7 @@ export default function CeoUserList() {
   const { user: currentUser } = useAuth();
   const { can } = usePermission();
   const { showSuccess, showError } = useAlert();
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [users, setUsers] = useState<User[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -262,6 +262,13 @@ export default function CeoUserList() {
       )}
 
       <DataTable<User>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={users}
         columns={[

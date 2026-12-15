@@ -16,7 +16,7 @@ import styles from './CeoKnowledge.module.css';
 export default function CeoKnowledgeList() {
   const { user } = useAuth();
   const role = user?.role;
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
 
   const [articles, setArticles] = useState<Article[]>([]);
   const [totalPages, setTotalPages] = useState(1);
@@ -131,6 +131,13 @@ export default function CeoKnowledgeList() {
       </div>
 
       <DataTable<Article>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={articles}
         columns={[

@@ -67,7 +67,7 @@ export default function KnowledgeList() {
     ? '/tenant/knowledge'
     : '/admin/knowledge';
 
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
 
   const [articles, setArticles] = useState<Article[]>([]);
   const [totalPages, setTotalPages] = useState(1);
@@ -1051,6 +1051,13 @@ export default function KnowledgeList() {
 
       {/* ── Articles Data Table ── */}
       <DataTable<Article>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={articles}
         columns={[

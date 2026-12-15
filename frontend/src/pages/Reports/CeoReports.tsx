@@ -665,6 +665,7 @@ export default function CeoReports() {
         </div>
 
         <DataTable<{ id: string; name: string; totalTickets: number; openTickets: number; inProgressTickets: number; resolvedTickets: number; closedTickets: number; avgResolutionTime: number; resolutionRate: number }>
+          clientPagination={{ id: 'ceo-report-department-rows-per-page' }}
           loading={loading}
           data={(departmentReport?.departmentPerformance ?? []).map((r) => {
             const tot = Number(r.totalTickets || 0);
@@ -757,6 +758,7 @@ export default function CeoReports() {
         </div>
 
         <DataTable<{ id: string; name: string; ticketCount: number; inProgressCount: number; resolvedCount: number; resolutionRate: number; avgRating?: number }>
+          clientPagination={{ id: 'ceo-report-tenant-rows-per-page' }}
           loading={loading}
           data={(staffReport?.staffPerformance ?? []).map((r) => {
             const tot = Number(r.ticketCount || 0);
@@ -849,6 +851,7 @@ export default function CeoReports() {
         </div>
 
         <DataTable<{ id: string; organizationName: string; ticketCount: number; userCount: number }>
+          clientPagination={{ id: 'ceo-report-organization-rows-per-page' }}
           loading={loading}
           data={tenantReport?.tenantActivity ?? []}
           emptyMessage="No tenant activity records available"

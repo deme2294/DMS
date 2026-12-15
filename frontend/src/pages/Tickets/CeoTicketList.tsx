@@ -37,7 +37,7 @@ const basePaths: Record<string, string> = {
 export default function CeoTicketList() {
   const { user } = useAuth();
   const base = user ? basePaths[user.role] || '/ceo/tickets' : '/ceo/tickets';
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -151,6 +151,13 @@ export default function CeoTicketList() {
       </div>
 
       <DataTable<Ticket>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={tickets}
         columns={[

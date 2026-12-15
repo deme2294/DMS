@@ -594,7 +594,19 @@ export default function CeoNoticesList() {
         </select>
       </div>
 
-      <DataTable<Notice> loading={loading} data={notices} columns={columns} />
+      <DataTable<Notice>
+        loading={loading}
+        data={notices}
+        columns={columns}
+        pagination={{
+          id: 'ceo-notices-rows-per-page',
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
+      />
 
       <div className={styles.paginationBar}>
         <div className={styles.paginationLeft}>
@@ -609,23 +621,6 @@ export default function CeoNoticesList() {
             </strong>{' '}
             of <strong className={styles.paginationHighlight}>{totalItems}</strong> notices
           </span>
-          <div className={styles.pageSizeWrapper}>
-            <label htmlFor="ceoNoticesPageSize" className={styles.pageSizeLabel}>Rows per page:</label>
-            <select
-              id="ceoNoticesPageSize"
-              className={styles.pageSizeSelect}
-              value={limit}
-              onChange={(e) => {
-                setLimit(Number(e.target.value));
-                resetPage();
-              }}
-            >
-              <option value={5}>5</option>
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-            </select>
-          </div>
         </div>
 
         <div className={styles.paginationControls}>

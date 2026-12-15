@@ -35,7 +35,7 @@ import { usePagination } from '../../hooks/usePagination';
 import styles from './CeoAudit.module.css';
 
 export default function CeoAudit() {
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -744,6 +744,13 @@ export default function CeoAudit() {
       {/* Table */}
       <div className={styles.tableCard}>
         <DataTable<AuditLog>
+          pagination={{
+            pageSize: limit,
+            onPageSizeChange: (pageSize) => {
+              setLimit(pageSize);
+              resetPage();
+            },
+          }}
           loading={loading}
           data={logs}
           emptyMessage="No matching audit records found."

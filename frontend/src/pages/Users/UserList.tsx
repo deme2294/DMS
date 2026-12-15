@@ -48,7 +48,7 @@ export default function UserList() {
   const { user: currentUser } = useAuth();
   const { can } = usePermission();
   const { showSuccess, showError } = useAlert();
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [users, setUsers] = useState<User[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -552,6 +552,13 @@ export default function UserList() {
 
       {/* ── Enterprise Users Table ── */}
       <DataTable<User>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={users}
         emptyTitle="No Users Found"

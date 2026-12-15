@@ -44,7 +44,7 @@ export default function FeedbackList() {
   const base = basePaths[role] || '/admin/feedback';
   const backTo = dashboardPaths[role] || '/admin/dashboard';
 
-  const { page, limit, setPage, resetPage } = usePagination();
+  const { page, limit, setPage, setLimit, resetPage } = usePagination();
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -301,6 +301,13 @@ export default function FeedbackList() {
       </div>
 
       <DataTable<Feedback>
+        pagination={{
+          pageSize: limit,
+          onPageSizeChange: (pageSize) => {
+            setLimit(pageSize);
+            resetPage();
+          },
+        }}
         loading={loading}
         data={feedbacks}
         columns={

@@ -102,7 +102,7 @@
 }
 
 .kpiLabel {
-  font-size: 0.86rem;
+  font-size: var(--font-form, 0.9375rem);
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
@@ -142,7 +142,7 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: var(--font-metadata, 0.8125rem);
   font-weight: 700;
 }
 
@@ -165,9 +165,9 @@
 }
 
 .kpiFooter {
-  font-size: 0.8rem;
+  font-size: var(--font-helper, 0.875rem);
   color: #64748b;
-  line-height: 1.4;
+  line-height: var(--line-height-relaxed, 1.65);
 }
 
 .kpiProgressBar {
@@ -212,7 +212,7 @@
 
 .sectionTitle {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--font-subsection-title, 1.25rem);
   font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.01em;
@@ -220,7 +220,7 @@
 
 .sectionSubtitle {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: var(--font-description, 1rem);
   color: #64748b;
 }
 
@@ -332,7 +332,7 @@
 }
 
 .statusCardPercent {
-  font-size: 0.75rem;
+  font-size: var(--font-metadata, 0.8125rem);
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 9999px;
@@ -350,16 +350,16 @@
 }
 
 .statusCardLabel {
-  font-size: 0.9rem;
+  font-size: var(--font-form, 0.9375rem);
   font-weight: 600;
   color: #1e293b;
   margin-bottom: 4px;
 }
 
 .statusCardDesc {
-  font-size: 0.77rem;
+  font-size: var(--font-helper, 0.875rem);
   color: #64748b;
-  line-height: 1.35;
+  line-height: var(--line-height-relaxed, 1.65);
 }
 
 /* ── Adaptive Dashboard Layout (Full Width Default vs Split View) ────────── */
@@ -434,7 +434,7 @@
   border: none;
   background: transparent;
   color: #64748b;
-  font-size: 0.78rem;
+  font-size: var(--font-button, 0.9375rem);
   font-weight: 600;
   border-radius: 7px;
   cursor: pointer;
@@ -486,7 +486,7 @@
 .countPill {
   display: inline-flex;
   align-items: center;
-  font-size: 0.72rem;
+  font-size: var(--font-metadata, 0.8125rem);
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 9999px;
@@ -501,7 +501,7 @@
   gap: 6px;
   padding: 3px 9px;
   border-radius: 9999px;
-  font-size: 0.72rem;
+  font-size: var(--font-metadata, 0.8125rem);
   font-weight: 700;
   background: #ecfdf5;
   border: 1px solid #a7f3d0;
@@ -534,7 +534,7 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.68rem;
+  font-size: var(--font-metadata, 0.8125rem);
   font-weight: 600;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -581,7 +581,7 @@
 }
 
 .scoreSymbol {
-  font-size: 0.72rem;
+  font-size: var(--font-helper, 0.875rem);
   font-weight: 600;
   opacity: 0.9;
 }
@@ -599,9 +599,9 @@
 }
 
 .scoreDesc {
-  font-size: 0.82rem;
+  font-size: var(--font-description, 1rem);
   color: #64748b;
-  line-height: 1.4;
+  line-height: var(--line-height-relaxed, 1.65);
 }
 
 .sentimentBarContainer {
@@ -710,7 +710,7 @@
 }
 
 .feedbackTileTitle {
-  font-size: 0.85rem;
+  font-size: var(--font-form, 0.9375rem);
   font-weight: 700;
 }
 
@@ -736,7 +736,7 @@
 }
 
 .feedbackTileSub {
-  font-size: 0.75rem;
+  font-size: var(--font-helper, 0.875rem);
   color: #64748b;
 }
 
@@ -744,7 +744,7 @@
   margin-top: 8px;
   padding-top: 6px;
   border-top: 1px dashed rgba(0, 0, 0, 0.08);
-  font-size: 0.72rem;
+  font-size: var(--font-helper, 0.875rem);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -785,7 +785,7 @@
 
 .feedbackArticlesTitle {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--font-card-title, 1.125rem);
   font-weight: 800;
   color: #0f172a;
   display: flex;
@@ -795,7 +795,7 @@
 }
 
 .feedbackArticlesCountBadge {
-  font-size: 0.72rem;
+  font-size: var(--font-metadata, 0.8125rem);
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 9999px;
@@ -809,9 +809,9 @@
 
 .feedbackArticlesSubtitle {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--font-description, 1rem);
   color: #64748b;
-  line-height: 1.45;
+  line-height: var(--line-height-relaxed, 1.65);
 }
 
 .feedbackFilterBar {
@@ -832,7 +832,7 @@
 }
 
 .feedbackFilterTab {
-  font-size: 0.78rem;
+  font-size: var(--font-button, 0.9375rem);
   font-weight: 600;
   padding: 6px 12px;
   border-radius: 8px;
