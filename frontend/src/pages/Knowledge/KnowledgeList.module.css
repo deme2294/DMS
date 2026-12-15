@@ -1840,3 +1840,60 @@
   color: #86efac;
   border-color: rgba(34, 197, 94, 0.35);
 }
+
+
+/* ── Distinct Semantic Colors for Knowledge Base Filter Tab Buttons ────── */
+[class*="tabBar"] button:nth-child(1),
+[class*="filterBar"] button:nth-child(1) {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+[class*="tabBar"] button:nth-child(2),
+[class*="filterBar"] button:nth-child(2) {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+[class*="tabBar"] button:nth-child(3),
+[class*="filterBar"] button:nth-child(3) {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+}
+[class*="tabBar"] button:nth-child(4),
+[class*="filterBar"] button:nth-child(4) {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+[class*="tabBar"] button:nth-child(5),
+[class*="filterBar"] button:nth-child(5) {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+  color: #0f766e;
+}
+[class*="tabBar"] button:nth-child(6),
+[class*="filterBar"] button:nth-child(6) {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+[class*="tabBar"] button:nth-child(7),
+[class*="filterBar"] button:nth-child(7) {
+  border-color: #ddd6fe;
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+[class*="tabBar"] button:nth-child(8),
+[class*="filterBar"] button:nth-child(8) {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+[class*="tabBar"] button:nth-child(9),
+[class*="filterBar"] button:nth-child(9) {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+}

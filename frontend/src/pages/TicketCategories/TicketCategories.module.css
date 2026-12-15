@@ -1,9 +1,26 @@
 .page {
+  --font-body: 15px;
+  --font-page-title: 28px;
+  --font-section-title: 22px;
+  --font-subsection-title: 18px;
+  --font-card-title: 18px;
+  --font-description: 14px;
+  --font-navigation: 15px;
+  --font-button: 15px;
+  --font-form: 15px;
+  --font-table: 14px;
+  --font-metadata: 13px;
+  --font-minimum: 13px;
+  font-size: 15px;
   padding: 24px;
   max-width: 1400px;
   margin: 0 auto;
   min-height: 100vh;
   width: 100%;
+}
+
+.page > :global([class*="wrapper"]) :global([class*="description"]) {
+  font-size: 15px !important;
 }
 
 .toast {
@@ -230,14 +247,19 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 24px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  gap: 14px;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
 }
 
 :global([data-theme="dark"]) .toolbar {
-  border-bottom-color: #252e3e;
+  border-color: #252e3e;
+  background: #111827;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
 }
 
 .toolbarLeft {
@@ -332,7 +354,9 @@
   left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 1.05rem;
+  width: 18px;
+  height: 18px;
+  color: #64748b;
   pointer-events: none;
   z-index: 2;
   display: flex;
@@ -389,6 +413,12 @@
   padding: 2px 4px;
   border-radius: 4px;
   transition: color 0.15s, background 0.15s;
+}
+
+.clearSearchIcon {
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 
 .clearSearchBtn:hover {
@@ -472,17 +502,17 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 24px;
+  gap: 20px;
   align-items: stretch;
 }
 
 .card {
   background: #ffffff;
-  border: 1.5px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
-  padding: 22px 24px;
-  transition: box-shadow 0.15s, border-color 0.15s;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  padding: 20px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.045);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -509,8 +539,9 @@
 }
 
 .card:hover {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
-  border-color: #94a3b8;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
+  border-color: #bfdbfe;
+  transform: translateY(-2px);
 }
 
 .card.inactive {
@@ -575,7 +606,7 @@
 
 .catName {
   font-weight: 800;
-  font-size: 1.25rem;
+  font-size: 1.1rem;
   color: #0f172a;
   line-height: 1.35;
   margin: 0;

@@ -4,11 +4,24 @@
 
 /* ── Root layout: vertical flex column with main body and centered footer ── */
 .login-root {
+  --font-body: 15px;
+  --font-page-title: 42px;
+  --font-section-title: 20px;
+  --font-subsection-title: 18px;
+  --font-card-title: 18px;
+  --font-description: 14px;
+  --font-navigation: 15px;
+  --font-button: 15px;
+  --font-form: 15px;
+  --font-table: 14px;
+  --font-metadata: 13px;
+  --font-minimum: 13px;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
+  font-size: 15px;
   background: radial-gradient(ellipse 140% 100% at 50% 15%, #0f3342 0%, #0c2834 40%, #081d26 70%, #05131a 100%);
   background-color: #081d26;
   position: relative;
@@ -66,7 +79,7 @@
   flex-direction: row;
   flex: 1;
   width: 100%;
-  max-width: 1520px;
+  max-width: 1180px;
   margin: 0 auto;
   align-items: center;
   justify-content: space-between;
@@ -405,7 +418,7 @@
   z-index: 10;
   flex: 1 1 55%;
   min-width: 0;
-  max-width: 760px;
+  max-width: 640px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -413,8 +426,8 @@
 }
 
 .login-card-wrap {
-  width: min(90vw, 700px);
-  max-width: 720px;
+  width: min(90vw, 560px);
+  max-width: 560px;
   min-width: 0;
   margin: 0 auto;
 }
@@ -431,7 +444,7 @@
   -webkit-backdrop-filter: blur(32px);
   border: 1px solid rgba(45, 212, 191, 0.22);
   border-radius: 22px;
-  padding: clamp(1.5rem, 2.5vw, 2.25rem);
+  padding: clamp(1.25rem, 1.8vw, 1.5rem);
   box-shadow:
     0 0 0 1px rgba(13, 148, 136, 0.22),
     0 24px 60px rgba(0, 0, 0, 0.65),
@@ -465,7 +478,7 @@
 .login-card-top,
 .login-card-header {
   text-align: center;
-  margin-bottom: 0.95rem;
+  margin-bottom: 0.8rem;
   background: transparent !important;
   background-color: transparent !important;
   border: none !important;
@@ -476,8 +489,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 13px;
   background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
   border: 1px solid rgba(255, 255, 255, 0.3);
@@ -486,7 +499,7 @@
 }
 
 .login-card-title {
-  font-size: 1.4rem;
+  font-size: 1.15rem;
   font-weight: 800;
   color: #ffffff !important;
   letter-spacing: -0.01em;
@@ -553,7 +566,7 @@
 
 .login-input {
   width: 100%;
-  padding: 13px 18px !important;
+  padding: 9px 16px !important;
   background-color: #EFF8FB !important;
   background: #EFF8FB !important;
   border: 1.5px solid rgba(45, 212, 191, 0.35);
@@ -561,7 +574,8 @@
   color: #0f172a !important;
   font-size: 1.02rem !important;
   font-weight: 500;
-  min-height: 50px;
+  min-height: 44px;
+  line-height: 1.2;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
   box-sizing: border-box;
@@ -699,6 +713,13 @@ input[type="password"].login-input::-ms-clear {
   transform: translateY(-1.5px);
 }
 
+.login-submit-btn:focus-visible,
+.login-eye-btn:focus-visible,
+.login-demo-btn:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 3px;
+}
+
 .login-submit-btn:active:not(:disabled) {
   transform: scale(0.98);
 }
@@ -730,7 +751,7 @@ input[type="password"].login-input::-ms-clear {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0.95rem 0 0.75rem;
+  margin: 0.7rem 0 0.55rem;
 }
 
 .login-divider-line {
@@ -772,7 +793,7 @@ input[type="password"].login-input::-ms-clear {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 8px 6px 7px;
+  padding: 6px 6px 5px;
   border-radius: 10px;
   background: rgba(15, 23, 42, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -914,7 +935,7 @@ input[type="password"].login-input::-ms-clear {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 0.75rem;
+  margin-top: 0.55rem;
   padding: 8px 14px;
   background: rgba(8, 25, 33, 0.45) !important;
   border-radius: 10px;
@@ -1092,7 +1113,7 @@ input[type="password"].login-input::-ms-clear {
   }
 
   .login-card-top {
-    margin-bottom: 0.9rem;
+    margin-bottom: 0.65rem;
   }
 
   .login-form {
@@ -1146,14 +1167,14 @@ input[type="password"].login-input::-ms-clear {
   .login-right {
     flex: none;
     width: 100%;
-    max-width: 700px;
+    max-width: 620px;
     margin: 0 auto;
     padding: 0;
   }
 
   .login-card-wrap {
-    width: min(92vw, 680px);
-    max-width: 680px;
+    width: min(92vw, 600px);
+    max-width: 600px;
     margin: 0 auto;
   }
 
@@ -1170,6 +1191,16 @@ input[type="password"].login-input::-ms-clear {
   .login-body {
     padding: 1.25rem 0.9rem 0.75rem;
     gap: 1.35rem;
+  }
+
+  .login-left {
+    display: none;
+  }
+
+  .login-mobile-brand {
+    display: block !important;
+    text-align: center;
+    margin-bottom: 1rem;
   }
 
   .login-brand-row {

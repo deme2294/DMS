@@ -134,10 +134,10 @@ export default function Login() {
       setIdentifier(queryUser);
       setTimeout(() => {
         const pwdInput = document.getElementById('password') as HTMLInputElement | null;
-        pwdInput?.focus();
+        pwdInput?.focus({ preventScroll: true });
       }, 50);
     } else {
-      identifierRef.current?.focus();
+      identifierRef.current?.focus({ preventScroll: true });
     }
   }, [location.search]);
 

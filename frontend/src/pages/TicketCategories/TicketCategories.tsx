@@ -7,6 +7,7 @@ import {
     PencilSquareIcon,
     PlusIcon,
     XMarkIcon,
+    MagnifyingGlassIcon,
     BuildingOffice2Icon,
     ArrowsRightLeftIcon,
     ClockIcon,
@@ -581,7 +582,9 @@ export default function TicketCategories() {
                     </div>
 
                     <div className={styles.searchWrapper}>
-                        <span className={styles.searchIcon} aria-hidden="true">🔍</span>
+                        <span className={styles.searchIcon} aria-hidden="true">
+                            <MagnifyingGlassIcon />
+                        </span>
                         <input
                             type="text"
                             placeholder="Search categories…"
@@ -596,7 +599,7 @@ export default function TicketCategories() {
                                 onClick={() => { setSearchQuery(''); setCatPage(1); }}
                                 title="Clear search"
                             >
-                                ✕
+                                <XMarkIcon className={styles.clearSearchIcon} />
                             </button>
                         )}
                     </div>

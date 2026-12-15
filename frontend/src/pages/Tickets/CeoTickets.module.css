@@ -6678,3 +6678,14 @@
 :global([data-theme="dark"]) .opLevelStepTime {
   color: #64748b;
 }
+
+
+/* ── Prevent Clipping on Merged Duplicate Ticket Banner & Snapshot Box ─── */
+[class*="merge"],
+[class*="Merge"],
+[class*="banner"],
+[class*="Banner"] {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}

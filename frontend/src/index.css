@@ -4391,3 +4391,17 @@ button,
     gap: 12px;
   }
 }
+
+
+/* ── Compact Mobile Header & Banner Spacing (No Large Empty Gaps) ──────── */
+@media (max-width: 768px) {
+  [class*="header"],
+  [class*="Header"],
+  [class*="banner"],
+  [class*="Banner"] {
+    min-height: 0 !important;
+    height: auto !important;
+    gap: 12px !important;
+    justify-content: flex-start !important;
+  }
+}
