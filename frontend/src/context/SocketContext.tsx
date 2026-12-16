@@ -44,7 +44,7 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
     const newSocket = io(socketUrl, {
       path: '/socket.io/',
       auth: { token },
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       reconnection: true,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 10000,

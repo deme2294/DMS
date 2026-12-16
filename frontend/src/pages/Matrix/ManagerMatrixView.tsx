@@ -108,7 +108,7 @@ export default function ManagerMatrixView() {
                   grid.users.map((user) => (
                     <tr key={user.id}>
                       <td>
-                        <div className={styles.userCell}>
+                        <div className={`${styles.userCell} ${styles.managerUserCell}`}>
                           <strong>{user.firstName} {user.lastName}</strong>
                           <span>{user.role} &bull; {user.email || user.username}</span>
                         </div>
@@ -158,65 +158,70 @@ export default function ManagerMatrixView() {
           />
         </div>
 
-        <DataTable<MatrixAssignment>
-          pagination={{
-            pageSize: limit,
-            options: [5, 10, 15, 20, 50],
-            onPageSizeChange: (pageSize) => {
-              setLimit(pageSize);
-              resetPage();
-            },
-          }}
-          loading={loadingList}
-          data={assignments}
-          columns={[
-            {
-              key: 'user',
-              label: 'User',
-              render: (row) => (
-                <div className={styles.userCell}>
-                  <strong>{row.firstName} {row.lastName}</strong>
-                  <span>@{row.username} &bull; {row.email}</span>
-                </div>
-              ),
-            },
-            {
-              key: 'department',
-              label: 'Department',
-              render: (row) => `${row.departmentName} (${row.departmentCode})`,
-            },
-            {
-              key: 'userRole',
-              label: 'Role',
-              render: (row) => (
-                <span style={{ textTransform: 'capitalize', fontWeight: 500 }}>
-                  {row.userRole}
-                </span>
-              ),
-            },
-            {
-              key: 'assignedAt',
-              label: 'Assigned Date',
-              render: (row) =>
-                row.assignedAt
-                  ? new Date(row.assignedAt).toLocaleDateString(undefined, {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric',
-                    })
-                  : '—',
-            },
-            {
-              key: 'status',
-              label: 'Coverage Status',
-              render: () => (
-                <span className={styles.statusPill}>
-                  ✓ Active Member
-                </span>
-              ),
-            },
-          ]}
-        />
+        <div className={styles.rosterTableWrap}>
+          <div className={styles.mobileScrollHint}>
+            <span>↔ Swipe the roster horizontally to view all details</span>
+          </div>
+          <DataTable<MatrixAssignment>
+            pagination={{
+              pageSize: limit,
+              options: [5, 10, 15, 20, 50],
+              onPageSizeChange: (pageSize) => {
+                setLimit(pageSize);
+                resetPage();
+              },
+            }}
+            loading={loadingList}
+            data={assignments}
+            columns={[
+              {
+                key: 'user',
+                label: 'User',
+                render: (row) => (
+                  <div className={`${styles.userCell} ${styles.managerUserCell}`}>
+                    <strong>{row.firstName} {row.lastName}</strong>
+                    <span>@{row.username} &bull; {row.email}</span>
+                  </div>
+                ),
+              },
+              {
+                key: 'department',
+                label: 'Department',
+                render: (row) => `${row.departmentName} (${row.departmentCode})`,
+              },
+              {
+                key: 'userRole',
+                label: 'Role',
+                render: (row) => (
+                  <span style={{ textTransform: 'capitalize', fontWeight: 500 }}>
+                    {row.userRole}
+                  </span>
+                ),
+              },
+              {
+                key: 'assignedAt',
+                label: 'Assigned Date',
+                render: (row) =>
+                  row.assignedAt
+                    ? new Date(row.assignedAt).toLocaleDateString(undefined, {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })
+                    : '—',
+              },
+              {
+                key: 'status',
+                label: 'Coverage Status',
+                render: () => (
+                  <span className={styles.statusPill}>
+                    ✓ Active Member
+                  </span>
+                ),
+              },
+            ]}
+          />
+        </div>
 
         <div className={styles.pagination}>
           <button disabled={page <= 1} onClick={() => setPage(page - 1)}>

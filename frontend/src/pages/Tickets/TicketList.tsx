@@ -8,7 +8,7 @@ import ContactModal, { ContactTarget } from '../../components/ContactModal/Conta
 import DuplicateDetectionModal from '../../components/DuplicateTickets/DuplicateDetectionModal';
 import { canNotifyTenant } from '../../utils/permissionUtils';
 import {
-  fetchTickets, deleteTicket, assignDepartment, assignStaff,
+  fetchTickets, fetchTicketFilterCategories, deleteTicket, assignDepartment, assignStaff,
 } from '../../api/ticketApi';
 import { fetchTicketStats, type TicketStatistics } from '../../api/dashboardApi';
 import { fetchActiveDepartments } from '../../api/departmentApi';
@@ -83,6 +83,7 @@ const STAT_CARDS: { key: keyof TicketStatistics; label: string; cls: string; ico
 
 export default function TicketList() {
   const { user } = useAuth();
+  const canFilterByDepartment = user?.role === 'admin' || user?.role === 'ceo';
   const navigate = useNavigate();
   const { showSuccess, showError } = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -114,6 +115,17 @@ export default function TicketList() {
   const [assignTicket, setAssignTicket] = useState<Ticket | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Ticket | null>(null);
   const [deletingTicket, setDeletingTicket] = useState(false);
+
+  const loadCategoryOptions = useCallback(async () => {
+    if (user?.role === 'manager' || user?.role === 'staff') {
+      const res = await fetchTicketFilterCategories();
+      setCategories(res.data.data.map((name) => ({ id: name, name })));
+      return;
+    }
+
+    const res = await fetchCategories();
+    setCategories(res.data.data.map((category) => ({ id: category.id, name: category.name })));
+  }, [user?.role]);
   const [contactTarget, setContactTarget] = useState<ContactTarget | null>(null);
   const [contactSubject, setContactSubject] = useState('');
   const [stats, setStats] = useState<TicketStatistics | null>(null);
@@ -166,13 +178,23 @@ export default function TicketList() {
   const loadTickets = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchTickets({ search, status, priority, category, departmentId, assignedTo, tenantId: tenantIdFilter || undefined, page, limit });
+      const res = await fetchTickets({
+        search,
+        status,
+        priority,
+        category,
+        departmentId: canFilterByDepartment ? departmentId : undefined,
+        assignedTo,
+        tenantId: tenantIdFilter || undefined,
+        page,
+        limit,
+      });
       setTickets(res.data.data);
       setTotalPages(res.data.pagination.totalPages);
     } finally {
       setLoading(false);
     }
-  }, [search, status, priority, category, departmentId, assignedTo, tenantIdFilter, page, limit]);
+  }, [search, status, priority, category, departmentId, canFilterByDepartment, assignedTo, tenantIdFilter, page, limit]);
 
   useEffect(() => {
     const s = searchParams.get('status');
@@ -180,8 +202,8 @@ export default function TicketList() {
     const d = searchParams.get('departmentId');
     if (s !== null && s !== status) setStatus(s);
     if (p !== null && p !== priority) setPriority(p);
-    if (d !== null && d !== departmentId) setDepartmentId(d);
-  }, [searchParams]);
+    if (canFilterByDepartment && d !== null && d !== departmentId) setDepartmentId(d);
+  }, [searchParams, canFilterByDepartment]);
 
   useEffect(() => { loadTickets(); }, [loadTickets]);
 
@@ -202,14 +224,15 @@ export default function TicketList() {
 
   useEffect(() => {
     if (deptModal) fetchActiveDepartments().then((res) => setDepartments(res.data.data));
-    if (staffModal || deptModal) fetchCategories().then((res) => setCategories(res.data.data.map((c: any) => ({ id: c.id, name: c.name }))));
-  }, [deptModal, staffModal]);
+  }, [deptModal]);
 
   useEffect(() => {
     if (!user) return;
     fetchActiveDepartments().then((res) => setDepartments(res.data.data)).catch(() => { });
-    fetchCategories().then((res) => setCategories(res.data.data.map((c: any) => ({ id: c.id, name: c.name })))).catch(() => { });
-  }, [user]);
+    loadCategoryOptions().catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Failed to load ticket categories.');
+    });
+  }, [user, loadCategoryOptions]);
 
   useEffect(() => {
     if (!staffModal || !assignTicket?.departmentId) return;
@@ -300,7 +323,7 @@ export default function TicketList() {
     resetPage();
   };
 
-  const hasActiveFilters = Boolean(search || status || priority || category || departmentId || activeFilter);
+  const hasActiveFilters = Boolean(search || status || priority || category || (canFilterByDepartment && departmentId) || activeFilter);
   const resetAllFilters = () => {
     setSearch('');
     setStatus('');
@@ -399,7 +422,7 @@ export default function TicketList() {
             {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
           </select>
 
-          {user?.role !== 'tenant' && (
+          {canFilterByDepartment && (
             <select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); resetPage(); }}>
               <option value="">All Departments</option>
               {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}

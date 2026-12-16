@@ -7616,7 +7616,7 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 960px) {
   .mobileSidebarBackdrop {
     display: block;
   }
@@ -7624,6 +7624,7 @@
     display: inline-flex !important;
   }
   .chatSidebar {
+    display: flex !important;
     position: absolute;
     top: 0;
     bottom: 0;
@@ -7636,6 +7637,24 @@
   }
   .sidebarOpenMobile {
     transform: translateX(0) !important;
+  }
+  .chatMainContainerNoSelection .chatSidebar {
+    position: relative;
+    inset: auto;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100%;
+    height: 100%;
+    flex: 1 1 auto;
+    transform: none !important;
+    box-shadow: none;
+  }
+  .chatMainContainerNoSelection .mobileSidebarBackdrop,
+  .chatMainContainerNoSelection .mobileSidebarCloseBtn {
+    display: none !important;
+  }
+  .chatMainContainerNoSelection .chatConversationArea {
+    display: none !important;
   }
   .messageRow {
     max-width: 96% !important;
@@ -7796,11 +7815,27 @@
 @media (max-width: 640px) {
   /* Mobile Header */
   .chatHeader {
-    height: 52px !important;
-    min-height: 52px !important;
-    max-height: 52px !important;
-    padding: 0 10px !important;
-    gap: 6px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 8px 10px !important;
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+  }
+  .chatHeaderLeft,
+  .chatHeaderRight {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .chatHeaderLeft {
+    flex: 1 1 100%;
+  }
+  .chatHeaderRight {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .roomAvatar {
     width: 32px !important;

@@ -44,6 +44,7 @@ Returns list of active ticket categories.
 * **Query Parameters:**
   * `status` (*optional*): `active` (default), `inactive`, or `all` (only allowed for `admin`/`manager`/`ceo`).
   * `departmentId` (*optional*): Filter categories bound to a specific department.
+  * `forTickets` (*optional*): Set to `true` for an authenticated `manager` or `staff` user to return active, approved categories that are global (have no assigned department) or whose `departmentId` matches one of their department(s).
 * **Headers:** `Authorization: Bearer <token>` (*optional*).
 
 #### Success Response (`HTTP 200 OK`):

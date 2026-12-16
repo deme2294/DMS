@@ -462,9 +462,9 @@ export const deleteNotification = async (req, res, next) => {
   }
 };
 
-export const getCategories = async (_req, res, next) => {
+export const getCategories = async (req, res, next) => {
   try {
-    const data = await ticketService.getCategories();
+    const data = await ticketService.getCategories(req.user);
     res.status(HTTP.OK).json({ success: true, data });
   } catch (err) {
     next(err);

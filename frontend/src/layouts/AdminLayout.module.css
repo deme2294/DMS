@@ -104,9 +104,9 @@
 }
 
 .rolePillAdmin {
-  background: rgba(37, 99, 235, 0.1);
-  border: 1px solid rgba(37, 99, 235, 0.25);
-  color: #2563eb;
+  background: rgba(8, 125, 147, 0.1);
+  border: 1px solid rgba(8, 125, 147, 0.25);
+  color: var(--brand-teal);
 }
 
 .rolePillManager {
@@ -128,9 +128,9 @@
 }
 
 :global([data-theme="dark"]) .rolePillAdmin {
-  background: rgba(59, 130, 246, 0.16);
-  border-color: rgba(59, 130, 246, 0.35);
-  color: #60a5fa;
+  background: rgba(119, 203, 198, 0.12);
+  border-color: rgba(119, 203, 198, 0.28);
+  color: var(--brand-aqua);
 }
 
 :global([data-theme="dark"]) .rolePillManager {
@@ -176,7 +176,7 @@
   }
 
   .mobileBrandAccent {
-    color: #2563eb;
+    color: var(--brand-teal);
     font-weight: 900;
   }
 
@@ -229,7 +229,7 @@
 }
 
 :global([data-theme="dark"]) .mobileBrandAccent {
-  color: #60a5fa;
+  color: var(--brand-aqua);
 }
 
 :global([data-theme="dark"]) .topBarSubRow {
@@ -269,7 +269,7 @@
 }
 
 .systemHeaderAccent {
-  color: #2563eb;
+  color: var(--brand-teal);
   font-weight: 900;
 }
 
@@ -318,9 +318,9 @@
 }
 
 .hamburgerBtn:hover {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #1d4ed8;
+  background: var(--section-surface-teal);
+  border-color: var(--brand-teal);
+  color: var(--brand-teal-dark);
 }
 
 .hamburgerBtn:active {
@@ -353,9 +353,9 @@
 }
 
 .backBtn:hover {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #1d4ed8;
+  background: var(--section-surface-teal);
+  border-color: var(--brand-teal);
+  color: var(--brand-teal-dark);
 }
 
 .backBtn:active {
@@ -373,8 +373,8 @@
 
 :global([data-theme="dark"]) .hamburgerBtn:hover,
 :global([data-theme="dark"]) .backBtn:hover {
-  background: #26334a;
-  border-color: #60a5fa;
+  background: var(--section-surface-teal);
+  border-color: var(--brand-aqua);
   color: #ffffff;
 }
 
@@ -539,6 +539,14 @@
     padding: 16px 12px;
     padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
+
+  .contentChat {
+    height: calc(100vh - 56px) !important;
+    height: calc(100dvh - 56px) !important;
+    max-height: calc(100vh - 56px) !important;
+    max-height: calc(100dvh - 56px) !important;
+    padding: 8px 10px !important;
+  }
 }
 
 @media (max-width: 480px) {
@@ -572,6 +580,14 @@
     padding: 12px 8px;
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
+
+  .contentChat {
+    height: calc(100vh - 52px) !important;
+    height: calc(100dvh - 52px) !important;
+    max-height: calc(100vh - 52px) !important;
+    max-height: calc(100dvh - 52px) !important;
+    padding: 6px !important;
+  }
 }
 
 @media (max-width: 360px) {
@@ -587,6 +603,14 @@
 
   .content {
     padding: 10px 6px;
+  }
+
+  .contentChat {
+    height: calc(100vh - 48px) !important;
+    height: calc(100dvh - 48px) !important;
+    max-height: calc(100vh - 48px) !important;
+    max-height: calc(100dvh - 48px) !important;
+    padding: 4px !important;
   }
 }
 

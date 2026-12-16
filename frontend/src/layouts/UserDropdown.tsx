@@ -64,6 +64,7 @@ export default function UserDropdown() {
         type="button"
         className={`${styles.trigger} ${open ? styles.triggerActive : ''}`}
         onClick={() => setOpen((v) => !v)}
+        aria-label="Open account and appearance preferences"
         aria-expanded={open}
         aria-haspopup="true"
       >

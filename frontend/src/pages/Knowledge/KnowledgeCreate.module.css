@@ -200,7 +200,7 @@
   .formGroup textarea,
   .formGroup select {
     padding: 11px 12px;
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   .formActions button {

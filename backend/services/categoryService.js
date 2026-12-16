@@ -1,4 +1,5 @@
 import * as categoryRepo from '../repository/categoryRepository.js';
+import * as ticketRepo from '../repository/ticketRepository.js';
 import * as auditService from './auditService.js';
 import pool from '../config/db.js';
 
@@ -15,6 +16,20 @@ export const listCategories = async (options = {}) => {
     return categoryRepo.findAll({ includeInactive: options, status: options ? 'all' : 'active' });
   }
   return categoryRepo.findAll(options);
+};
+
+export const listCategoriesForTicketFilter = async (user, departmentIds) => {
+  let scopedDepartmentIds = departmentIds;
+  if (!Array.isArray(scopedDepartmentIds)) {
+    if (user.role === 'manager') {
+      scopedDepartmentIds = await ticketRepo.getManagerDepartmentIds(user.id);
+    } else if (user.role === 'staff') {
+      scopedDepartmentIds = await ticketRepo.getUserDepartmentIds(user.id);
+    } else {
+      scopedDepartmentIds = [];
+    }
+  }
+  return categoryRepo.findAll({ status: 'active', departmentIds: scopedDepartmentIds });
 };
 
 export const getCategory = async (id) => {

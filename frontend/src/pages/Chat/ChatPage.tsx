@@ -1609,7 +1609,7 @@ export default function ChatPage() {
       <div
         className={`${styles.chatMainContainer} ${
           isWholePageMode ? styles.chatMainContainerWholePage : ''
-        }`}
+        } ${!selectedRoom ? styles.chatMainContainerNoSelection : ''}`}
       >
         {/* Mobile Backdrop when sidebar drawer is open */}
         {mobileSidebarOpen && (

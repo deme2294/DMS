@@ -1282,7 +1282,7 @@ export default function CeoTicketDetail() {
               <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', color: '#334155' }}>
                 <span>🔒</span> Ticket Actions Locked
               </h3>
-              <p style={{ color: '#64748b', fontSize: '14px', margin: '8px 0 0' }}>
+              <p style={{ color: '#64748b', fontSize: '0.875rem', margin: '8px 0 0' }}>
                 This ticket is <strong>Closed (Inactive)</strong>. Normal ticket processing, assignment, and status modifications are disabled.
                 {(ticket.reopenStatus === 'requested' || ticket.reopen_status === 'requested') ? ' A tenant reopening request is currently pending review below.' : ''}
               </p>
@@ -1732,7 +1732,7 @@ export default function CeoTicketDetail() {
           <p>
             The ticket has been resolved by our team and verified by Admin. Waiting for the tenant to inspect the resolution, rate satisfaction, and confirm if the issue is solved.
           </p>
-          <div style={{ marginTop: '8px', fontSize: '13px', color: '#b45309', fontWeight: 600 }}>
+          <div style={{ marginTop: '8px', fontSize: '0.8125rem', color: '#b45309', fontWeight: 600 }}>
             🔒 Department assignment and status modifications are locked until the tenant responds or confirms the resolution.
           </div>
         </div>
@@ -1756,22 +1756,22 @@ export default function CeoTicketDetail() {
           {(ticket.reopenStatus === 'requested' || ticket.reopen_status === 'requested') && (
             <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '16px', marginTop: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#92400e', fontSize: '15px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#92400e', fontSize: '0.9375rem' }}>
                   <span>⏳</span> Reopening Request from Tenant (Pending Approval)
                 </div>
-                <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', background: '#fef3c7', color: '#b45309' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', background: '#fef3c7', color: '#b45309' }}>
                   Awaiting Review
                 </span>
               </div>
               <div style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '6px', padding: '12px', marginBottom: '10px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: '#9a3412', textTransform: 'uppercase', marginBottom: '4px' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#9a3412', textTransform: 'uppercase', marginBottom: '4px' }}>
                   Reason for Reopening:
                 </div>
-                <div style={{ fontSize: '14px', color: '#1c1917', lineHeight: 1.5 }}>
+                <div style={{ fontSize: '0.875rem', color: '#1c1917', lineHeight: 1.5 }}>
                   {(ticket.reopenRequestReason || ticket.reopen_request_reason || 'No details provided')}
                 </div>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '12px', color: '#78350f', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '0.75rem', color: '#78350f', marginBottom: '12px' }}>
                 {(ticket.reopenRequestedAt || ticket.reopen_requested_at) && (
                   <div>
                     <strong>Requested:</strong> {new Date(ticket.reopenRequestedAt || ticket.reopen_requested_at || '').toLocaleString()}
@@ -1810,7 +1810,7 @@ export default function CeoTicketDetail() {
           )}
 
           {(ticket.reopenStatus === 'rejected' || ticket.reopen_status === 'rejected') && (
-            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '12px', marginTop: '10px', fontSize: '13px', color: '#991b1b' }}>
+            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '12px', marginTop: '10px', fontSize: '0.8125rem', color: '#991b1b' }}>
               ℹ️ Previous reopening request was reviewed and declined. The ticket remains closed.
             </div>
           )}
@@ -2719,11 +2719,11 @@ export default function CeoTicketDetail() {
 
       {/* Decline Reopening Request Modal */}
       <Modal open={declineModal} title="Decline Reopening Request" onClose={() => setDeclineModal(false)}>
-        <p style={{ color: '#475569', fontSize: '14px', lineHeight: 1.5, margin: '0 0 16px' }}>
+        <p style={{ color: '#475569', fontSize: '0.875rem', lineHeight: 1.5, margin: '0 0 16px' }}>
           ⚠️ <strong>Declining Reopening Request:</strong> The ticket will remain Closed and Inactive. A notification will be sent to the tenant.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <label style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+          <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#334155' }}>
             Reason for Declining <span style={{ color: '#dc2626' }}>*</span>
           </label>
           <textarea
@@ -2731,7 +2731,7 @@ export default function CeoTicketDetail() {
             value={declineReason}
             onChange={(e) => setDeclineReason(e.target.value)}
             placeholder="Provide an executive explanation for declining the reopening request..."
-            style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}
+            style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.875rem' }}
           />
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
@@ -2760,7 +2760,7 @@ export default function CeoTicketDetail() {
 
       {/* Edit Attachment Note Modal */}
       <Modal open={editAttachmentModal} title="Edit Attachment Comment / Note" onClose={() => setEditAttachmentModal(false)}>
-        <p style={{ color: '#475569', fontSize: '14px', margin: '0 0 12px' }}>
+        <p style={{ color: '#475569', fontSize: '0.875rem', margin: '0 0 12px' }}>
           Update the reason or explanatory notes for: <strong>{editAttachment?.fileName || 'Attachment'}</strong>
         </p>
         <textarea
@@ -2768,7 +2768,7 @@ export default function CeoTicketDetail() {
           value={editAttachmentComment}
           onChange={(e) => setEditAttachmentComment(e.target.value)}
           placeholder="Why was this file attached? (e.g. Resolution proof, diagnostics)..."
-          style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}
+          style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.875rem' }}
         />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px' }}>
           <button type="button" className={styles.btnSecondary} onClick={() => setEditAttachmentModal(false)}>Cancel</button>

@@ -363,7 +363,7 @@ Content-Type: text/plain
 
 | Method | Endpoint Path | Title / Summary | Auth / Role | Description & Parameters |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/ticket-categories` | **List Active Categories** | Public / Any | Public catalog of ticket categories. |
+| `GET` | `/api/ticket-categories` | **List Active Categories** | Public / Any | Public catalog of ticket categories. `forTickets=true` returns active, approved categories that are global or assigned to one of the authenticated manager's/staff member's departments. |
 | `GET` | `/api/ticket-categories/requests` | **Manager Category Proposals** | Bearer (`admin`, `ceo`)| Approval queue where admins review proposals by managers. |
 | `GET` | `/api/ticket-categories/{id}` | **Get Category Details** | Public / Any | Path param: `{id}`. |
 | `POST` | `/api/ticket-categories` | **Create Category** | Bearer (`admin`, `manager`)| Body: `{ "name", "description", "departmentId", "slaPolicyId", "routingType" }`. |

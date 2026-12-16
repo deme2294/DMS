@@ -106,6 +106,7 @@ export const findAll = async ({
   priority,
   category,
   departmentId,
+  departmentIds,
   tenantId,
   assignedTo,
   createdBy,
@@ -177,6 +178,51 @@ export const findAll = async ({
   if (priority) { where += ' AND t.priority = :priority'; params.priority = priority; }
   if (category) { where += ' AND t.category = :category'; params.category = category; }
   if (departmentId) { where += ' AND t.department_id = :departmentId'; params.departmentId = departmentId; }
+  if (Array.isArray(departmentIds)) {
+    const resolvedDeptIds = [];
+    for (const id of departmentIds) {
+      if (!id) continue;
+      const resolvedId = (await resolveDepartmentId(id)) || id;
+      if (!resolvedDeptIds.some((existingId) => String(existingId) === String(resolvedId))) {
+        resolvedDeptIds.push(resolvedId);
+      }
+    }
+
+    if (resolvedDeptIds.length === 0) {
+      where += ' AND 1=0';
+    } else {
+      const departmentPlaceholders = resolvedDeptIds.map((id, index) => {
+        const key = `departmentScope${index}`;
+        params[key] = id;
+        return `:${key}`;
+      });
+      const autoDepartmentPlaceholders = resolvedDeptIds.map((id, index) => {
+        const key = `autoDepartmentScope${index}`;
+        params[key] = id;
+        return `:${key}`;
+      });
+      const currentDepartmentPlaceholders = resolvedDeptIds.map((id, index) => {
+        const key = `currentDepartmentScope${index}`;
+        params[key] = id;
+        return `:${key}`;
+      });
+      const categoryDepartmentPlaceholders = resolvedDeptIds.map((id, index) => {
+        const key = `categoryDepartmentScope${index}`;
+        params[key] = id;
+        return `:${key}`;
+      });
+      where += ` AND (
+        t.department_id IN (${departmentPlaceholders.join(',')})
+        OR t.current_department_id IN (${currentDepartmentPlaceholders.join(',')})
+        OR t.auto_department_id IN (${autoDepartmentPlaceholders.join(',')})
+        OR EXISTS (
+          SELECT 1 FROM ticket_categories tc_scope
+          WHERE tc_scope.name = t.category
+            AND tc_scope.department_id IN (${categoryDepartmentPlaceholders.join(',')})
+        )
+      )`;
+    }
+  }
   if (tenantId) { where += ' AND t.tenant_id = :tenantId'; params.tenantId = tenantId; }
   if (assignedTo) { where += ' AND t.assigned_to = :assignedTo'; params.assignedTo = assignedTo; }
   if (createdBy) { where += ' AND t.created_by = :createdBy'; params.createdBy = createdBy; }
@@ -466,19 +512,14 @@ export const getUserDepartmentIds = async (userId) => {
 /**
  * Fetch tickets visible to a manager.
  *
- * Visibility rule:
- *   1. Any ticket assigned to this manager (t.assigned_to = :managerId)
- *   2. Any ticket with an active assignment to this manager in assignments table
- *   3. Any ticket in one of the manager's assigned or headed departments
+ * Visibility is limited to tickets routed to departments the manager manages.
  */
 export const findAllForManager = async ({
-  managerId,
   departmentIds = [],
   search,
   status,
   priority,
   category,
-  departmentId,   // optional single-dept filter chosen by the user in the UI
   assignedTo,
   fromDate,
   toDate,
@@ -488,8 +529,6 @@ export const findAllForManager = async ({
   sortBy = 'created_at',
   sortOrder = 'DESC',
 }) => {
-  const actualManagerId = (await resolveUserId(managerId)) || managerId;
-  const actualDeptFilter = departmentId ? ((await resolveDepartmentId(departmentId)) || departmentId) : null;
   const actualAssignedTo = assignedTo ? ((await resolveUserId(assignedTo)) || assignedTo) : null;
   const offset = (page - 1) * limit;
   const allowedSort = ['created_at', 'updated_at', 'priority', 'status', 'title', 'reference_number', 'due_date'];
@@ -507,24 +546,22 @@ export const findAllForManager = async ({
     }
   }
 
-  // Manager visibility:
-  // 1. Directly assigned to manager (t.assigned_to = :managerId)
-  // 2. Active assignment in assignments table for this manager
-  // 3. Any ticket in the manager's assigned or headed departments
-  const scopeClauses = [
-    't.assigned_to = ?',
-    'EXISTS (SELECT 1 FROM assignments a WHERE a.ticket_id = t.id AND a.assigned_to = ? AND a.status IN (\'pending\', \'accepted\'))'
-  ];
-  const scopeParams = [actualManagerId, actualManagerId];
-
+  let scopeClause = '1=0';
+  const scopeParams = [];
   if (resolvedDeptIds.length > 0) {
     const placeholders = resolvedDeptIds.map(() => '?').join(',');
-    scopeClauses.push(`t.department_id IN (${placeholders})`);
-    scopeClauses.push(`t.auto_department_id IN (${placeholders})`);
-    scopeParams.push(...resolvedDeptIds, ...resolvedDeptIds);
+    scopeClause = `(
+      t.department_id IN (${placeholders})
+      OR t.current_department_id IN (${placeholders})
+      OR t.auto_department_id IN (${placeholders})
+      OR EXISTS (
+        SELECT 1 FROM ticket_categories tc_scope
+        WHERE tc_scope.name = t.category
+          AND tc_scope.department_id IN (${placeholders})
+      )
+    )`;
+    scopeParams.push(...resolvedDeptIds, ...resolvedDeptIds, ...resolvedDeptIds, ...resolvedDeptIds);
   }
-
-  const scopeClause = `(${scopeClauses.join(' OR ')})`;
 
   // Extra filters
   const extraClauses = [];
@@ -559,12 +596,6 @@ export const findAllForManager = async ({
   if (actualAssignedTo) { extraClauses.push('t.assigned_to = ?'); extraParams.push(actualAssignedTo); }
   if (fromDate) { extraClauses.push('DATE(t.created_at) >= ?'); extraParams.push(fromDate); }
   if (toDate) { extraClauses.push('DATE(t.created_at) <= ?'); extraParams.push(toDate); }
-
-  // Optional: manager filters down to a department via the UI dropdown
-  if (actualDeptFilter) {
-    extraClauses.push('(t.department_id = ? OR t.auto_department_id = ?)');
-    extraParams.push(actualDeptFilter, actualDeptFilter);
-  }
 
   const extraWhere = extraClauses.length ? ` AND ${extraClauses.join(' AND ')}` : '';
 

@@ -21,8 +21,9 @@ export const getNextCategoryId = async () => {
   return String(nextNum);
 };
 
-export const findAll = async ({ status = 'active', includeInactive = false, includePending = false } = {}) => {
+export const findAll = async ({ status = 'active', includeInactive = false, includePending = false, departmentIds } = {}) => {
   let where = 'WHERE 1=1';
+  const params = {};
   if (status === 'inactive' || status === '0') {
     where += ' AND tc.is_active = 0';
   } else if (status === 'all' || includeInactive) {
@@ -32,6 +33,19 @@ export const findAll = async ({ status = 'active', includeInactive = false, incl
     where += ' AND tc.is_active = 1';
   }
   if (!includePending) where += " AND tc.status = 'approved'";
+  if (Array.isArray(departmentIds)) {
+    const ids = [...new Set(departmentIds.filter(Boolean).map(String))];
+    if (ids.length > 0) {
+      const placeholders = ids.map((_, index) => {
+        const key = `departmentScope${index}`;
+        params[key] = ids[index];
+        return `:${key}`;
+      });
+      where += ` AND (tc.department_id IS NULL OR tc.department_id IN (${placeholders.join(',')}))`;
+    } else {
+      where += ' AND tc.department_id IS NULL';
+    }
+  }
   const [rows] = await pool.query(
     `SELECT tc.id, tc.name, tc.description, tc.department_id,
         tc.is_active, tc.status, tc.routing_type, tc.reassign_time_minutes, tc.sla_policy_id,
@@ -51,7 +65,8 @@ export const findAll = async ({ status = 'active', includeInactive = false, incl
       LEFT JOIN users rv ON rv.id = tc.reviewed_by
       LEFT JOIN sla_policies sp ON sp.id = tc.sla_policy_id
       ${where}
-      ORDER BY tc.name ASC`
+      ORDER BY tc.name ASC`,
+    params
   );
   return rows;
 };

@@ -450,6 +450,7 @@
   border: 1px solid transparent;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
 }
 
 .navItem:hover {
@@ -514,13 +515,15 @@
 }
 
 .navLabel {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   letter-spacing: 0.01em;
   font-size: 0.95rem;
   font-weight: 600;
   color: inherit;
   flex: 1;
   min-width: 0;
+  line-height: 1.35;
 }
 
 /* ── Bottom User Card ── */

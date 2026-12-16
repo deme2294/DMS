@@ -71,7 +71,9 @@ export const getCategories = async (req, res, next) => {
       status = 'active';
     }
 
-    const data = await categoryService.listCategories({ status, includeInactive: status === 'all' });
+    const data = req.query.forTickets === 'true' && ['manager', 'staff'].includes(role)
+      ? await categoryService.listCategoriesForTicketFilter(req.user)
+      : await categoryService.listCategories({ status, includeInactive: status === 'all' });
     res.status(HTTP.OK).json({ success: true, data: normalizeCategories(data) });
   } catch (err) {
     next(err);

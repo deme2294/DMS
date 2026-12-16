@@ -229,21 +229,24 @@
 }
 
 .appearanceSection {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   padding: 8px 10px;
 }
 
 .appearanceLabel {
-  font-size: 0.72rem;
+  font-size: var(--font-metadata, 0.875rem);
   font-weight: 700;
-  color: #64748b;
-  margin-bottom: 8px;
+  color: var(--text-secondary, #475569);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding-left: 2px;
 }
 
 :global([data-theme='dark']) .appearanceLabel {
-  color: #94a3b8;
+  color: var(--text-secondary, #cbd5e1);
 }
 
 .appearanceSection :global([class*="ThemeToggle_singleToggleBtn"]),

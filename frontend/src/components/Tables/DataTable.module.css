@@ -69,8 +69,8 @@
 }
 
 .clientPaginationControls button[aria-current="page"] {
-  border-color: #2563eb;
-  background: #2563eb;
+  border-color: var(--brand-teal);
+  background: var(--brand-teal);
   color: #ffffff;
 }
 
@@ -254,17 +254,17 @@
 .table td [class*="actions"] [class*="actionBtnView"],
 .table td [class*="actions"] a[class*="actionBtnView"],
 .table td [class*="actions"] button[class*="actionBtnView"] {
-  background: #eff6ff !important;
-  color: #1d4ed8 !important;
-  border: 1.5px solid #93c5fd !important;
-  box-shadow: 0 1px 3px rgba(29, 78, 216, 0.12) !important;
+  background: var(--section-surface-teal) !important;
+  color: var(--brand-teal-dark) !important;
+  border: 1.5px solid var(--section-border-teal) !important;
+  box-shadow: 0 1px 3px rgba(8, 125, 147, 0.12) !important;
 }
 
 .table td [class*="actionBtnView"] svg,
 .table td [class*="View"] svg,
 .table td [class*="actions"] [class*="actionBtnView"] svg {
-  color: #2563eb !important;
-  stroke: #2563eb !important;
+  color: var(--brand-teal) !important;
+  stroke: var(--brand-teal) !important;
 }
 
 .table td [class*="actionBtnView"]:hover,
@@ -272,10 +272,10 @@
 .table td a[class*="actionBtnView"]:hover,
 .table td button[class*="actionBtnView"]:hover,
 .table td [class*="actions"] [class*="actionBtnView"]:hover {
-  background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
-  border-color: #1d4ed8 !important;
+  background: linear-gradient(135deg, var(--brand-teal), var(--brand-teal-dark)) !important;
+  border-color: var(--brand-teal-dark) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
+  box-shadow: 0 4px 12px rgba(8, 125, 147, 0.3) !important;
 }
 
 .table td [class*="actionBtnView"]:hover svg,

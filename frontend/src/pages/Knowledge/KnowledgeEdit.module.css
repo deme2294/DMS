@@ -670,7 +670,7 @@
   .formGroup input,
   .formGroup textarea,
   .formGroup select {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   .formActions button {

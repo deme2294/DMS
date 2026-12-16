@@ -41,6 +41,9 @@ export const fetchTicketCategories = () =>
     data: { ...res.data, data: res.data.data.map((c: any) => (typeof c === 'string' ? c : c.name)) },
   }));
 
+export const fetchTicketFilterCategories = () =>
+  api.get<{ success: boolean; data: string[] }>('/tickets/categories');
+
 export const createTicket = (formData: FormData) =>
   api.post('/tickets', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 

@@ -17,6 +17,7 @@ import * as categoryRepo from '../repository/categoryRepository.js';
 import * as userRepository from '../repository/userRepository.js';
 import * as feedbackRepo from '../repository/feedbackRepository.js';
 import { getNextFeedbackId } from './feedbackService.js';
+import * as categoryService from './categoryService.js';
 import { broadcastTicketEvent } from './socketService.js';
 import { compareTicketsForDuplicate, scanForDuplicates } from './duplicateDetectionService.js';
 import pool from '../config/db.js';
@@ -31,11 +32,12 @@ const buildScope = async (user) => {
   if (user.role === 'admin') return {};
   if (user.role === 'ceo') return { isCeoEscalatedOnly: true };
   if (user.role === 'tenant') return { tenantId: user.tenant_id, createdBy: user.id };
-  if (user.role === 'staff') return { assignedTo: user.id };
+  if (user.role === 'staff') {
+    return { assignedTo: user.id, departmentIds: await ticketRepo.getUserDepartmentIds(user.id) };
+  }
   if (user.role === 'manager') {
     const deptIds = await ticketRepo.getManagerDepartmentIds(user.id);
-    // Include managerId so listTickets can apply the OR-visibility rule
-    return { departmentIds: deptIds, managerId: user.id };
+    return { departmentIds: deptIds };
   }
   return { impossible: true };
 };
@@ -44,9 +46,10 @@ const applyScopeToQuery = (scope, query) => {
   if (scope.impossible) return { ...query, impossible: true };
   if (scope.isCeoEscalatedOnly) return { ...query, isCeoEscalatedOnly: true };
   if (scope.tenantId) return { ...query, tenantId: scope.tenantId };
-  if (scope.assignedTo) return { ...query, assignedTo: scope.assignedTo };
-  // Manager scope is handled separately via findAllForManager — pass through as-is
-  if (scope.departmentIds) return { ...query, departmentIds: scope.departmentIds, managerId: scope.managerId };
+  if (scope.assignedTo) {
+    return { ...query, assignedTo: scope.assignedTo, departmentIds: scope.departmentIds };
+  }
+  if (scope.departmentIds) return { ...query, departmentIds: scope.departmentIds };
   return query;
 };
 
@@ -98,6 +101,32 @@ export const canAccessTicket = async (user, ticket) => {
     }
 
     return false;
+  }
+
+  if (user.role === 'manager' || user.role === 'staff') {
+    const userDepartmentIds = user.role === 'manager'
+      ? await ticketRepo.getManagerDepartmentIds(user.id)
+      : await ticketRepo.getUserDepartmentIds(user.id);
+    const userDepartmentSet = new Set(userDepartmentIds.map(String));
+    const ticketDepartmentIds = [
+      ticket.department_id,
+      ticket.current_department_id,
+      ticket.auto_department_id,
+    ].filter(Boolean);
+    let belongsToDepartment = ticketDepartmentIds.some(
+      (departmentId) => userDepartmentSet.has(String(departmentId))
+    );
+    if (!belongsToDepartment && ticket.category) {
+      const categoryDepartment = await ticketRepo.getDepartmentForCategory(ticket.category);
+      belongsToDepartment = Boolean(
+        categoryDepartment.department_id &&
+        userDepartmentSet.has(String(categoryDepartment.department_id))
+      );
+    }
+
+    if (!belongsToDepartment) return false;
+    if (user.role === 'manager') return true;
+    return String(ticket.assigned_to || '') === String(user.id);
   }
 
   // 1. Direct assignment: if user is directly assigned to the ticket, allow access
@@ -161,32 +190,39 @@ const logStatus = async (ticketId, from, to, user, notes, meta) => {
 export const listTickets = async (user, query) => {
   const scope = await buildScope(user);
   const scopedQuery = applyScopeToQuery(scope, query);
+  if (user.role === 'manager' || user.role === 'staff') {
+    delete scopedQuery.departmentId;
+  }
 
   if (scopedQuery.impossible) {
     return { data: [], pagination: { total: 0, page: 1, limit: 10, totalPages: 1 } };
   }
 
+  if ((user.role === 'manager' || user.role === 'staff') && scopedQuery.category) {
+    const availableCategories = await categoryService.listCategoriesForTicketFilter(
+      user,
+      scopedQuery.departmentIds || []
+    );
+    const requestedCategory = String(scopedQuery.category).trim().toLowerCase();
+    const categoryIsAvailable = availableCategories.some(
+      (availableCategory) => String(availableCategory.name).trim().toLowerCase() === requestedCategory
+    );
+    if (!categoryIsAvailable) {
+      const page = Number(scopedQuery.page) || 1;
+      const limit = Number(scopedQuery.limit) || 10;
+      return { data: [], pagination: { total: 0, page, limit, totalPages: 1 } };
+    }
+  }
+
   let result;
 
-  // ── Manager: use the dedicated OR-visibility query ──────────────────────────
-  if (scopedQuery.managerId) {
-    // If the UI is filtering by a departmentId that is NOT in the manager's depts, return nothing
-    if (
-      scopedQuery.departmentId &&
-      scopedQuery.departmentIds &&
-      !scopedQuery.departmentIds.includes(scopedQuery.departmentId)
-    ) {
-      return { data: [], pagination: { total: 0, page: 1, limit: 10, totalPages: 1 } };
-    }
-
+  if (user.role === 'manager') {
     result = await ticketRepo.findAllForManager({
-      managerId: scopedQuery.managerId,
       departmentIds: scopedQuery.departmentIds || [],
       search: scopedQuery.search,
       status: scopedQuery.status,
       priority: scopedQuery.priority,
       category: scopedQuery.category,
-      departmentId: scopedQuery.departmentId,
       assignedTo: scopedQuery.assignedTo,
       fromDate: scopedQuery.fromDate,
       toDate: scopedQuery.toDate,
@@ -197,8 +233,7 @@ export const listTickets = async (user, query) => {
       sortOrder: scopedQuery.sortOrder,
     });
   } else {
-    // ── All other roles (admin, tenant, staff) ───────────────────────────────
-    result = await ticketRepo.findAll({ ...scopedQuery, departmentIds: undefined, managerId: undefined });
+    result = await ticketRepo.findAll({ ...scopedQuery, managerId: undefined });
   }
 
   return { ...result, data: result.data.map(sanitizeTicket) };
@@ -617,6 +652,15 @@ export const updateTicket = async (user, id, payload, meta = {}) => {
   if (!(await canAccessTicket(user, ticket))) {
     throw Object.assign(new Error('Access denied'), { statusCode: 403 });
   }
+  if (
+    (user.role === 'manager' || user.role === 'staff') &&
+    (payload.departmentId !== undefined || payload.assignedTo !== undefined)
+  ) {
+    throw Object.assign(
+      new Error('Department and staff assignments must use the authorized ticket workflow.'),
+      { statusCode: 403 }
+    );
+  }
 
   const baseStatus = (ticket.status || '').replace(/^escalated\./, '');
   if (baseStatus === 'closed') {
@@ -950,10 +994,21 @@ export const assignStaff = async (user, id, staffId, notes, meta = {}, reassignT
       { statusCode: 403 }
     );
   }
+  if (user.role !== 'manager') {
+    throw Object.assign(new Error('Only Department Managers can assign staff to tickets.'), { statusCode: 403 });
+  }
 
   const ticket = await ticketRepo.findById(id);
   if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
   if (!(await canAccessTicket(user, ticket))) throw Object.assign(new Error('Access denied'), { statusCode: 403 });
+  let ticketDepartmentId = ticket.department_id || ticket.current_department_id || ticket.auto_department_id;
+  if (!ticketDepartmentId && ticket.category) {
+    const categoryDepartment = await ticketRepo.getDepartmentForCategory(ticket.category);
+    ticketDepartmentId = categoryDepartment.department_id;
+  }
+  if (!ticketDepartmentId) {
+    throw Object.assign(new Error('The ticket must be routed to a department before staff can be assigned.'), { statusCode: 400 });
+  }
 
   let staffNotes = notes;
   if (ticket.merged_into) {
@@ -971,13 +1026,10 @@ export const assignStaff = async (user, id, staffId, notes, meta = {}, reassignT
     throw Object.assign(new Error('Cannot assign staff: Ticket is waiting for tenant response/confirmation.'), { statusCode: 400 });
   }
 
-  // Validate manager belongs to the ticket's department
-  if (user.role === 'manager' && ticket.department_id) {
-    const mgrUser = await userRepository.findById(user.id);
-    const belongsToDept = mgrUser?.departments && mgrUser.departments.some((d) => d.id === ticket.department_id);
-    if (!belongsToDept) {
-      throw Object.assign(new Error('You can only assign staff for tickets belonging to your department'), { statusCode: 403 });
-    }
+  // Validate manager belongs to the ticket's department.
+  const managerDepartmentIds = await ticketRepo.getManagerDepartmentIds(user.id);
+  if (!managerDepartmentIds.some((departmentId) => String(departmentId) === String(ticketDepartmentId))) {
+    throw Object.assign(new Error('You can only assign staff for tickets belonging to your department'), { statusCode: 403 });
   }
 
   // Validate staff member's role and department
@@ -987,7 +1039,7 @@ export const assignStaff = async (user, id, staffId, notes, meta = {}, reassignT
   if (staff.role !== 'staff') {
     throw Object.assign(new Error("Selected user does not have the 'staff' role"), { statusCode: 400 });
   }
-  if (ticket.department_id && (!staff.departments || !staff.departments.some((d) => d.id === ticket.department_id))) {
+  if (!staff.departments || !staff.departments.some((d) => String(d.id) === String(ticketDepartmentId))) {
     throw Object.assign(new Error("Staff member does not belong to the ticket's department"), { statusCode: 400 });
   }
 
@@ -1031,7 +1083,7 @@ export const assignStaff = async (user, id, staffId, notes, meta = {}, reassignT
   await logStatus(id, ticket.status, 'assigned', user, notes || `Assigned to ${staff.first_name || 'staff'} ${staff.last_name || ''} by department manager`, meta);
   await ticketRepo.createAssignment({
     ticketId: id,
-    departmentId: ticket.department_id,
+    departmentId: ticketDepartmentId,
     assignedBy: user.id,
     assignedTo: staffId,
     role: 'staff',
@@ -1054,7 +1106,7 @@ export const assignStaff = async (user, id, staffId, notes, meta = {}, reassignT
       attachmentId: null,
       type: 'note',
       isInternal: 1,
-      departmentIds: ticket.department_id || null,
+      departmentIds: ticketDepartmentId,
       targetUserId: staffId,
     });
   }
@@ -2657,6 +2709,19 @@ export const changeCategory = async (user, id, category, meta = {}) => {
   if (!ticket) throw Object.assign(new Error('Ticket not found'), { statusCode: 404 });
   if (!(await canAccessTicket(user, ticket))) throw Object.assign(new Error('Access denied'), { statusCode: 403 });
 
+  if (user.role === 'manager' || user.role === 'staff') {
+    const availableCategories = await categoryService.listCategoriesForTicketFilter(user);
+    const requestedCategory = String(category || '').trim().toLowerCase();
+    const allowedCategory = availableCategories.find(
+      (item) => String(item.id) === String(category) ||
+        String(item.name).trim().toLowerCase() === requestedCategory
+    );
+    if (!allowedCategory) {
+      throw Object.assign(new Error('You can only select categories available to your department or all departments.'), { statusCode: 403 });
+    }
+    category = allowedCategory.name;
+  }
+
   const old = ticket.category;
   let categoryRecord = await categoryRepo.findByName(category).catch(() => null);
   if (!categoryRecord && category) {
@@ -2795,7 +2860,13 @@ export const removeAttachment = async (user, id, attachmentId, meta = {}) => {
   return getTicket(user, ticket.id);
 };
 
-export const getCategories = async () => ticketRepo.getCategories();
+export const getCategories = async (user) => {
+  if (user?.role === 'manager' || user?.role === 'staff') {
+    const categories = await categoryService.listCategoriesForTicketFilter(user);
+    return categories.map((category) => category.name);
+  }
+  return ticketRepo.getCategories();
+};
 
 // Visibility model for ticket replies:
 //   all       -> tenant + all team

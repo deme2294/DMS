@@ -42,7 +42,7 @@ export interface CategoryRequest {
     createdAt?: string;
 }
 
-export const fetchCategories = (params?: { includeInactive?: boolean; status?: 'active' | 'inactive' | 'all'; isActive?: boolean }) =>
+export const fetchCategories = (params?: { includeInactive?: boolean; status?: 'active' | 'inactive' | 'all'; isActive?: boolean; forTickets?: boolean }) =>
     api.get<{ success: boolean; data: TicketCategory[] }>('/ticket-categories', { params });
 
 export const fetchCategory = (id: string) =>

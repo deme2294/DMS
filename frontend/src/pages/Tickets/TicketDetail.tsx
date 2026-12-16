@@ -2729,7 +2729,7 @@ export default function TicketDetail() {
             <p>
               The ticket has been resolved by our team and verified by Admin. Waiting for the tenant to inspect the resolution, rate satisfaction, and confirm if the issue is solved.
             </p>
-            <div style={{ marginTop: '8px', fontSize: '13px', color: '#b45309', fontWeight: 600 }}>
+            <div style={{ marginTop: '8px', fontSize: '0.8125rem', color: '#b45309', fontWeight: 600 }}>
               🔒 Department assignment and status modifications are locked until the tenant responds or confirms the resolution.
             </div>
           </div>
@@ -2815,11 +2815,11 @@ export default function TicketDetail() {
               <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', color: '#1e293b' }}>
                 <span>🔒</span> Ticket Closed (Inactive)
               </h3>
-              <span style={{ fontSize: '12px', fontWeight: 700, padding: '4px 10px', borderRadius: '12px', background: '#f1f5f9', color: '#475569', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '12px', background: '#f1f5f9', color: '#475569', textTransform: 'uppercase' }}>
                 Read-Only
               </span>
             </div>
-            <p style={{ color: '#475569', fontSize: '14px', margin: '6px 0 14px' }}>
+            <p style={{ color: '#475569', fontSize: '0.875rem', margin: '6px 0 14px' }}>
               All work has been completed and the issue was confirmed resolved by the tenant. This ticket is officially closed and inactive. Normal processing, assignments, and status modifications are disabled.
             </p>
 
@@ -2827,22 +2827,22 @@ export default function TicketDetail() {
             {(ticket.reopenStatus === 'requested' || ticket.reopen_status === 'requested') && (
               <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '16px', marginTop: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#92400e', fontSize: '15px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#92400e', fontSize: '0.9375rem' }}>
                     <span>⏳</span> Reopening Request from Tenant (Pending Approval)
                   </div>
-                  <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', background: '#fef3c7', color: '#b45309' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', background: '#fef3c7', color: '#b45309' }}>
                     Awaiting Review
                   </span>
                 </div>
                 <div style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '6px', padding: '12px', marginBottom: '10px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#9a3412', textTransform: 'uppercase', marginBottom: '4px' }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#9a3412', textTransform: 'uppercase', marginBottom: '4px' }}>
                     Reason for Reopening:
                   </div>
-                  <div style={{ fontSize: '14px', color: '#1c1917', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: '0.875rem', color: '#1c1917', lineHeight: 1.5 }}>
                     {(ticket.reopenRequestReason || ticket.reopen_request_reason || 'No details provided')}
                   </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '12px', color: '#78350f', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '0.75rem', color: '#78350f', marginBottom: '12px' }}>
                   {(ticket.reopenRequestedAt || ticket.reopen_requested_at) && (
                     <div>
                       <strong>Requested:</strong> {new Date(ticket.reopenRequestedAt || ticket.reopen_requested_at || '').toLocaleString()}
@@ -2867,7 +2867,7 @@ export default function TicketDetail() {
 
                   if (!isAuthorizedManager) {
                     return (
-                      <div style={{ fontSize: '13px', color: '#b45309', fontStyle: 'italic', background: '#fef3c7', padding: '8px 12px', borderRadius: '6px' }}>
+                      <div style={{ fontSize: '0.8125rem', color: '#b45309', fontStyle: 'italic', background: '#fef3c7', padding: '8px 12px', borderRadius: '6px' }}>
                         ℹ️ Reopening approval for this ticket is restricted to the assigned Department Manager or System Administrator.
                       </div>
                     );
@@ -2902,7 +2902,7 @@ export default function TicketDetail() {
 
                 {/* Tenant pending notice */}
                 {role === 'tenant' && (
-                  <div style={{ fontSize: '13px', color: '#92400e', fontStyle: 'italic' }}>
+                  <div style={{ fontSize: '0.8125rem', color: '#92400e', fontStyle: 'italic' }}>
                     Your reopening request has been delivered to management and is awaiting review. You will receive a notification once a decision is made.
                   </div>
                 )}
@@ -2911,7 +2911,7 @@ export default function TicketDetail() {
 
             {/* Declined notice if previously rejected */}
             {(ticket.reopenStatus === 'rejected' || ticket.reopen_status === 'rejected') && (
-              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '12px', marginTop: '10px', fontSize: '13px', color: '#991b1b' }}>
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '12px', marginTop: '10px', fontSize: '0.8125rem', color: '#991b1b' }}>
                 ℹ️ Previous reopening request was reviewed and declined. The ticket remains closed.
               </div>
             )}
@@ -2928,7 +2928,7 @@ export default function TicketDetail() {
                   <ArrowPathIcon style={{ width: 16, height: 16 }} />
                   Request Ticket Reopening
                 </button>
-                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
+                <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '6px' }}>
                   If the issue remains unfinished, unresolved, or requires further attention, you can request reopening for review by management.
                 </div>
               </div>

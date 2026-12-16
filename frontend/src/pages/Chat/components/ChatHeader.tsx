@@ -62,15 +62,24 @@ export const ChatHeader: React.FC<ChatHeaderProps> = React.memo(({
     ? `${directPartner.first_name} ${directPartner.last_name}`
     : selectedRoom.name;
 
+  const handleSidebarToggle = () => {
+    if (window.matchMedia('(max-width: 960px)').matches) {
+      onToggleMobileSidebar();
+      return;
+    }
+
+    (onToggleSidebarCollapse ?? onToggleMobileSidebar)();
+  };
+
   return (
     <header className={styles.chatHeader}>
       <div className={styles.chatHeaderLeft}>
         <button
           type="button"
           className={styles.mobileSidebarToggle}
-          onClick={onToggleSidebarCollapse || onToggleMobileSidebar}
+          onClick={handleSidebarToggle}
           aria-label="Toggle Conversations List"
-          title={isSidebarCollapsed ? 'Show conversations list' : 'Hide conversations list to expand space'}
+          title={isSidebarCollapsed ? 'Show conversations list' : 'Toggle conversations list'}
         >
           <Bars3Icon style={{ width: '18px', height: '18px' }} />
         </button>

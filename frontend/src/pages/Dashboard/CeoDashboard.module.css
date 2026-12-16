@@ -1123,7 +1123,7 @@
 }
 
 .lineChartPointLabel {
-  font-size: 9px;
+  font-size: 0.5625rem;
   font-weight: 800;
   fill: var(--ceo-text-primary);
 }

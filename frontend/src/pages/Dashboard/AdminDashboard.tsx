@@ -229,7 +229,7 @@ export default function AdminDashboard() {
         <section className={styles.sectionCard}>
           <div className={styles.sectionHeader}>
             <div className={styles.sectionTitleGroup}>
-              <ChartBarIcon className={styles.sectionTitleIcon} style={{ color: '#3b82f6' }} />
+              <ChartBarIcon className={styles.sectionTitleIcon} style={{ color: 'var(--brand-teal)' }} />
               <div>
                 <h2 className={styles.sectionHeading}>Ticket Status Breakdown</h2>
                 <span className={styles.sectionSub}>Active volume categorized by lifecycle phase</span>
@@ -257,7 +257,7 @@ export default function AdminDashboard() {
         <section className={styles.sectionCard}>
           <div className={styles.sectionHeader}>
             <div className={styles.sectionTitleGroup}>
-              <DocumentChartBarIcon className={styles.sectionTitleIcon} style={{ color: '#8b5cf6' }} />
+              <DocumentChartBarIcon className={styles.sectionTitleIcon} style={{ color: 'var(--brand-teal)' }} />
               <div>
                 <h2 className={styles.sectionHeading}>Ticket Lifecycle Metrics</h2>
                 <span className={styles.sectionSub}>Real-time status tallies across all registered tenants</span>
@@ -295,7 +295,7 @@ export default function AdminDashboard() {
         <section className={styles.sectionCard}>
           <div className={styles.sectionHeader}>
             <div className={styles.sectionTitleGroup}>
-              <ShieldCheckIcon className={styles.sectionTitleIcon} style={{ color: '#10b981' }} />
+              <ShieldCheckIcon className={styles.sectionTitleIcon} style={{ color: 'var(--brand-teal)' }} />
               <div>
                 <h2 className={styles.sectionHeading}>SLA Performance & Health</h2>
                 <span className={styles.sectionSub}>Compliance tracking, deadlines, and turnaround metrics</span>
@@ -351,7 +351,7 @@ export default function AdminDashboard() {
       <section className={styles.sectionCard}>
         <div className={styles.sectionHeader}>
           <div className={styles.sectionTitleGroup}>
-            <ClockIcon className={styles.sectionTitleIcon} style={{ color: '#06b6d4' }} />
+            <ClockIcon className={styles.sectionTitleIcon} style={{ color: 'var(--brand-teal)' }} />
             <div>
               <h2 className={styles.sectionHeading}>Recent Tickets Stream</h2>
               <span className={styles.sectionSub}>Latest requests submitted to the system</span>
